@@ -5,6 +5,39 @@ from django.conf import settings
 from .base import BaseExtractor, ExtractionError
 from .prompt import build_extraction_prompt
 
+# Render pages at this pixel long-edge. 1568 matches the resolution Claude
+# internally works at, so quality is unchanged, while sending page images
+# instead of the raw PDF document drops the redundant text layer the document
+# block also bills — roughly halving the input tokens for a multi-page PDF.
+_PAGE_LONG_EDGE = 1568
+
+
+def _pdf_content_blocks(pdf_bytes):
+    """Each PDF page as a base64 PNG image content block. Falls back to sending
+    the raw PDF as a document block if rasterization isn't possible."""
+    try:
+        import fitz  # PyMuPDF
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        blocks = []
+        for page in doc:
+            long_pts = max(page.rect.width, page.rect.height) or 1
+            zoom = _PAGE_LONG_EDGE / long_pts
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+            data = base64.standard_b64encode(pix.tobytes("png")).decode("utf-8")
+            blocks.append(
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}
+            )
+        doc.close()
+        if blocks:
+            return blocks
+    except Exception:  # noqa: BLE001 — any render failure falls back to the PDF
+        pass
+    pdf_b64 = base64.standard_b64encode(pdf_bytes).decode("utf-8")
+    return [
+        {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}}
+    ]
+
 
 class ClaudeExtractor(BaseExtractor):
     def __init__(self, api_key=None, model=None):
@@ -19,36 +52,31 @@ class ClaudeExtractor(BaseExtractor):
     def extract(self, pdf_bytes: bytes) -> dict:
         import anthropic
 
-        client = anthropic.Anthropic(api_key=self.api_key)
+        # A bounded timeout (vs the SDK's 10-minute default) so a stalled call
+        # fails fast with a clear message instead of hanging on "Extracting…".
+        client = anthropic.Anthropic(api_key=self.api_key, timeout=180.0, max_retries=1)
         prompt = build_extraction_prompt(settings.READING_TOTAL_QUESTIONS)
-        pdf_b64 = base64.standard_b64encode(pdf_bytes).decode("utf-8")
+        content = _pdf_content_blocks(pdf_bytes) + [
+            {
+                "type": "text",
+                "text": "Extract this reading test into the JSON shape described in the system prompt. Output only the JSON.",
+            }
+        ]
 
         try:
-            response = client.messages.create(
+            # Stream: current models require streaming for large max_tokens to
+            # avoid HTTP timeouts (Reading passages are long — 8k could truncate).
+            # No `temperature` — current models reject non-default sampling params
+            # with a 400. Thinking disabled: constrained extraction, so it just
+            # adds latency and cost.
+            with client.messages.stream(
                 model=self.model,
-                max_tokens=8000,
-                temperature=0,
+                max_tokens=16000,
+                thinking={"type": "disabled"},
                 system=prompt,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "document",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": "application/pdf",
-                                    "data": pdf_b64,
-                                },
-                            },
-                            {
-                                "type": "text",
-                                "text": "Extract this reading test into the JSON shape described in the system prompt. Output only the JSON.",
-                            },
-                        ],
-                    }
-                ],
-            )
+                messages=[{"role": "user", "content": content}],
+            ) as stream:
+                response = stream.get_final_message()
         except Exception as exc:  # noqa: BLE001 — surface any SDK/network error
             raise ExtractionError(f"Claude request failed: {exc}") from exc
 

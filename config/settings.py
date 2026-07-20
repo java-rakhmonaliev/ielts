@@ -34,6 +34,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves collected static files in production (harmless in dev).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -125,9 +127,11 @@ if USE_S3:
             "BACKEND": "storages.backends.s3.S3Storage",
             "OPTIONS": {
                 "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
-                "region_name": env("AWS_S3_REGION_NAME", default=""),
-                "access_key": env("AWS_ACCESS_KEY_ID", default=""),
-                "secret_key": env("AWS_SECRET_ACCESS_KEY", default=""),
+                "region_name": env("AWS_S3_REGION_NAME", default="") or None,
+                # Empty -> None so boto3 falls back to the EC2 instance role
+                # (no static AWS keys needed on the box).
+                "access_key": env("AWS_ACCESS_KEY_ID", default="") or None,
+                "secret_key": env("AWS_SECRET_ACCESS_KEY", default="") or None,
                 "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
                 "default_acl": "public-read",
                 "file_overwrite": False,
@@ -147,6 +151,28 @@ else:
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
         },
     }
+
+# Static file storage backend. Dev/tests use Django's default (plain, no
+# manifest — keeps {% static %} working without a collectstatic run). Production
+# sets STATICFILES_STORAGE=whitenoise.storage.CompressedManifestStaticFilesStorage.
+STORAGES["staticfiles"]["BACKEND"] = env(
+    "STATICFILES_STORAGE", default="django.contrib.staticfiles.storage.StaticFilesStorage"
+)
+
+# ---------------------------------------------------------------------------
+# Production hardening. Every flag defaults to the safe/dev value, so the test
+# suite (which runs with DEBUG=False) and local dev are unaffected; the server's
+# .env turns them on. Behind a reverse proxy (Caddy) that terminates TLS.
+# ---------------------------------------------------------------------------
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+SESSION_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", default=False)
+CSRF_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", default=False)
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=False)
+# HSTS stays off with a self-signed cert; enable only behind a real domain cert.
+SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=0)
+if not DEBUG:
+    # Trust the proxy's X-Forwarded-Proto so request.is_secure() is correct.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

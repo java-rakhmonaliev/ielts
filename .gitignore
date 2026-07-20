@@ -17,8 +17,23 @@ db.sqlite3-journal
 CHANGES.md
 *.log
 
+# Terraform (commit .terraform.lock.hcl, ignore state + local vars)
+deploy/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Deploy env (deploy/.env matches the .env rule above; be explicit anyway)
+deploy/.env
+
 # Editors / OS / tools
 .DS_Store
 .idea/
 .vscode/
 .grok/
+
+# Terraform plan artifacts
+tfplan
+*.tfplan

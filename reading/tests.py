@@ -65,6 +65,33 @@ def _valid_fixture():
     }
 
 
+class PdfRenderTests(TestCase):
+    """The Claude extractor rasterizes PDF pages to images (halving input cost)
+    and falls back to the raw PDF document block if rendering fails."""
+
+    def test_pages_become_image_blocks(self):
+        import fitz  # PyMuPDF
+
+        from .services.extraction.claude_extractor import _pdf_content_blocks
+
+        doc = fitz.open()
+        doc.new_page()
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        blocks = _pdf_content_blocks(pdf_bytes)
+        self.assertEqual(len(blocks), 1)
+        self.assertEqual(blocks[0]["type"], "image")
+        self.assertEqual(blocks[0]["source"]["media_type"], "image/png")
+
+    def test_unrenderable_input_falls_back_to_document(self):
+        from .services.extraction.claude_extractor import _pdf_content_blocks
+
+        blocks = _pdf_content_blocks(b"not a real pdf")
+        self.assertEqual(len(blocks), 1)
+        self.assertEqual(blocks[0]["type"], "document")
+
+
 class ValidationTests(TestCase):
     def test_valid_fixture_has_no_errors(self):
         self.assertEqual(validate_extracted_data(_valid_fixture(), total_questions=4), [])
