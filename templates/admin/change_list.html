@@ -1,0 +1,14 @@
+{% extends "admin/change_list.html" %}
+
+{% comment %}
+Renders a per-model instruction panel at the top of any changelist whose
+ModelAdmin defines a `help_intro` attribute. Keeps guidance consistent and in
+one place per model.
+{% endcomment %}
+
+{% block content %}
+  {% if cl.model_admin.help_intro %}
+    <div class="wk-help">{{ cl.model_admin.help_intro|safe }}</div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

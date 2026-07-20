@@ -38,6 +38,20 @@ class ListeningMapImageInline(admin.TabularInline):
 
 @admin.register(ListeningTest)
 class ListeningTestAdmin(admin.ModelAdmin):
+    help_intro = """
+        <b>Listening tests</b> are built from a PDF of the listening paper.
+        <b>Steps:</b>
+        <ol>
+          <li>Add a test — a title, the exam gate <b>password</b>, the listening <b>PDF</b>,
+              and the <b>audio</b> (one file for the whole test, or one per part).</li>
+          <li>Open it and click <b>&#9889; Extract &amp; Generate</b> (top-right) — the AI reads the
+              PDF into questions and builds the playable test in one step.</li>
+          <li>If the validator flags a question, fix that block in the extracted data and click
+              <b>Generate</b> again.</li>
+          <li>Add any map / labelling pictures under <b>Map images</b> at the bottom.</li>
+        </ol>
+        When it's ready, attach it to a <b>Mock exam</b>.
+    """
     inlines = [ListeningMapImageInline]
     list_display = (
         "title",

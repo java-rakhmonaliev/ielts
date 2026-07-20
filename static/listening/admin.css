@@ -317,3 +317,72 @@ body.login { background: var(--wk-bg); }
   padding: 7px 12px;
 }
 .wk-dash-chip b { color: var(--wk-accent); }
+
+/* ---------------- Per-page instruction panel ---------------- */
+.wk-help {
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-left: 4px solid var(--wk-accent);
+  border-radius: 8px;
+  padding: 15px 20px;
+  margin-bottom: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--wk-ink);
+}
+.wk-help b, .wk-help strong { color: var(--wk-ink); }
+.wk-help ol, .wk-help ul { margin: 8px 0 0; padding-left: 20px; }
+.wk-help li { margin-bottom: 4px; }
+.wk-help a { color: var(--wk-accent); }
+
+/* ---------------- Dashboard guide (index) ---------------- */
+.wk-guide { display: grid; gap: 18px; margin-bottom: 22px; }
+@media (min-width: 900px) { .wk-guide { grid-template-columns: 1fr 1fr; } }
+.wk-card {
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-radius: 10px;
+  padding: 20px 24px;
+}
+.wk-card h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 21px;
+  margin: 0 0 14px;
+  background: none;
+  border: none;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.wk-steps-list { margin: 0; padding: 0; list-style: none; counter-reset: wk; }
+.wk-steps-list li {
+  position: relative;
+  padding: 0 0 13px 36px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--wk-ink);
+}
+.wk-steps-list li::before {
+  counter-increment: wk;
+  content: counter(wk);
+  position: absolute; left: 0; top: -1px;
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--wk-accent); color: #fff;
+  border-radius: 50%;
+  font-family: var(--font-family-monospace); font-size: 12px; font-weight: 600;
+}
+.wk-steps-list li:last-child { padding-bottom: 0; }
+.wk-glossary { margin: 0; }
+.wk-glossary dt { font-weight: 600; font-size: 13.5px; margin-top: 12px; color: var(--wk-ink); }
+.wk-glossary dt:first-child { margin-top: 0; }
+.wk-glossary dd { margin: 2px 0 0; font-size: 13px; color: var(--wk-sub); line-height: 1.5; }
+.wk-tag {
+  font-family: var(--font-family-monospace); font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.06em; padding: 1px 7px; border-radius: 4px; margin-left: 6px; vertical-align: middle;
+  font-weight: 600;
+}
+.wk-tag-create { background: var(--wk-accent-sub); color: var(--wk-accent-d); }
+.wk-tag-review { background: #e4f1e8; color: var(--wk-success); }
+.wk-tag-auto   { background: #edefed; color: var(--wk-sub); }

@@ -33,6 +33,20 @@ class ReadingMapImageInline(admin.TabularInline):
 
 @admin.register(ReadingTest)
 class ReadingTestAdmin(admin.ModelAdmin):
+    help_intro = """
+        <b>Reading tests</b> are built from a PDF of the reading paper.
+        <b>Steps:</b>
+        <ol>
+          <li>Add a test — a title, the exam gate <b>password</b>, the reading <b>PDF</b>,
+              and the <b>duration</b> (default 60 minutes).</li>
+          <li>Open it and click <b>&#9889; Extract &amp; Generate</b> (top-right) — the AI reads the
+              PDF into passages and questions.</li>
+          <li>If the validator flags a question, fix that block in the extracted data and click
+              <b>Generate</b> again.</li>
+          <li>Add any diagram / map pictures under <b>Diagram / map images</b> at the bottom.</li>
+        </ol>
+        When it's ready, attach it to a <b>Mock exam</b>.
+    """
     inlines = [ReadingMapImageInline]
     list_display = (
         "title",

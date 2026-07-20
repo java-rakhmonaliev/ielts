@@ -3,13 +3,44 @@
 {% block content %}
 <div class="wk-dash-intro">
   <h2>Exam Studio</h2>
-  <p>Build IELTS mock exams and practice drills, then review student results — all in one place.</p>
-  <div class="wk-dash-steps">
-    <span class="wk-dash-chip"><b>1</b>&nbsp; Add a Listening &amp; Reading test — upload the PDF, then one click: Extract &amp; Generate</span>
-    <span class="wk-dash-chip"><b>2</b>&nbsp; Add a Writing prompt</span>
-    <span class="wk-dash-chip"><b>3</b>&nbsp; Combine them into a Mock Exam and share its code</span>
-    <span class="wk-dash-chip"><b>4</b>&nbsp; Review attempts under Exam Sessions</span>
+  <p>Build IELTS mock exams from PDFs, share a code with your students, and review their results — all from here.</p>
+</div>
+
+<div class="wk-guide">
+  <div class="wk-card">
+    <h3>How it works</h3>
+    <ol class="wk-steps-list">
+      <li><b>Build the tests.</b> Add a <b>Listening test</b> and a <b>Reading test</b>: upload the PDF (plus audio for listening), then click <b>⚡ Extract &amp; Generate</b> — the AI turns the PDF into a ready test.</li>
+      <li><b>Add a Writing prompt</b> — the Task 1 and Task 2 questions.</li>
+      <li><b>Create a Mock Exam.</b> Combine one listening test, one reading test, and one writing prompt, then set an <b>exam code</b>.</li>
+      <li><b>Share the exam code</b> with students. They open the site, enter it, and sit the full timed test (Listening → Reading → Writing).</li>
+      <li><b>Review results</b> under <b>Exam sessions</b> — scores and each student's writing. Students never see their own score.</li>
+    </ol>
+  </div>
+
+  <div class="wk-card">
+    <h3>What's in the menu</h3>
+    <dl class="wk-glossary">
+      <dt>Mock exams <span class="wk-tag wk-tag-create">you create</span></dt>
+      <dd>The full test a student sits. Combine your tests + a writing prompt and set the exam code.</dd>
+
+      <dt>Listening&nbsp;tests · Reading&nbsp;tests <span class="wk-tag wk-tag-create">you create</span></dt>
+      <dd>Test content the AI builds from a PDF. Make these before a Mock Exam.</dd>
+
+      <dt>Writing prompts <span class="wk-tag wk-tag-create">you create</span></dt>
+      <dd>The two writing tasks (Task 1 can include a chart/graph/map image).</dd>
+
+      <dt>Exam sessions <span class="wk-tag wk-tag-review">you review</span></dt>
+      <dd>Each student's attempt and results. Open one to see the full breakdown.</dd>
+
+      <dt>Practice drills <span class="wk-tag wk-tag-create">optional</span></dt>
+      <dd>Single-skill practice with instant feedback for the student.</dd>
+
+      <dt>Students · Results · Practice attempts <span class="wk-tag wk-tag-auto">automatic</span></dt>
+      <dd>Records saved automatically as students take tests — you rarely open these directly.</dd>
+    </dl>
   </div>
 </div>
+
 {{ block.super }}
 {% endblock %}
