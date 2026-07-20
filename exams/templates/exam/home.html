@@ -1,0 +1,27 @@
+{% extends "exam/base.html" %}
+
+{% block title %}Wunderkind LC — IELTS Mock Test{% endblock %}
+
+{% block body %}
+<div class="stack">
+  <div>
+    <div class="wordmark">Wunderkind<span class="wordmark__lc"> LC</span></div>
+    <div class="eyebrow" style="margin-top:8px;">IELTS Mock Test</div>
+  </div>
+
+  <p class="structure">
+    <b>Listening</b> <span class="muted">~30 min</span><span class="sep">·</span><b>Reading</b> <span class="muted">60 min</span><span class="sep">·</span><b>Writing</b> <span class="muted">60 min</span>
+  </p>
+
+  <form class="card stack" method="post" action="{% url 'exams:home' %}" style="gap:16px;">
+    {% csrf_token %}
+    <div>
+      <label class="field-label" for="exam_code">Enter your exam code</label>
+      <input class="input input--code" type="text" id="exam_code" name="exam_code"
+             autocomplete="off" autocapitalize="characters" autofocus required>
+    </div>
+    {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+    <button class="btn btn--block" type="submit">Begin</button>
+  </form>
+</div>
+{% endblock %}

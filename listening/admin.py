@@ -1,0 +1,330 @@
+import json
+
+from django.conf import settings
+from django.contrib import admin, messages
+from django.core.files.base import ContentFile
+from django.http import FileResponse, Http404
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
+from .models import ListeningMapImage, ListeningTest
+from .services.extraction import ExtractionError, get_extractor
+from .services.html_generator import GenerationError, generate_html
+from .services.validation import validate_extracted_data
+
+admin.site.site_header = "Wunderkind LC — Exam Studio"
+admin.site.site_title = "Wunderkind LC Exam Studio"
+admin.site.index_title = "Exam Studio"
+
+STATUS_COLORS = {
+    ListeningTest.Status.DRAFT: "#8a8a8a",
+    ListeningTest.Status.EXTRACTING: "#c78a1e",
+    ListeningTest.Status.EXTRACTED: "#2b6fd6",
+    ListeningTest.Status.EXTRACTION_FAILED: "#d2122e",
+    ListeningTest.Status.GENERATED: "#1a8a3d",
+}
+
+
+class ListeningMapImageInline(admin.TabularInline):
+    model = ListeningMapImage
+    extra = 1
+    fields = ("question_number", "image")
+    verbose_name = "Map / labelling image"
+    verbose_name_plural = "Map / labelling images (upload — no links needed)"
+
+
+@admin.register(ListeningTest)
+class ListeningTestAdmin(admin.ModelAdmin):
+    inlines = [ListeningMapImageInline]
+    list_display = (
+        "title",
+        "status_badge",
+        "question_progress",
+        "audio_mode",
+        "created_at",
+    )
+    list_filter = ("status", "audio_mode", "created_at")
+    search_fields = ("title", "slug")
+    readonly_fields = (
+        "slug",
+        "status_badge",
+        "extracted_data_preview",
+        "extraction_error",
+        "validation_errors_preview",
+        "generated_html_link",
+        "created_at",
+        "updated_at",
+    )
+    fieldsets = (
+        (None, {"fields": ("title", "slug", "password", "raw_pdf")}),
+        (
+            "Audio",
+            {
+                "fields": (
+                    "audio_mode",
+                    "audio_file",
+                    "audio_file_part1",
+                    "audio_file_part2",
+                    "audio_file_part3",
+                    "audio_file_part4",
+                ),
+                "description": (
+                    "Real tests come either as one continuous recording or as four separate "
+                    "section files — pick the mode that matches what you have and only fill in "
+                    "the matching field(s)."
+                ),
+            },
+        ),
+        (
+            "Badge (optional)",
+            {
+                "classes": ("collapse",),
+                "fields": ("brand_name", "brand_telegram_url", "brand_photo_url"),
+                "description": "Shown top-left of the generated test. Leave blank to hide it entirely.",
+            },
+        ),
+        (
+            "AI extraction",
+            {
+                "fields": (
+                    "status_badge",
+                    "extracted_data_preview",
+                    "extraction_error",
+                    "validation_errors_preview",
+                )
+            },
+        ),
+        ("Output", {"fields": ("generated_html_link",)}),
+        ("Timestamps", {"classes": ("collapse",), "fields": ("created_at", "updated_at")}),
+    )
+    change_form_template = "admin/listening/listeningtest/change_form.html"
+    actions = ["action_process", "action_extract_with_ai", "action_generate_html"]
+
+    class Media:
+        css = {"all": ("listening/admin.css",)}
+        js = ("listening/admin.js",)
+
+    # ------------------------------------------------------------------
+    # List/detail display helpers
+    # ------------------------------------------------------------------
+    @admin.display(description="Status")
+    def status_badge(self, obj):
+        color = STATUS_COLORS.get(obj.status, "#8a8a8a")
+        return format_html(
+            '<span class="status-badge" style="background:{}">{}</span>',
+            color,
+            obj.get_status_display(),
+        )
+
+    @admin.display(description="Questions")
+    def question_progress(self, obj):
+        total = settings.LISTENING_TOTAL_QUESTIONS
+        return f"{obj.question_count} / {total}"
+
+    @admin.display(description="Extracted data")
+    def extracted_data_preview(self, obj):
+        if not obj.extracted_data:
+            return "— run 'Extract with AI' to populate this —"
+        pretty = json.dumps(obj.extracted_data, indent=2, ensure_ascii=False)
+        return format_html('<pre class="json-preview">{}</pre>', pretty)
+
+    @admin.display(description="Validation")
+    def validation_errors_preview(self, obj):
+        if obj.validation_errors is None:
+            return "— not yet checked —"
+        if not obj.validation_errors:
+            return format_html('<span class="ok-text">✔ All {} questions accounted for.</span>', settings.LISTENING_TOTAL_QUESTIONS)
+        items = "".join(f"<li>{e}</li>" for e in obj.validation_errors)
+        return format_html('<ul class="validation-errors">{}</ul>', mark_safe(items))
+
+    @admin.display(description="Generated file")
+    def generated_html_link(self, obj):
+        if not obj.generated_html:
+            return "— run 'Generate HTML' after extraction —"
+        url = reverse("admin:listening_listeningtest_download", args=[obj.pk])
+        return format_html('<a href="{}">Download {}</a>', url, obj.generated_html.name.rsplit("/", 1)[-1])
+
+    # ------------------------------------------------------------------
+    # Reset extraction state if a new PDF is uploaded
+    # ------------------------------------------------------------------
+    AUDIO_FIELDS = (
+        "audio_mode",
+        "audio_file",
+        "audio_file_part1",
+        "audio_file_part2",
+        "audio_file_part3",
+        "audio_file_part4",
+    )
+
+    def save_model(self, request, obj, form, change):
+        if "raw_pdf" in form.changed_data:
+            obj.status = ListeningTest.Status.DRAFT
+            obj.extracted_data = None
+            obj.extraction_error = ""
+            obj.validation_errors = None
+            obj.generated_html = None
+        elif any(f in form.changed_data for f in self.AUDIO_FIELDS) and obj.generated_html:
+            # The extracted questions are still valid, but any already-
+            # generated file has the old audio baked in — it needs a fresh
+            # "Generate HTML" click, not a re-extraction.
+            obj.generated_html = None
+            if obj.status == ListeningTest.Status.GENERATED:
+                obj.status = ListeningTest.Status.EXTRACTED
+        super().save_model(request, obj, form, change)
+
+    # ------------------------------------------------------------------
+    # Bulk actions (list view)
+    # ------------------------------------------------------------------
+    @admin.action(description="Extract & Generate (one step)")
+    def action_process(self, request, queryset):
+        for test in queryset:
+            self._process(request, test)
+
+    @admin.action(description="Extract with AI only")
+    def action_extract_with_ai(self, request, queryset):
+        for test in queryset:
+            self._extract(request, test)
+
+    @admin.action(description="Generate HTML only")
+    def action_generate_html(self, request, queryset):
+        for test in queryset:
+            self._generate(request, test)
+
+    # ------------------------------------------------------------------
+    # Per-object views wired up as extra admin URLs, used by the buttons
+    # on the change form (see change_form_template above).
+    # ------------------------------------------------------------------
+    def get_urls(self):
+        custom = [
+            path(
+                "<int:pk>/process/",
+                self.admin_site.admin_view(self.process_view),
+                name="listening_listeningtest_process",
+            ),
+            path(
+                "<int:pk>/extract/",
+                self.admin_site.admin_view(self.extract_view),
+                name="listening_listeningtest_extract",
+            ),
+            path(
+                "<int:pk>/generate/",
+                self.admin_site.admin_view(self.generate_view),
+                name="listening_listeningtest_generate",
+            ),
+            path(
+                "<int:pk>/download/",
+                self.admin_site.admin_view(self.download_view),
+                name="listening_listeningtest_download",
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def process_view(self, request, pk):
+        test = self.get_object(request, pk)
+        if test is None:
+            raise Http404
+        if request.method == "POST":
+            self._process(request, test)
+        return redirect("admin:listening_listeningtest_change", pk)
+
+    def extract_view(self, request, pk):
+        test = self.get_object(request, pk)
+        if test is None:
+            raise Http404
+        if request.method == "POST":
+            self._extract(request, test)
+        return redirect("admin:listening_listeningtest_change", pk)
+
+    def generate_view(self, request, pk):
+        test = self.get_object(request, pk)
+        if test is None:
+            raise Http404
+        if request.method == "POST":
+            self._generate(request, test)
+        return redirect("admin:listening_listeningtest_change", pk)
+
+    def download_view(self, request, pk):
+        test = self.get_object(request, pk)
+        if test is None or not test.generated_html:
+            raise Http404
+        filename = test.generated_html.name.rsplit("/", 1)[-1]
+        return FileResponse(
+            test.generated_html.open("rb"),
+            as_attachment=True,
+            filename=filename,
+        )
+
+    # ------------------------------------------------------------------
+    # Shared logic behind both the bulk actions and the per-object views
+    # ------------------------------------------------------------------
+    def _process(self, request, test):
+        """One click: extract, and if it validates cleanly, generate the HTML
+        immediately. Stops at extraction if there are validation issues to fix,
+        so the two-step path is only needed when something actually needs a
+        human's eyes."""
+        self._extract(request, test)
+        test.refresh_from_db()
+        if test.extracted_data and not test.validation_errors:
+            self._generate(request, test)
+
+    def _extract(self, request, test):
+        if not test.raw_pdf:
+            self.message_user(request, f"{test}: no PDF uploaded.", level=messages.ERROR)
+            return
+
+        test.status = ListeningTest.Status.EXTRACTING
+        test.save(update_fields=["status"])
+
+        try:
+            extractor = get_extractor()
+            pdf_bytes = test.raw_pdf.read()
+            data = extractor.extract(pdf_bytes)
+        except ExtractionError as exc:
+            test.status = ListeningTest.Status.EXTRACTION_FAILED
+            test.extraction_error = str(exc)
+            test.save(update_fields=["status", "extraction_error"])
+            self.message_user(request, f"{test}: extraction failed — {exc}", level=messages.ERROR)
+            return
+
+        errors = validate_extracted_data(data, settings.LISTENING_TOTAL_QUESTIONS)
+        test.extracted_data = data
+        test.validation_errors = errors
+        test.extraction_error = ""
+        test.status = ListeningTest.Status.EXTRACTED
+        test.save(update_fields=["extracted_data", "validation_errors", "extraction_error", "status"])
+
+        if errors:
+            self.message_user(
+                request,
+                f"{test}: extracted, but {len(errors)} validation issue(s) need fixing before you generate the HTML.",
+                level=messages.WARNING,
+            )
+        else:
+            self.message_user(request, f"{test}: extracted and validated — {settings.LISTENING_TOTAL_QUESTIONS} questions all accounted for.", level=messages.SUCCESS)
+
+    def _generate(self, request, test):
+        if not test.extracted_data:
+            self.message_user(request, f"{test}: nothing to generate — run 'Extract with AI' first.", level=messages.ERROR)
+            return
+        if test.validation_errors:
+            self.message_user(
+                request,
+                f"{test}: fix the {len(test.validation_errors)} validation issue(s) in extracted_data before generating.",
+                level=messages.ERROR,
+            )
+            return
+
+        try:
+            html = generate_html(test, request=request)
+        except GenerationError as exc:
+            self.message_user(request, f"{test}: {exc}", level=messages.ERROR)
+            return
+
+        filename = f"{test.slug}.html"
+        test.generated_html.save(filename, ContentFile(html.encode("utf-8")), save=False)
+        test.status = ListeningTest.Status.GENERATED
+        test.save(update_fields=["generated_html", "status"])
+        self.message_user(request, f"{test}: HTML generated.", level=messages.SUCCESS)

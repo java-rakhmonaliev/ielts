@@ -1,0 +1,6 @@
+{% if test.brand_name %}
+<a class="brand-badge" href="{{ test.brand_telegram_url|default:'#' }}" target="_blank" rel="noopener" title="{{ test.brand_name }}">
+  <span class="ring"></span>
+  {% if test.brand_photo_url %}<img class="photo" src="{{ test.brand_photo_url }}" alt="{{ test.brand_name }}">{% else %}<span class="photo" style="display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font-weight:800;">{{ test.brand_name|slice:":1" }}</span>{% endif %}
+</a>
+{% endif %}

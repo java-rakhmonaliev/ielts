@@ -1,0 +1,54 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+  {% if original %}
+    {% if original.extracted_data and not original.validation_errors %}
+      <li>
+        <form action="{% url 'admin:reading_readingtest_generate' original.pk %}" method="post" class="inline-action-form">
+          {% csrf_token %}
+          <button type="submit" class="button wk-primary-action">⚡ Generate test</button>
+        </form>
+      </li>
+      <li>
+        <form action="{% url 'admin:reading_readingtest_extract' original.pk %}" method="post" class="inline-action-form">
+          {% csrf_token %}
+          <button type="submit" class="button">↻ Re-extract</button>
+        </form>
+      </li>
+    {% else %}
+      <li>
+        <form action="{% url 'admin:reading_readingtest_process' original.pk %}" method="post" class="inline-action-form">
+          {% csrf_token %}
+          <button type="submit" class="button wk-primary-action">⚡ Extract &amp; Generate</button>
+        </form>
+      </li>
+    {% endif %}
+    {% if original.generated_html %}
+      <li><a href="{% url 'admin:reading_readingtest_download' original.pk %}" class="button wk-download">↓ Download test</a></li>
+    {% endif %}
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
+{% block content %}
+  {% if original %}
+  <div class="wk-workflow">
+    <ol class="wk-steps">
+      <li class="wk-step {% if original.raw_pdf %}is-done{% endif %}"><span class="wk-step-n">1</span><span class="wk-step-l">Upload PDF</span></li>
+      <li class="wk-step {% if original.status == 'extracted' or original.status == 'generated' %}is-done{% elif original.status == 'extracting' %}is-active{% endif %}"><span class="wk-step-n">2</span><span class="wk-step-l">Extract &amp; check</span></li>
+      <li class="wk-step {% if original.status == 'generated' %}is-done{% endif %}"><span class="wk-step-n">3</span><span class="wk-step-l">Generate test</span></li>
+    </ol>
+    <p class="wk-next">
+      {% if original.status == 'draft' %}Ready — click <b>Extract &amp; Generate</b> (top right) to build the whole test from the PDF in one step.
+      {% elif original.status == 'extracting' %}Working on it… refresh this page in a moment.
+      {% elif original.status == 'extraction_failed' %}Extraction failed — see the error below, then try <b>Extract &amp; Generate</b> again.
+      {% elif original.validation_errors %}Extracted, but there are validation issues to fix below. Correct them, then click <b>Generate test</b>.
+      {% elif original.status == 'extracted' %}Extracted cleanly — click <b>Generate test</b> (top right) to produce the downloadable file.
+      {% elif original.status == 'generated' %}All done — the test is ready to <b>Download</b> (top right).
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

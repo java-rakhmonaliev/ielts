@@ -1,0 +1,319 @@
+/* ==========================================================================
+   Wunderkind LC — Exam Studio admin theme.
+
+   Shared by every admin page (login -> index -> lists -> change forms) via
+   templates/admin/base_site.html.
+
+   Design language: the serious Wunderkind brand (warm paper, near-black ink,
+   one burnt-orange accent, Instrument Serif display + IBM Plex) given a
+   "Not Boring" structure — bold display headings, confident hierarchy, real
+   tactility on the things you press (a solid offset under primary buttons that
+   depresses on click), generous space, and a step-by-step layout so you always
+   know what to do next. No decorative gradients; depth only where you act.
+
+   Overrides Django admin's own CSS custom properties rather than fighting
+   individual selectors — the theming mechanism Django ships.
+   ========================================================================== */
+
+:root, html[data-theme="light"], html[data-theme="dark"] {
+  --wk-bg:        #F7F6F2;
+  --wk-surface:   #FFFFFF;
+  --wk-border:    #D9D6CE;
+  --wk-ink:       #1A1917;
+  --wk-sub:       #6B6760;
+  --wk-accent:    #C8360A;
+  --wk-accent-d:  #A72D08;
+  --wk-accent-sub:#F0E8E4;
+  --wk-success:   #1D6A3A;
+  --wk-error:     #B91C1C;
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+
+  /* Map Django admin's variables onto the Wunderkind palette. */
+  --primary: #26241f;
+  --secondary: #1A1917;
+  --accent: var(--wk-accent);
+  --primary-fg: #FBF9F4;
+
+  --body-fg: var(--wk-ink);
+  --body-bg: var(--wk-bg);
+  --body-quiet-color: var(--wk-sub);
+  --body-medium-color: #3a3733;
+  --body-loud-color: #0e0d0c;
+
+  --header-color: #FBF9F4;
+  --header-branding-color: #FBF9F4;
+  --header-bg: #1A1917;
+  --header-link-color: #FBF9F4;
+
+  --breadcrumbs-fg: #b7b2a8;
+  --breadcrumbs-link-fg: var(--wk-ink);
+  --breadcrumbs-bg: #EFEDE7;
+
+  --link-fg: var(--wk-accent);
+  --link-hover-color: var(--wk-accent-d);
+  --link-selected-fg: var(--wk-accent-d);
+
+  --hairline-color: #E7E4DD;
+  --border-color: var(--wk-border);
+
+  --error-fg: var(--wk-error);
+
+  --message-success-bg: #E4F1E8;
+  --message-warning-bg: #FBF0DC;
+  --message-error-bg: #FBE9E7;
+
+  --darkened-bg: #EFEDE7;
+  --selected-bg: #F0E8E4;
+  --selected-row: #FBF0DC;
+
+  --button-fg: #FBF9F4;
+  --button-bg: #26241f;
+  --button-hover-bg: #1A1917;
+  --default-button-bg: #26241f;
+  --default-button-hover-bg: #1A1917;
+  --close-button-bg: #6B6760;
+  --close-button-hover-bg: #3a3733;
+  --delete-button-bg: var(--wk-error);
+  --delete-button-hover-bg: #8e1616;
+
+  --object-tools-fg: #FBF9F4;
+  --object-tools-bg: #26241f;
+  --object-tools-hover-bg: #1A1917;
+
+  --font-family-primary: 'IBM Plex Sans', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-family-monospace: 'IBM Plex Mono', ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* One palette only — pin OS/Django dark preference back to the light tokens. */
+@media (prefers-color-scheme: dark) {
+  :root { --body-fg: var(--wk-ink); --body-bg: var(--wk-bg); --border-color: var(--wk-border); }
+}
+
+body { background: var(--wk-bg); }
+
+/* ---------------- Header / branding ---------------- */
+#header {
+  box-shadow: none;
+  border-bottom: 2px solid var(--wk-accent);
+  padding: 14px 40px;
+}
+#branding h1 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: 0.01em; }
+#branding h1 a:link, #branding h1 a:visited { color: #FBF9F4; }
+#branding h1 .wk-lc { color: var(--wk-accent); }
+
+div.breadcrumbs {
+  border-bottom: 1px solid var(--hairline-color);
+  font-family: var(--font-family-monospace);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+div.breadcrumbs a { color: var(--wk-accent); }
+
+h1, .module h2, .module caption, h2, h3 { font-weight: 600; }
+#content h1 { font-family: var(--font-display); font-weight: 400; font-size: 30px; }
+
+/* ---------------- Tactile buttons ---------------- */
+.button, input[type=submit], input[type=button], .submit-row input, a.button {
+  border-radius: 6px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border: none;
+  transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.12s ease;
+}
+.object-tools a:link, .object-tools a:visited {
+  border-radius: 6px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 13px;
+  padding: 8px 15px;
+}
+
+/* The one thing you press most: a solid offset that depresses on click. */
+.wk-primary-action, a.wk-download {
+  background: var(--wk-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 0 var(--wk-accent-d);
+  font-weight: 600 !important;
+}
+.wk-primary-action:hover, a.wk-download:hover { background: var(--wk-accent-d) !important; }
+.wk-primary-action:active, a.wk-download:active { transform: translateY(3px); box-shadow: 0 0 0 var(--wk-accent-d); }
+a.wk-download { background: #26241f !important; box-shadow: 0 3px 0 #000; }
+a.wk-download:hover { background: #1A1917 !important; }
+
+.object-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.object-tools li { list-style: none; }
+.inline-action-form { display: inline; margin: 0; }
+.inline-action-form .button { font-size: 13px; padding: 8px 15px; }
+
+/* ---------------- Workflow strip (change form) ---------------- */
+.wk-workflow {
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-radius: 8px;
+  padding: 18px 22px;
+  margin-bottom: 20px;
+}
+.wk-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.wk-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--wk-sub);
+  font-weight: 500;
+}
+.wk-step:not(:last-child)::after {
+  content: "";
+  width: 34px;
+  height: 2px;
+  background: var(--wk-border);
+  margin: 0 14px;
+}
+.wk-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--wk-border);
+  font-family: var(--font-family-monospace);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wk-sub);
+  background: var(--wk-surface);
+}
+.wk-step.is-done { color: var(--wk-ink); }
+.wk-step.is-done .wk-step-n { background: var(--wk-accent); border-color: var(--wk-accent); color: #fff; }
+.wk-step.is-active { color: var(--wk-ink); }
+.wk-step.is-active .wk-step-n { border-color: var(--wk-accent); color: var(--wk-accent); animation: wk-pulse 1.4s ease-in-out infinite; }
+@keyframes wk-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(200,54,10,0.35);} 50% { box-shadow: 0 0 0 5px rgba(200,54,10,0);} }
+.wk-next { margin: 0; font-size: 14px; color: var(--wk-ink); line-height: 1.5; }
+.wk-next b { color: var(--wk-accent); }
+
+/* ---------------- Fieldsets as cards ---------------- */
+fieldset.module {
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-radius: 8px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 2px rgba(26,25,23,0.04);
+  overflow: hidden;
+}
+fieldset.module h2 {
+  background: var(--wk-accent-sub);
+  color: var(--wk-ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-bottom: 1px solid var(--wk-border);
+  padding: 11px 16px;
+}
+fieldset.module > div.description {
+  padding: 12px 16px 0;
+  color: var(--wk-sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------------- Status stamp ---------------- */
+.status-badge {
+  display: inline-block;
+  font-family: var(--font-family-monospace);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1.5px solid currentColor;
+  background: #fff;
+}
+
+/* ---------------- JSON / data preview ---------------- */
+.json-preview {
+  max-height: 440px;
+  overflow: auto;
+  background: #201E1A;
+  color: #E6E1D6;
+  padding: 16px 14px;
+  border-radius: 8px;
+  font-family: var(--font-family-monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  border: 1px solid #000;
+}
+.validation-errors { color: var(--wk-error); margin: 0; padding-left: 18px; font-size: 13px; }
+.validation-errors li { margin-bottom: 5px; }
+.ok-text { color: var(--wk-success); font-weight: 700; font-family: var(--font-family-monospace); font-size: 13px; }
+
+/* ---------------- Changelist: ledger table ---------------- */
+#changelist table thead th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--wk-sub);
+  border-bottom: 2px solid var(--wk-border);
+}
+#changelist table tbody tr { border-bottom: 1px solid var(--hairline-color); }
+#changelist table tbody tr:hover { background: var(--wk-accent-sub); }
+#changelist table tbody td, #changelist table tbody th { padding-top: 11px; padding-bottom: 11px; }
+#changelist .actions { border: 1px solid var(--hairline-color); border-radius: 6px; background: var(--wk-surface); }
+.field-question_progress, .field-audio_mode, .field-duration_minutes, .field-status, .field-score {
+  font-family: var(--font-family-monospace);
+  font-size: 12.5px;
+}
+
+/* ---------------- Login ---------------- */
+body.login { background: var(--wk-bg); }
+.login #container {
+  border: 1px solid var(--wk-border);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(26,25,23,0.06);
+  background: var(--wk-surface);
+  overflow: hidden;
+}
+.login #header { border-radius: 0; padding: 22px 20px; text-align: center; }
+.login .submit-row input {
+  font-weight: 600;
+  width: 100%;
+  background: var(--wk-accent);
+  box-shadow: 0 3px 0 var(--wk-accent-d);
+}
+.login .submit-row input:active { transform: translateY(3px); box-shadow: 0 0 0; }
+.wk-login-brand { font-family: var(--font-display); font-size: 34px; color: #FBF9F4; line-height: 1; }
+.wk-login-brand .wk-lc { color: var(--wk-accent); }
+.wk-login-sub { font-family: var(--font-family-monospace); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #b7b2a8; margin-top: 8px; }
+
+/* ---------------- Dashboard index ---------------- */
+.wk-dash-intro {
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-radius: 10px;
+  padding: 24px 26px;
+  margin-bottom: 22px;
+}
+.wk-dash-intro h2 { font-family: var(--font-display); font-weight: 400; font-size: 28px; margin: 0 0 6px; border: none; background: none; padding: 0; text-transform: none; letter-spacing: 0; }
+.wk-dash-intro p { color: var(--wk-sub); margin: 0 0 4px; font-size: 14px; }
+.wk-dash-steps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.wk-dash-chip {
+  font-family: var(--font-family-monospace);
+  font-size: 12px;
+  color: var(--wk-ink);
+  background: var(--wk-accent-sub);
+  border: 1px solid var(--wk-border);
+  border-radius: 6px;
+  padding: 7px 12px;
+}
+.wk-dash-chip b { color: var(--wk-accent); }

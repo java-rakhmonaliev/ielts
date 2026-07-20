@@ -1,0 +1,214 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import ReadingTest
+from .services.html_generator import GenerationError, generate_html
+from .services.validation import validate_extracted_data
+
+
+def _valid_fixture():
+    return {
+        "sections": [
+            {
+                "section_number": 1,
+                "passage_title": "The History of Salt",
+                "paragraphs": [
+                    {"label": "A", "text": "Salt has been prized since ancient times."},
+                    {"label": "B", "text": "It was once used as currency in some regions."},
+                ],
+                "blocks": [
+                    {
+                        "type": "mcq",
+                        "instructions": "Choose the correct letter, A, B, C or D.",
+                        "title": "",
+                        "questions": [
+                            {"num": 1, "text": "Salt was historically used as", "options": ["food only", "a form of currency", "a building material", "a fuel"]}
+                        ],
+                    },
+                    {
+                        "type": "note",
+                        "instructions": "Complete the summary below.",
+                        "title": "",
+                        "rows": ["Salt was once used as a form of {{2}}"],
+                    },
+                    {
+                        "type": "matching",
+                        "instructions": "Which paragraph contains the following information?",
+                        "title": "",
+                        "pool": ["A", "B"],
+                        "image_url": "",
+                        "slots": [{"num": 3, "label": "a mention of salt as currency"}],
+                    },
+                ],
+            },
+            {
+                "section_number": 2,
+                "passage_title": "Ocean Currents",
+                "paragraphs": [{"label": "", "text": "Ocean currents move heat around the globe."}],
+                "blocks": [
+                    {
+                        "type": "mcq",
+                        "instructions": "Do the following statements agree with the passage? Write True, False, or Not Given.",
+                        "title": "",
+                        "questions": [
+                            {"num": 4, "text": "Currents redistribute heat.", "options": ["True", "False", "Not Given"]}
+                        ],
+                    }
+                ],
+            },
+        ],
+        "answer_key": {"1": "b", "2": "currency", "3": "B", "4": "a"},
+    }
+
+
+class ValidationTests(TestCase):
+    def test_valid_fixture_has_no_errors(self):
+        self.assertEqual(validate_extracted_data(_valid_fixture(), total_questions=4), [])
+
+    def test_missing_question_is_reported(self):
+        data = _valid_fixture()
+        data["answer_key"].pop("2")
+        del data["sections"][0]["blocks"][1]
+        errors = validate_extracted_data(data, total_questions=4)
+        self.assertTrue(any("missing from all blocks" in e and "[2]" in e for e in errors))
+
+    def test_matching_answer_outside_pool_is_reported(self):
+        data = _valid_fixture()
+        data["answer_key"]["3"] = "Z"
+        errors = validate_extracted_data(data, total_questions=4)
+        self.assertTrue(any("not one of this block's pool values" in e for e in errors))
+
+    def test_duplicate_question_is_reported(self):
+        data = _valid_fixture()
+        data["sections"][1]["blocks"][0]["questions"].append(
+            {"num": 1, "text": "duplicate", "options": ["a", "b"]}
+        )
+        errors = validate_extracted_data(data, total_questions=4)
+        self.assertTrue(any("appears in more than one block" in e for e in errors))
+
+
+class HtmlGenerationTests(TestCase):
+    def _build_test(self, **overrides):
+        defaults = dict(
+            title="Reading Smoke Test",
+            password="letmein",
+            extracted_data=_valid_fixture(),
+        )
+        defaults.update(overrides)
+        test = ReadingTest(**defaults)
+        test.slug = test._unique_slug()
+        return test
+
+    def test_generate_html_without_extracted_data_raises(self):
+        test = self._build_test(extracted_data=None)
+        with self.assertRaises(GenerationError):
+            generate_html(test)
+
+    def test_generate_html_embeds_test_data(self):
+        test = self._build_test()
+        html = generate_html(test)
+
+        self.assertIn("<title>Reading Smoke Test", html)
+        self.assertIn("letmein", html)
+        self.assertIn('"answer_key"', html)
+        self.assertIn("The History of Salt", html)
+        self.assertNotIn("{%", html)
+        self.assertNotIn("{{ ", html)
+
+    def test_no_audio_gate_or_fullscreen_in_reading_player(self):
+        test = self._build_test()
+        html = generate_html(test)
+        self.assertNotIn("audio-gate-overlay", html)
+        self.assertNotIn("requestFullscreen", html)
+        self.assertNotIn('addEventListener("blur"', html)
+        self.assertIn('addEventListener("visibilitychange"', html)
+
+    def test_timer_uses_configured_duration(self):
+        test = self._build_test(duration_minutes=45)
+        html = generate_html(test)
+        self.assertIn("const DURATION_SECONDS = 45 * 60;", html)
+
+    def test_highlights_persist_across_section_navigation(self):
+        test = self._build_test()
+        html = generate_html(test)
+        self.assertIn("state.highlights", html)
+        self.assertIn("function reapplyHighlights(", html)
+        self.assertIn("reapplyHighlights(index);", html)
+
+    def test_uploaded_map_image_injected_as_absolute_url(self):
+        from django.test import override_settings
+
+        from .models import ReadingMapImage
+
+        test = ReadingTest.objects.create(
+            title="Map Reading", password="x", extracted_data=_valid_fixture(),
+        )  # matching block covers Q3
+        ReadingMapImage.objects.create(
+            test=test, question_number=3,
+            image=SimpleUploadedFile("diagram.png", b"PNGDATA", content_type="image/png"),
+        )
+        with override_settings(SITE_URL="https://exams.example"):
+            html = generate_html(test)
+        self.assertIn('"image_url": "https://exams.example/media/reading_maps/', html)
+
+    def test_brand_badge_hidden_when_brand_name_blank(self):
+        test = self._build_test(brand_name="")
+        html = generate_html(test)
+        self.assertNotIn('<a class="brand-badge"', html)
+
+    def test_brand_badge_shown_when_brand_name_set(self):
+        test = self._build_test(brand_name="Jasurbek")
+        html = generate_html(test)
+        self.assertIn('<a class="brand-badge"', html)
+        self.assertIn("Jasurbek", html)
+
+
+class FakeExtractor:
+    def __init__(self, data):
+        self._data = data
+
+    def extract(self, pdf_bytes):
+        return self._data
+
+
+class AdminActionsTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username="admin2", email="admin2@example.com", password="pw12345!"
+        )
+        self.client.force_login(self.user)
+        self.test = ReadingTest.objects.create(
+            title="Admin Flow Reading Test",
+            password="secret",
+            raw_pdf=SimpleUploadedFile("test.pdf", b"%PDF-1.4 fake content", content_type="application/pdf"),
+        )
+
+    def test_extract_view_saves_valid_data_and_marks_extracted(self):
+        with patch("reading.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+            with patch("reading.admin.settings.READING_TOTAL_QUESTIONS", 4):
+                url = reverse("admin:reading_readingtest_extract", args=[self.test.pk])
+                self.client.post(url, follow=True)
+
+        self.test.refresh_from_db()
+        self.assertEqual(self.test.status, ReadingTest.Status.EXTRACTED)
+        self.assertEqual(self.test.validation_errors, [])
+
+    def test_full_extract_then_generate_then_download(self):
+        with patch("reading.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+            with patch("reading.admin.settings.READING_TOTAL_QUESTIONS", 4):
+                self.client.post(reverse("admin:reading_readingtest_extract", args=[self.test.pk]))
+                self.client.post(reverse("admin:reading_readingtest_generate", args=[self.test.pk]))
+
+        self.test.refresh_from_db()
+        self.assertEqual(self.test.status, ReadingTest.Status.GENERATED)
+        self.assertTrue(self.test.generated_html)
+
+        download_url = reverse("admin:reading_readingtest_download", args=[self.test.pk])
+        response = self.client.get(download_url)
+        self.assertEqual(response.status_code, 200)
+        content = b"".join(response.streaming_content)
+        self.assertIn(b"secret", content)

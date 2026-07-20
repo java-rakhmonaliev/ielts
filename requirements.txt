@@ -1,0 +1,6 @@
+Django==6.0.7
+django-environ==0.14.0
+django-storages==1.14.6
+boto3==1.43.51
+google-genai==2.12.1
+anthropic==0.117.0

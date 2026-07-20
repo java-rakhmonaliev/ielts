@@ -1,0 +1,170 @@
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils.text import slugify
+
+
+class ListeningTest(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft — PDF not extracted yet"
+        EXTRACTING = "extracting", "Extracting…"
+        EXTRACTED = "extracted", "Extracted — ready to review"
+        EXTRACTION_FAILED = "extraction_failed", "Extraction failed"
+        GENERATED = "generated", "HTML generated"
+
+    class AudioMode(models.TextChoices):
+        SINGLE = "single", "One file for the whole test"
+        PER_PART = "per_part", "Separate file for each part"
+
+    title = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    password = models.CharField(
+        max_length=100,
+        help_text="Gate password the test taker types in before starting.",
+    )
+    raw_pdf = models.FileField(upload_to="listening_pdfs/%Y/%m/")
+
+    audio_mode = models.CharField(
+        max_length=10, choices=AudioMode.choices, default=AudioMode.SINGLE
+    )
+    audio_file = models.FileField(
+        upload_to="listening_audio/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Used when Audio mode = one file for the whole test.",
+    )
+    audio_file_part1 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 1"
+    )
+    audio_file_part2 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 2"
+    )
+    audio_file_part3 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 3"
+    )
+    audio_file_part4 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 4"
+    )
+
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.DRAFT
+    )
+    extracted_data = models.JSONField(
+        blank=True,
+        null=True,
+        help_text="parts + answer_key, written by the AI extraction step.",
+    )
+    extraction_error = models.TextField(blank=True)
+    validation_errors = models.JSONField(blank=True, null=True)
+
+    generated_html = models.FileField(
+        upload_to="generated_tests/", blank=True, null=True
+    )
+
+    brand_name = models.CharField(
+        max_length=80,
+        blank=True,
+        help_text="Optional badge name shown top-left of the test (e.g. your name/brand). Leave blank to hide the badge.",
+    )
+    brand_telegram_url = models.URLField(blank=True)
+    brand_photo_url = models.URLField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = self._unique_slug()
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        if self.audio_mode == self.AudioMode.SINGLE:
+            if not self.audio_file:
+                raise ValidationError(
+                    {"audio_file": "Required when Audio mode is 'One file for the whole test'."}
+                )
+        elif self.audio_mode == self.AudioMode.PER_PART:
+            missing = [
+                field
+                for field in ("audio_file_part1", "audio_file_part2", "audio_file_part3", "audio_file_part4")
+                if not getattr(self, field)
+            ]
+            if missing:
+                raise ValidationError(
+                    "Audio mode is 'Separate file for each part' — every part's audio file is required "
+                    f"(missing: {', '.join(missing)})."
+                )
+
+    def _unique_slug(self):
+        base = slugify(self.title) or "listening-test"
+        slug = base
+        counter = 2
+        while ListeningTest.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            slug = f"{base}-{counter}"
+            counter += 1
+        return slug
+
+    @property
+    def question_count(self):
+        if not self.extracted_data:
+            return 0
+        return len(self.extracted_data.get("answer_key") or {})
+
+    @property
+    def part_count(self):
+        if not self.extracted_data:
+            return 0
+        return len(self.extracted_data.get("parts") or [])
+
+    def map_image_urls(self):
+        """{'first question number of a map/matching block': media url} for every
+        uploaded map image, used by the generator to fill in that block's image
+        without any manual URL pasting."""
+        if not self.pk:
+            return {}
+        return {m.question_number: m.image.url for m in self.map_images.all() if m.image}
+
+    def audio_payload(self):
+        """What the generator embeds for the player: either one URL for the
+        whole test, or one URL per part number."""
+        if self.audio_mode == self.AudioMode.PER_PART:
+            return {
+                "mode": "per_part",
+                "part_urls": {
+                    n: (getattr(self, f"audio_file_part{n}").url if getattr(self, f"audio_file_part{n}") else None)
+                    for n in (1, 2, 3, 4)
+                },
+            }
+        return {
+            "mode": "single",
+            "url": self.audio_file.url if self.audio_file else None,
+        }
+
+
+class ListeningMapImage(models.Model):
+    """A map/diagram image for a matching block, uploaded to the backend instead
+    of pasting an external link. Attached to the matching block whose first
+    question number matches `question_number` (e.g. 15 for a Part 2 map that
+    labels questions 15–20)."""
+
+    test = models.ForeignKey(
+        ListeningTest, on_delete=models.CASCADE, related_name="map_images"
+    )
+    question_number = models.PositiveIntegerField(
+        help_text="First question number of the map/labelling block this image belongs to "
+        "(e.g. 15 for a Part 2 map covering Q15–20 — check the extracted data)."
+    )
+    image = models.FileField(upload_to="listening_maps/%Y/%m/")
+
+    class Meta:
+        ordering = ["question_number"]
+        unique_together = ("test", "question_number")
+
+    def __str__(self):
+        return f"{self.test.title} — map @ Q{self.question_number}"

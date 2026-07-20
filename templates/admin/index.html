@@ -1,0 +1,15 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+<div class="wk-dash-intro">
+  <h2>Exam Studio</h2>
+  <p>Build IELTS mock exams and practice drills, then review student results — all in one place.</p>
+  <div class="wk-dash-steps">
+    <span class="wk-dash-chip"><b>1</b>&nbsp; Add a Listening &amp; Reading test — upload the PDF, then one click: Extract &amp; Generate</span>
+    <span class="wk-dash-chip"><b>2</b>&nbsp; Add a Writing prompt</span>
+    <span class="wk-dash-chip"><b>3</b>&nbsp; Combine them into a Mock Exam and share its code</span>
+    <span class="wk-dash-chip"><b>4</b>&nbsp; Review attempts under Exam Sessions</span>
+  </div>
+</div>
+{{ block.super }}
+{% endblock %}

@@ -1,0 +1,348 @@
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from .services.html_generator import GenerationError, generate_html
+from .services.validation import validate_extracted_data
+from .models import ListeningTest
+
+
+def _valid_fixture():
+    return {
+        "parts": [
+            {
+                "part_number": 1,
+                "instructions": "Listen and answer questions 1-4.",
+                "blocks": [
+                    {
+                        "type": "note",
+                        "instructions": "Complete the notes below. Write ONE WORD ONLY.",
+                        "title": "Aster cottage",
+                        "rows": ["Available from {{1}}", "Cost: $ {{2}}"],
+                    },
+                    {
+                        "type": "note",
+                        "title": "Perlwinkle Cottage",
+                        "rows": ["View of the {{3}} from the bedroom"],
+                    },
+                    {
+                        "type": "mcq",
+                        "instructions": "Choose the correct letter, A, B or C.",
+                        "title": "Booking",
+                        "questions": [
+                            {"num": 4, "text": "The deposit is due", "options": ["today", "next week", "on arrival"]}
+                        ],
+                    },
+                ],
+            },
+            {
+                "part_number": 2,
+                "instructions": "Listen and answer questions 5-6.",
+                "blocks": [
+                    {
+                        "type": "matching",
+                        "instructions": "Label the map below.",
+                        "pool": ["A", "B", "C"],
+                        "image_url": "",
+                        "slots": [{"num": 5, "label": "Stage"}, {"num": 6, "label": "Water Station"}],
+                    }
+                ],
+            },
+        ],
+        "answer_key": {"1": "September", "2": "835", "3": "river", "4": "on arrival", "5": "B", "6": "C"},
+    }
+
+
+class ValidationTests(TestCase):
+    def test_valid_fixture_has_no_errors(self):
+        self.assertEqual(validate_extracted_data(_valid_fixture(), total_questions=6), [])
+
+    def test_missing_question_is_reported(self):
+        data = _valid_fixture()
+        data["answer_key"].pop("3")
+        del data["parts"][0]["blocks"][1]  # drop the block containing question 3
+        errors = validate_extracted_data(data, total_questions=6)
+        self.assertTrue(any("missing from all blocks" in e and "[3]" in e for e in errors))
+
+    def test_duplicate_question_is_reported(self):
+        data = _valid_fixture()
+        # Question 4 also appears in the matching block by mistake.
+        data["parts"][1]["blocks"][0]["slots"].append({"num": 4, "label": "Duplicate"})
+        data["answer_key"]["4"] = "on arrival"
+        errors = validate_extracted_data(data, total_questions=6)
+        self.assertTrue(any("appears in more than one block" in e for e in errors))
+
+    def test_matching_answer_outside_pool_is_reported(self):
+        data = _valid_fixture()
+        data["answer_key"]["5"] = "Z"  # not in the block's pool
+        errors = validate_extracted_data(data, total_questions=6)
+        self.assertTrue(any("not one of this block's pool values" in e for e in errors))
+
+    def test_missing_answer_key_entry_is_reported(self):
+        data = _valid_fixture()
+        del data["answer_key"]["2"]
+        errors = validate_extracted_data(data, total_questions=6)
+        self.assertTrue(any("Question 2 has no answer_key entry" in e for e in errors))
+
+
+class HtmlGenerationTests(TestCase):
+    def _build_test(self, **overrides):
+        defaults = dict(
+            title="Smoke Test",
+            password="letmein",
+            audio_file=SimpleUploadedFile("audio.mp3", b"fake mp3 bytes", content_type="audio/mpeg"),
+            extracted_data=_valid_fixture(),
+        )
+        defaults.update(overrides)
+        test = ListeningTest(**defaults)
+        test.slug = test._unique_slug()
+        return test
+
+    def test_generate_html_without_extracted_data_raises(self):
+        test = self._build_test(extracted_data=None)
+        with self.assertRaises(GenerationError):
+            generate_html(test)
+
+    def test_generate_html_embeds_test_data(self):
+        test = self._build_test()
+        html = generate_html(test)
+
+        self.assertIn("<title>Smoke Test", html)
+        self.assertIn("letmein", html)
+        self.assertIn('"answer_key"', html)
+        self.assertIn("Aster cottage", html)
+        # No leftover Django template syntax anywhere in the output.
+        self.assertNotIn("{%", html)
+        self.assertNotIn("{{ ", html)
+
+    def test_brand_badge_hidden_when_brand_name_blank(self):
+        test = self._build_test(brand_name="")
+        html = generate_html(test)
+        # The CSS rule for .brand-badge is always in the stylesheet; what
+        # matters is that no actual badge element is rendered.
+        self.assertNotIn('<a class="brand-badge"', html)
+
+    def test_brand_badge_shown_when_brand_name_set(self):
+        test = self._build_test(brand_name="Jasurbek")
+        html = generate_html(test)
+        self.assertIn('<a class="brand-badge"', html)
+        self.assertIn("Jasurbek", html)
+
+    def test_tab_switch_warns_but_never_auto_submits(self):
+        # Regression test: leaving the test (visibilitychange -> hidden) must
+        # NEVER end the exam. On mobile — and Telegram's WebView especially —
+        # screen-lock, calls, and notifications fire that event constantly, and
+        # the old instant auto-submit destroyed legitimate sessions. Now the
+        # departure is counted and the student is warned on return instead.
+        test = self._build_test()
+        html = generate_html(test)
+        self.assertNotIn('addEventListener("blur"', html)
+        self.assertNotIn("requestFullscreen", html)
+        self.assertIn('addEventListener("visibilitychange"', html)
+        self.assertIn("tabSwitches", html)
+        self.assertIn("showTabWarning", html)
+        # The visibility handler no longer calls the results/scoring path.
+        self.assertNotIn("autoSubmitIfActive", html)
+
+    def test_highlights_persist_across_part_navigation(self):
+        # Regression test: content-area's innerHTML is fully replaced on every
+        # renderPart() call, which used to wipe out <mark> elements a
+        # highlight created. reapplyHighlights() must run after every render.
+        test = self._build_test()
+        html = generate_html(test)
+        self.assertIn("state.highlights", html)
+        self.assertIn("function reapplyHighlights(", html)
+        self.assertIn("reapplyHighlights(index);", html)
+
+    def test_uploaded_map_image_injected_as_absolute_url(self):
+        # Maps are backend uploads now (no pasted links): a ListeningMapImage
+        # attached at the matching block's first question number is injected
+        # into that block as an absolute URL at generation time.
+        from django.test import override_settings
+
+        from .models import ListeningMapImage
+
+        test = ListeningTest.objects.create(
+            title="Map Test", password="x",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+            extracted_data=_valid_fixture(),  # matching block covers Q5–6
+        )
+        ListeningMapImage.objects.create(
+            test=test, question_number=5,
+            image=SimpleUploadedFile("map.png", b"PNGDATA", content_type="image/png"),
+        )
+        with override_settings(SITE_URL="https://exams.example"):
+            html = generate_html(test)
+        self.assertIn('"image_url": "https://exams.example/media/listening_maps/', html)
+
+    def test_single_audio_mode_embeds_one_url(self):
+        test = self._build_test(audio_mode=ListeningTest.AudioMode.SINGLE)
+        html = generate_html(test)
+        self.assertIn('"mode": "single"', html)
+        self.assertNotIn('<audio id="test-audio" preload="none" src=', html)
+
+    def test_per_part_audio_mode_embeds_four_urls(self):
+        test = self._build_test(
+            audio_mode=ListeningTest.AudioMode.PER_PART,
+            audio_file=None,
+            audio_file_part1=SimpleUploadedFile("p1.mp3", b"1", content_type="audio/mpeg"),
+            audio_file_part2=SimpleUploadedFile("p2.mp3", b"2", content_type="audio/mpeg"),
+            audio_file_part3=SimpleUploadedFile("p3.mp3", b"3", content_type="audio/mpeg"),
+            audio_file_part4=SimpleUploadedFile("p4.mp3", b"4", content_type="audio/mpeg"),
+        )
+        html = generate_html(test)
+        self.assertIn('"mode": "per_part"', html)
+        self.assertIn("part_urls", html)
+
+
+class AudioValidationTests(TestCase):
+    def test_single_mode_requires_audio_file(self):
+        test = ListeningTest(
+            title="No audio",
+            password="x",
+            audio_mode=ListeningTest.AudioMode.SINGLE,
+            raw_pdf=SimpleUploadedFile("t.pdf", b"%PDF-1.4", content_type="application/pdf"),
+        )
+        with self.assertRaises(ValidationError):
+            test.full_clean()
+
+    def test_per_part_mode_requires_all_four_files(self):
+        test = ListeningTest(
+            title="Partial audio",
+            password="x",
+            audio_mode=ListeningTest.AudioMode.PER_PART,
+            audio_file_part1=SimpleUploadedFile("p1.mp3", b"1", content_type="audio/mpeg"),
+            raw_pdf=SimpleUploadedFile("t.pdf", b"%PDF-1.4", content_type="application/pdf"),
+        )
+        with self.assertRaises(ValidationError):
+            test.full_clean()
+
+    def test_per_part_mode_passes_with_all_four_files(self):
+        test = ListeningTest(
+            title="Full audio",
+            password="x",
+            audio_mode=ListeningTest.AudioMode.PER_PART,
+            audio_file_part1=SimpleUploadedFile("p1.mp3", b"1", content_type="audio/mpeg"),
+            audio_file_part2=SimpleUploadedFile("p2.mp3", b"2", content_type="audio/mpeg"),
+            audio_file_part3=SimpleUploadedFile("p3.mp3", b"3", content_type="audio/mpeg"),
+            audio_file_part4=SimpleUploadedFile("p4.mp3", b"4", content_type="audio/mpeg"),
+            raw_pdf=SimpleUploadedFile("t.pdf", b"%PDF-1.4", content_type="application/pdf"),
+        )
+        test.full_clean()  # should not raise
+
+
+class FakeExtractor:
+    """Stands in for GeminiExtractor/ClaudeExtractor in tests — no network calls."""
+
+    def __init__(self, data):
+        self._data = data
+
+    def extract(self, pdf_bytes):
+        return self._data
+
+
+class AdminActionsTests(TestCase):
+    """Exercises the Extract/Generate/Download buttons on the change form,
+    the way a real admin session would use them."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.com", password="pw12345!"
+        )
+        self.client.force_login(self.user)
+        self.test = ListeningTest.objects.create(
+            title="Admin Flow Test",
+            password="secret",
+            audio_file=SimpleUploadedFile("a.mp3", b"fake mp3 bytes", content_type="audio/mpeg"),
+            raw_pdf=SimpleUploadedFile("test.pdf", b"%PDF-1.4 fake content", content_type="application/pdf"),
+        )
+
+    def test_extract_view_saves_valid_data_and_marks_extracted(self):
+        with patch("listening.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+            with patch("listening.admin.settings.LISTENING_TOTAL_QUESTIONS", 6):
+                url = reverse("admin:listening_listeningtest_extract", args=[self.test.pk])
+                response = self.client.post(url, follow=True)
+
+        self.test.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.test.status, ListeningTest.Status.EXTRACTED)
+        self.assertEqual(self.test.validation_errors, [])
+        self.assertIsNotNone(self.test.extracted_data)
+
+    def test_extract_view_records_failure_from_provider(self):
+        from listening.services.extraction.base import ExtractionError
+
+        class FailingExtractor:
+            def extract(self, pdf_bytes):
+                raise ExtractionError("bad key")
+
+        with patch("listening.admin.get_extractor", return_value=FailingExtractor()):
+            url = reverse("admin:listening_listeningtest_extract", args=[self.test.pk])
+            self.client.post(url, follow=True)
+
+        self.test.refresh_from_db()
+        self.assertEqual(self.test.status, ListeningTest.Status.EXTRACTION_FAILED)
+        self.assertIn("bad key", self.test.extraction_error)
+
+    def test_generate_view_requires_extraction_first(self):
+        url = reverse("admin:listening_listeningtest_generate", args=[self.test.pk])
+        self.client.post(url, follow=True)
+        self.test.refresh_from_db()
+        self.assertFalse(self.test.generated_html)
+
+    def test_generate_view_blocked_when_validation_errors_present(self):
+        self.test.extracted_data = _valid_fixture()
+        self.test.validation_errors = ["Question 2 has no answer_key entry."]
+        self.test.save()
+
+        url = reverse("admin:listening_listeningtest_generate", args=[self.test.pk])
+        self.client.post(url, follow=True)
+
+        self.test.refresh_from_db()
+        self.assertFalse(self.test.generated_html)
+
+    def test_full_extract_then_generate_then_download(self):
+        with patch("listening.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+            with patch("listening.admin.settings.LISTENING_TOTAL_QUESTIONS", 6):
+                self.client.post(reverse("admin:listening_listeningtest_extract", args=[self.test.pk]))
+                self.client.post(reverse("admin:listening_listeningtest_generate", args=[self.test.pk]))
+
+        self.test.refresh_from_db()
+        self.assertEqual(self.test.status, ListeningTest.Status.GENERATED)
+        self.assertTrue(self.test.generated_html)
+
+        download_url = reverse("admin:listening_listeningtest_download", args=[self.test.pk])
+        response = self.client.get(download_url)
+        self.assertEqual(response.status_code, 200)
+        content = b"".join(response.streaming_content)
+        self.assertIn(b"secret", content)
+
+    def test_reuploading_pdf_resets_extraction_state(self):
+        self.test.extracted_data = _valid_fixture()
+        self.test.status = ListeningTest.Status.GENERATED
+        self.test.save()
+
+        change_url = reverse("admin:listening_listeningtest_change", args=[self.test.pk])
+        response = self.client.post(change_url, {
+            "title": self.test.title,
+            "password": self.test.password,
+            "audio_mode": ListeningTest.AudioMode.SINGLE,
+            "raw_pdf": SimpleUploadedFile("new.pdf", b"%PDF-1.4 new", content_type="application/pdf"),
+            "brand_name": "",
+            "brand_telegram_url": "",
+            "brand_photo_url": "",
+            # Map-image inline management form (empty).
+            "map_images-TOTAL_FORMS": "0",
+            "map_images-INITIAL_FORMS": "0",
+            "map_images-MIN_NUM_FORMS": "0",
+            "map_images-MAX_NUM_FORMS": "1000",
+            "_save": "Save",
+        }, follow=True)
+
+        self.test.refresh_from_db()
+        self.assertEqual(self.test.status, ListeningTest.Status.DRAFT)
+        self.assertIsNone(self.test.extracted_data)

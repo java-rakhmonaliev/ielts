@@ -1,0 +1,190 @@
+"""
+Django settings for the IELTS Listening Test Generator.
+"""
+
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env(
+    DJANGO_DEBUG=(bool, False),
+)
+environ.Env.read_env(BASE_DIR / ".env")
+
+SECRET_KEY = env("DJANGO_SECRET_KEY")
+DEBUG = env("DJANGO_DEBUG")
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+
+
+# Application definition
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "listening",
+    "reading",
+    "exams",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+
+# Database
+
+DATABASES = {
+    "default": env.db(
+        "DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+    )
+}
+
+
+# Password validation
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+
+# Internationalization
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "Asia/Tashkent"
+USE_I18N = True
+USE_TZ = True
+
+
+# Static & media files
+
+STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# ---------------------------------------------------------------------------
+# File storage — local disk in dev, S3 in production, one env flag apart.
+#
+# USE_S3=False (default): audio/PDF/generated-HTML uploads go to MEDIA_ROOT
+# on local disk, served at MEDIA_URL — nothing to configure.
+#
+# USE_S3=True: the same FileFields write to the S3 bucket named by
+# AWS_STORAGE_BUCKET_NAME instead, via django-storages. No code or model
+# changes needed to switch — same pattern as AI_PROVIDER above.
+# ---------------------------------------------------------------------------
+USE_S3 = env.bool("USE_S3", default=False)
+
+# Absolute base URL (e.g. https://exams.wunderkind.uz) used to make embedded
+# media links (listening audio) absolute in generated test files, so they still
+# play when a test is downloaded or distributed rather than opened on this
+# server. When a request is available (admin "Generate", the exam flow) the
+# request host is used instead. In production, set this to your public domain —
+# or enable USE_S3 so audio URLs are already absolute (https://bucket/...).
+SITE_URL = env("SITE_URL", default="")
+
+if USE_S3:
+    INSTALLED_APPS.append("storages")
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
+                "region_name": env("AWS_S3_REGION_NAME", default=""),
+                "access_key": env("AWS_ACCESS_KEY_ID", default=""),
+                "secret_key": env("AWS_SECRET_ACCESS_KEY", default=""),
+                "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
+                "default_acl": "public-read",
+                "file_overwrite": False,
+                "querystring_auth": False,
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+else:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# ---------------------------------------------------------------------------
+# AI extraction provider
+#
+# AI_PROVIDER picks which backend `listening.services.extraction` uses to turn
+# an uploaded PDF into the test JSON. Both are implemented; only one needs a
+# real API key at a time. Switch providers by changing AI_PROVIDER in .env —
+# no code changes needed.
+# ---------------------------------------------------------------------------
+AI_PROVIDER = env("AI_PROVIDER", default="gemini")
+
+GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
+GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-3.5-flash")
+
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5")
+
+# Every IELTS Listening test has 40 questions. Kept as a setting rather than
+# a hardcoded literal since validation and the band-score table both need it.
+LISTENING_TOTAL_QUESTIONS = 40
+
+# Every IELTS Reading test has 40 questions across 3 sections, 60 minutes.
+READING_TOTAL_QUESTIONS = 40
+READING_TOTAL_SECTIONS = 3
+READING_DURATION_MINUTES = 60
+
+# Keep extraction/generation errors visible in the console during development
+# instead of failing silently.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "listening": {"handlers": ["console"], "level": "INFO"},
+    },
+}

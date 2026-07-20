@@ -1,0 +1,54 @@
+{% extends "exam/base.html" %}
+
+{% block title %}Before you begin — Wunderkind LC{% endblock %}
+
+{% block body %}
+<div class="stack">
+  <div>
+    <div class="eyebrow">Wunderkind LC · IELTS Mock Test</div>
+    <h1 style="font-size:32px;margin-top:10px;">Before you begin</h1>
+  </div>
+
+  <div class="card stack" style="gap:20px;">
+    <div>
+      <div class="text-sm muted" style="margin-bottom:6px;">Test structure</div>
+      <p class="structure" style="font-size:15px;">
+        <b>Listening</b><span class="sep">→</span><b>Reading</b><span class="sep">→</span><b>Writing</b>
+      </p>
+      <p class="text-sm muted" style="margin-top:10px;">
+        Total time about <b class="muted" style="color:var(--color-text);">2 hours 30 minutes</b>.
+        The test runs in one sitting and cannot be paused.
+      </p>
+    </div>
+
+    <form class="stack" method="post" action="{% url 'exams:start' %}" style="gap:20px;">
+      {% csrf_token %}
+      <div>
+        <label class="field-label" for="full_name">Full name</label>
+        <input class="input" type="text" id="full_name" name="full_name"
+               autocomplete="name" autofocus required>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" name="consent" id="consent">
+        <span>I understand this is a timed test and I cannot pause it.</span>
+      </label>
+
+      {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+
+      <button class="btn btn--accent btn--block" type="submit" id="start-btn" disabled>Start test</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Enable "Start test" only once the consent box is checked.
+  (function () {
+    var box = document.getElementById("consent");
+    var btn = document.getElementById("start-btn");
+    function sync() { btn.disabled = !box.checked; }
+    box.addEventListener("change", sync);
+    sync();
+  })();
+</script>
+{% endblock %}
