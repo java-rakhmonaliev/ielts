@@ -1,18 +1,18 @@
-# IP-only setup: Caddy serves HTTPS with a self-signed cert, so traffic is
-# encrypted and Secure cookies work — but browsers show a one-time
-# "not private" warning students click through.
+# IP-only HTTPS with a self-signed certificate served as the default (works
+# when clients connect to a bare IP and send no SNI). Browsers show a one-time
+# "not private" warning students click through. The cert is generated on the
+# server into ./certs with the server IP as its subject — see docs/DEPLOY.md.
 #
-# WHEN YOU GET A DOMAIN, delete everything below and use just:
+# WHEN YOU GET A DOMAIN, replace this whole file with:
 #
 #     exams.yourdomain.com {
 #         reverse_proxy web:8000
 #     }
 #
-# Caddy will then fetch a real, trusted Let's Encrypt certificate automatically
-# (no warning). Point the domain's A record at the server's IP first.
+# Caddy then fetches a real, trusted Let's Encrypt certificate automatically.
 
 :443 {
-    tls internal
+    tls /certs/cert.pem /certs/key.pem
     reverse_proxy web:8000
 }
 
