@@ -858,17 +858,22 @@
   // has its own file — gated again the first time that part is opened,
   // never replayed once the student has moved past it).
   const audioEl = $("test-audio");
-  let singleAudioStarted = false;
-  const audioPlayedParts = new Set();
-  // Which part the currently-shown gate belongs to. The play handler reads
-  // this (not currentPartIndex) so that even if navigation somehow changes
-  // while the gate is up, the right part is marked as played.
+  // Audio is gated exactly once — before the test's first part. After the
+  // student presses Play it runs continuously in the background and is never
+  // touched by part navigation, exactly like a real IELTS recording. A
+  // per-part test simply chains its section files into one continuous
+  // playlist (Part 1 → 2 → 3 → 4) rather than playing a single file.
+  const audioPlaylist = (AUDIO.mode === "per_part")
+    ? testParts.map((p) => (AUDIO.part_urls && AUDIO.part_urls[String(p.part_number)]) || "")
+    : [AUDIO.url || ""];
+  let audioTrackIndex = 0;
+  let audioStartedOnce = false;
   let audioGateForIndex = null;
 
   function openAudioGate(index) {
     audioGateForIndex = index;
     // Block part navigation while the gate is up (see the audio-gate-open CSS)
-    // so the student can't jump to a part whose audio hasn't started.
+    // so the student can't start answering before the recording is playing.
     document.body.classList.add("audio-gate-open");
     show($("audio-gate-overlay"));
   }
@@ -879,16 +884,12 @@
   }
 
   function handleAudioForPart(index) {
-    if (AUDIO.mode === "single") {
-      if (singleAudioStarted) { closeAudioGate(); return; }
-      if (!audioEl.src) { audioEl.src = AUDIO.url || ""; audioEl.load(); }
-      openAudioGate(index);
-      return;
-    }
-    if (audioPlayedParts.has(index)) { closeAudioGate(); return; }
-    const part = testParts[index];
-    const url = (AUDIO.part_urls && AUDIO.part_urls[String(part.part_number)]) || "";
-    audioEl.src = url;
+    // Once the recording is playing, moving between parts must never
+    // interrupt it or re-show the gate — so there's nothing to do.
+    if (audioStartedOnce) { closeAudioGate(); return; }
+    // First part shown: preload the first track and gate on it.
+    audioTrackIndex = 0;
+    audioEl.src = audioPlaylist[0] || "";
     audioEl.load();
     openAudioGate(index);
   }
@@ -906,11 +907,9 @@
     audioEl.currentTime = 0;
 
     const proceed = () => {
-      const idx = audioGateForIndex;
       closeAudioGate();
       state.audioStarted = true;
-      if (AUDIO.mode === "single") singleAudioStarted = true;
-      else if (idx !== null) audioPlayedParts.add(idx);
+      audioStartedOnce = true;
       $("audio-status-line").style.display = "flex";
       btn.disabled = false;
       btn.textContent = "▶ Play";
@@ -936,7 +935,19 @@
     }
   });
 
-  audioEl.addEventListener("ended", () => { $("audio-status-text").textContent = "Audio finished"; });
+  audioEl.addEventListener("ended", () => {
+    // Per-part tests chain straight into the next section's file — no gate —
+    // so the four parts play as one continuous recording.
+    if (AUDIO.mode === "per_part" && audioTrackIndex < audioPlaylist.length - 1) {
+      audioTrackIndex += 1;
+      audioEl.src = audioPlaylist[audioTrackIndex] || "";
+      audioEl.load();
+      const p = audioEl.play();
+      if (p && p.catch) p.catch((err) => console.error("Auto-advance to next part failed:", err));
+      return;
+    }
+    $("audio-status-text").textContent = "Audio finished";
+  });
   audioEl.addEventListener("pause", () => {
     if (state.audioStarted && !audioEl.ended) $("audio-status-text").textContent = "Audio paused";
   });
@@ -1491,10 +1502,10 @@
     state.tabSwitches = 0;
     currentPartIndex = 0;
     // Reset audio so a retake re-gates and replays from the start. Previously
-    // singleAudioStarted / audioPlayedParts stayed set and the second attempt
-    // ran with no audio at all.
-    singleAudioStarted = false;
-    audioPlayedParts.clear();
+    // the "already started" flag stayed set and the second attempt ran with no
+    // audio at all.
+    audioStartedOnce = false;
+    audioTrackIndex = 0;
     state.audioStarted = false;
     closeAudioGate();
     audioEl.pause();

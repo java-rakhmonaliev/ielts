@@ -386,3 +386,42 @@ body.login { background: var(--wk-bg); }
 .wk-tag-create { background: var(--wk-accent-sub); color: var(--wk-accent-d); }
 .wk-tag-review { background: #e4f1e8; color: var(--wk-success); }
 .wk-tag-auto   { background: #edefed; color: var(--wk-sub); }
+
+/* ---------------- Related-object controls (+ / edit / delete) ----------------
+   The little +, pencil and trash icons that sit next to a foreign-key <select>
+   (e.g. the Listening / Reading / Writing pickers on a Mock exam). Keep them on
+   the same line as the field, vertically centred and gently spaced, so the "+"
+   reads as "add a new one" right beside its dropdown instead of drifting off. */
+.related-widget-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  vertical-align: middle;
+}
+.related-widget-wrapper > select { margin-right: 2px; }
+.related-widget-wrapper-link {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.7;
+  transition: opacity 0.12s ease;
+}
+.related-widget-wrapper-link:hover { opacity: 1; }
+.related-widget-wrapper-link img { width: 20px; height: 20px; }
+
+/* Inline "Add another …" row (e.g. map / labelling images): a clear, left-
+   aligned pill rather than a bare icon-link floating under the table. */
+tr.add-row td { padding: 10px 8px; }
+tr.add-row td a, tr.add-row td a.addlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--wk-border);
+  border-radius: 6px;
+  background: var(--wk-accent-sub);
+  color: var(--wk-accent-d);
+  font-weight: 600;
+  font-size: 13px;
+}
+tr.add-row td a:hover { background: var(--wk-accent); color: #fff; border-color: var(--wk-accent); }
