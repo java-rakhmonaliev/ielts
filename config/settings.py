@@ -133,7 +133,14 @@ if USE_S3:
                 "access_key": env("AWS_ACCESS_KEY_ID", default="") or None,
                 "secret_key": env("AWS_SECRET_ACCESS_KEY", default="") or None,
                 "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
-                "default_acl": "public-read",
+                # No per-object ACL by default. The bucket already serves media
+                # publicly via a bucket policy (s3:GetObject for everyone), so a
+                # redundant "public-read" object ACL would buy nothing and only
+                # force an extra s3:PutObjectAcl permission on the instance role
+                # — its absence is exactly what made uploads 500 with
+                # AccessDenied. Set AWS_DEFAULT_ACL only for a bucket that has
+                # ACLs enabled and no public read policy.
+                "default_acl": env("AWS_DEFAULT_ACL", default="") or None,
                 "file_overwrite": False,
                 "querystring_auth": False,
             },

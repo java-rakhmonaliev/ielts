@@ -134,8 +134,11 @@ resource "aws_iam_role_policy" "s3" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect   = "Allow"
-      Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:ListBucket"]
+      Effect = "Allow"
+      # PutObjectAcl is included defensively: the app no longer sets a per-object
+      # ACL (media is public via the bucket policy above), but keeping it means
+      # uploads still work even if AWS_DEFAULT_ACL is ever set back on.
+      Action   = ["s3:PutObject", "s3:PutObjectAcl", "s3:GetObject", "s3:DeleteObject", "s3:ListBucket"]
       Resource = [aws_s3_bucket.media.arn, "${aws_s3_bucket.media.arn}/*"]
     }]
   })
