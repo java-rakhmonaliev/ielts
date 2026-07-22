@@ -1,0 +1,58 @@
+{% extends "exam/base.html" %}
+
+{% block title %}{{ brief.skill }} instructions — Wunderkind LC{% endblock %}
+
+{% block body %}
+<div class="stack">
+  <div>
+    <div class="eyebrow">Wunderkind LC · IELTS Mock Test</div>
+    <h1 style="font-size:32px;margin-top:10px;">{{ brief.skill }}</h1>
+  </div>
+
+  {# Where the candidate is in the exam: done / now / still locked. #}
+  <ol class="brief-steps">
+    {% for step in steps %}
+      <li class="brief-step {% if step.state == 'done' %}is-done{% elif step.state == 'now' %}is-now{% endif %}">
+        <span class="brief-step__dot">{% if step.state == 'done' %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+        <span class="brief-step__label">{{ step.skill }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+
+  <div class="card stack" style="gap:22px;">
+    <div class="brief-meta">
+      <span class="brief-chip">⏱ {{ brief.duration }}</span>
+      <span class="text-sm muted">{{ brief.summary }}</span>
+    </div>
+
+    <div class="brief-video">
+      <iframe
+        src="https://www.youtube-nocookie.com/embed/{{ brief.video_id }}?rel=0&modestbranding=1"
+        title="{{ brief.skill }} instructions"
+        loading="lazy"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+        allowfullscreen></iframe>
+    </div>
+
+    <div>
+      <div class="text-sm muted" style="margin-bottom:8px;">What you need to know</div>
+      <ul class="brief-points">
+        {% for point in brief.points %}<li>{{ point|safe }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="card brief-confirm stack" style="gap:14px;">
+    <div>
+      <h2 style="margin:0 0 4px;font-size:20px;">Ready?</h2>
+      <p class="text-sm muted" style="margin:0;">
+        Confirm that you have understood the instructions above. {{ brief.skill }} begins as soon as you continue.
+      </p>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn--accent btn--block" type="submit">I confirm — begin {{ brief.skill }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

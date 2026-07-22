@@ -16,6 +16,11 @@ from .models import (
     WritingResult,
 )
 from .services.scoring import score_answers, word_count
+from .services.bands import LISTENING, READING, overall_band, raw_to_band, writing_band
+from .services.results_pdf import build_results_pdf
+from decimal import Decimal
+
+import fitz
 
 L_DATA = {
     "parts": [
@@ -90,7 +95,7 @@ class HomeAndPretestTests(TestCase):
         session = ExamSession.objects.get()
         self.assertEqual(session.student.full_name, "Ali Valiyev")
         self.assertEqual(session.status, ExamSession.Status.IN_PROGRESS)
-        self.assertRedirects(r, reverse("exams:listening", args=[session.id]))
+        self.assertRedirects(r, reverse("exams:brief", args=[session.id, "listening"]))
 
     def test_start_requires_consent(self):
         self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
@@ -132,7 +137,7 @@ class FlowTests(TestCase):
             "answers": {"1": "cat", "2": "dog", "3": "b"}, "tab_switches": 2,
         })
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["next"], reverse("exams:reading", args=[self.session.id]))
+        self.assertEqual(r.json()["next"], reverse("exams:brief", args=[self.session.id, "reading"]))
         res = ListeningResult.objects.get(session=self.session)
         self.assertEqual(res.score, 2)  # server-recomputed, not 40
         self.assertEqual(res.tab_switches, 2)
@@ -153,7 +158,7 @@ class FlowTests(TestCase):
     def test_full_flow_to_done(self):
         self._post("listening", {"session_id": self.session.id, "answers": {"1": "cat"}})
         r = self._post("reading", {"session_id": self.session.id, "answers": {"1": "sun", "2": "moon"}})
-        self.assertEqual(r.json()["next"], reverse("exams:writing", args=[self.session.id]))
+        self.assertEqual(r.json()["next"], reverse("exams:brief", args=[self.session.id, "writing"]))
         self.assertEqual(ReadingResult.objects.get(session=self.session).score, 2)
 
         # Writing page renders
@@ -183,3 +188,144 @@ class FlowTests(TestCase):
         body = d.content.decode().lower()
         self.assertNotIn("score", body)
         self.assertNotIn("band", body)
+
+
+class BandConversionTests(TestCase):
+    """The conversion tables are checked against a real reported cohort, so a
+    change that silently shifts a boundary shows up here."""
+
+    def test_listening_and_reading_use_their_own_tables(self):
+        # 30 is band 7.0 in both, but 24 differs: 6.0 listening vs 6.0 reading,
+        # while 19 is 5.5 reading and 5.5 listening — the tables diverge at 33.
+        self.assertEqual(raw_to_band(33, LISTENING), 7.5)
+        self.assertEqual(raw_to_band(33, READING), 7.5)
+        self.assertEqual(raw_to_band(32, LISTENING), 7.5)
+        self.assertEqual(raw_to_band(32, READING), 7.0)
+
+    def test_scores_below_the_table_do_not_get_a_band(self):
+        self.assertIsNone(raw_to_band(3, READING))
+        self.assertIsNone(raw_to_band(2, LISTENING))
+        self.assertIsNone(raw_to_band(None, LISTENING))
+
+    def test_reported_cohort_converts_exactly(self):
+        """Rows lifted from a real reported results sheet."""
+        cases = [
+            # (listening raw, band, reading raw, band)
+            (36, 8.0, 24, 6.0),
+            (34, 7.5, 26, 6.0),
+            (28, 6.5, 21, 5.5),
+            (22, 5.5, 9, 3.5),
+            (10, 4.0, 30, 7.0),
+        ]
+        for l_raw, l_band, r_raw, r_band in cases:
+            self.assertEqual(raw_to_band(l_raw, LISTENING), l_band)
+            self.assertEqual(raw_to_band(r_raw, READING), r_band)
+
+    def test_writing_band_weights_task_two_double(self):
+        self.assertEqual(writing_band(7.0, 7.5), 7.5)   # 22/3 = 7.33 -> 7.5
+        self.assertEqual(writing_band(3.0, 7.0), 5.5)   # 17/3 = 5.67 -> 5.5
+        self.assertEqual(writing_band(5.0, 3.0), 3.5)   # 11/3 = 3.67 -> 3.5
+        self.assertIsNone(writing_band(6.0, None))
+
+    def test_overall_rounds_by_the_ielts_rule(self):
+        # .125 rounds down, .875 rounds up, .625 lands on the half band.
+        self.assertEqual(overall_band(8.0, 6.0, 7.5, 7.0), 7.0)
+        self.assertEqual(overall_band(7.5, 6.0, 6.5, 7.5), 7.0)
+        self.assertEqual(overall_band(8.0, 7.0, 5.0, 6.5), 6.5)
+
+    def test_overall_requires_every_skill(self):
+        self.assertIsNone(overall_band(8.0, 7.0, 6.0, None))
+        self.assertIsNone(overall_band(8.0, 7.0, None, 6.0))
+
+
+class ResultsPdfTests(TestCase):
+    def setUp(self):
+        listening = ListeningTest.objects.create(
+            title="L", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        self.exam = MockExam.objects.create(
+            title="Mock", password="code", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+
+    def _session(self, name, l_raw, r_raw, speaking, t1, t2):
+        student = Student.objects.create(full_name=name)
+        session = ExamSession.objects.create(
+            student=student, mock_exam=self.exam, speaking_band=speaking
+        )
+        ListeningResult.objects.create(session=session, score=l_raw, answers={})
+        ReadingResult.objects.create(session=session, score=r_raw, answers={})
+        WritingResult.objects.create(session=session, task1_band=t1, task2_band=t2)
+        return session
+
+    def test_session_exposes_derived_bands(self):
+        session = self._session("A", 36, 30, Decimal("7.0"), Decimal("6.0"), Decimal("5.5"))
+        self.assertEqual(session.listening_band, 8.0)
+        self.assertEqual(session.reading_band, 7.0)
+        self.assertEqual(session.writing_band, 5.5)
+        self.assertEqual(session.overall_band, 7.0)
+
+    def test_overall_is_absent_until_speaking_is_entered(self):
+        session = self._session("B", 36, 30, None, Decimal("6.0"), Decimal("5.5"))
+        self.assertIsNone(session.overall_band)
+
+    def test_pdf_renders_and_ranks_full_results_first(self):
+        self._session("Top", 36, 31, Decimal("7.5"), Decimal("7.0"), Decimal("7.5"))
+        self._session("Lower", 22, 19, Decimal("5.0"), Decimal("5.0"), Decimal("5.0"))
+        self._session("NoSpeaking", 30, 30, None, Decimal("6.0"), Decimal("6.0"))
+
+        pdf = build_results_pdf(ExamSession.objects.all())
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+        text = "".join(page.get_text() for page in fitz.open(stream=pdf, filetype="pdf"))
+        self.assertIn("Top", text)
+        self.assertIn("NoSpeaking", text)
+        # Ranked section lists the stronger candidate above the weaker one.
+        self.assertLess(text.index("Top"), text.index("Lower"))
+        # Anyone without a speaking band is held out of the ranked table.
+        self.assertIn("PARTIAL RESULTS", text)
+        self.assertLess(text.index("PARTIAL RESULTS"), text.index("NoSpeaking"))
+
+
+class BriefingTests(TestCase):
+    def setUp(self):
+        self.exam = _make_exam()
+        self.client = Client()
+        self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
+        self.client.post(reverse("exams:start"), {"full_name": "Ann", "consent": "on"})
+        self.session = ExamSession.objects.get()
+
+    def test_each_skill_has_its_own_briefing_with_a_video(self):
+        for part, video_id in (
+            ("listening", "tBZZpM_TvQE"),
+            ("reading", "qe32O5eeFik"),
+            ("writing", "X1i6dT-GWkE"),
+        ):
+            r = self.client.get(reverse("exams:brief", args=[self.session.id, part]))
+            self.assertEqual(r.status_code, 200)
+            body = r.content.decode()
+            self.assertIn(video_id, body)
+            self.assertIn("I confirm", body)
+
+    def test_confirming_starts_that_skill(self):
+        r = self.client.post(reverse("exams:brief", args=[self.session.id, "listening"]))
+        self.assertRedirects(
+            r, reverse("exams:listening", args=[self.session.id]), fetch_redirect_response=False
+        )
+
+    def test_briefing_is_owned_like_every_other_page(self):
+        other = Client()
+        r = other.get(reverse("exams:brief", args=[self.session.id, "listening"]))
+        self.assertEqual(r.status_code, 404)
+
+    def test_unknown_skill_is_404(self):
+        r = self.client.get(reverse("exams:brief", args=[self.session.id, "speaking"]))
+        self.assertEqual(r.status_code, 404)
+
+    def test_briefing_never_leaks_the_answer_key(self):
+        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
+        self.assertNotIn("answer_key", r.content.decode())

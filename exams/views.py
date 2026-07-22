@@ -21,6 +21,7 @@ from django.views.decorators.http import require_http_methods
 from listening.services.html_generator import generate_html as generate_listening
 from reading.services.html_generator import generate_html as generate_reading
 
+from . import briefings
 from .models import ExamSession, ListeningResult, MockExam, ReadingResult, Student, WritingResult
 from .services.scoring import score_answers, word_count
 
@@ -91,9 +92,37 @@ def start(request):
             student = Student.objects.create(full_name=full_name)
             session = ExamSession.objects.create(student=student, mock_exam=exam)
             request.session[SESSION_KEY] = session.id
-            return redirect("exams:listening", session_id=session.id)
+            return redirect("exams:brief", session_id=session.id, part="listening")
 
     return render(request, "exam/pretest.html", {"exam": exam, "error": error})
+
+
+# ---------------------------------------------------------------------------
+# Briefing — the instructions screen shown before each skill
+# ---------------------------------------------------------------------------
+@require_http_methods(["GET", "POST"])
+def brief(request, session_id, part):
+    """Explainer video plus the rules for `part`. POST (the "I confirm" button)
+    moves on to the skill itself."""
+    session = _owned_session(request, session_id)
+    if part not in briefings.BRIEFINGS:
+        raise Http404
+    if request.method == "POST":
+        return redirect(f"exams:{part}", session_id=session.id)
+
+    current = briefings.ORDER.index(part)
+    steps = [
+        {
+            "skill": briefings.BRIEFINGS[name]["skill"],
+            "state": "done" if i < current else ("now" if i == current else "locked"),
+        }
+        for i, name in enumerate(briefings.ORDER)
+    ]
+    return render(request, "exam/brief.html", {
+        "session": session,
+        "brief": briefings.get(part),
+        "steps": steps,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -102,7 +131,7 @@ def start(request):
 def listening(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "listening_result"):
-        return redirect("exams:reading", session_id=session.id)
+        return redirect("exams:brief", session_id=session.id, part="reading")
     html = generate_listening(
         session.mock_exam.listening_test,
         session=_session_ctx(request, session, "listening"),
@@ -114,7 +143,7 @@ def listening(request, session_id):
 def reading(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "reading_result"):
-        return redirect("exams:writing", session_id=session.id)
+        return redirect("exams:brief", session_id=session.id, part="writing")
     html = generate_reading(
         session.mock_exam.reading_test,
         session=_session_ctx(request, session, "reading"),
@@ -182,7 +211,7 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        return JsonResponse({"next": reverse("exams:reading", args=[session.id])})
+        return JsonResponse({"next": reverse("exams:brief", args=[session.id, "reading"])})
     else:
         test = session.mock_exam.reading_test
         score, _ = score_answers(test.extracted_data, answers)
@@ -190,7 +219,7 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        return JsonResponse({"next": reverse("exams:writing", args=[session.id])})
+        return JsonResponse({"next": reverse("exams:brief", args=[session.id, "writing"])})
 
 
 def _submit_writing(session, payload):

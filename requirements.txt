@@ -5,6 +5,7 @@ boto3==1.43.51
 google-genai==2.12.1
 anthropic==0.117.0
 PyMuPDF==1.28.0
+reportlab==4.4.4
 
 # Production serving
 gunicorn==26.0.0

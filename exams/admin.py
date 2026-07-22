@@ -1,4 +1,10 @@
 from django.contrib import admin
+from django.http import HttpResponse
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
+from .services import bands
+from .services.results_pdf import build_results_pdf
 
 from .models import (
     ExamSession,
@@ -55,45 +61,111 @@ class PracticeDrillAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
 
 
+class WritingResultInline(admin.StackedInline):
+    """Marking writing from inside the session, so everything for one student is
+    on a single page rather than a separate model to hunt down."""
+
+    model = WritingResult
+    extra = 0
+    can_delete = False
+    readonly_fields = ("task1_text", "task2_text", "task1_word_count", "task2_word_count", "submitted_at")
+    fields = (
+        ("task1_band", "task2_band"),
+        ("task1_word_count", "task2_word_count"),
+        "task1_text",
+        "task2_text",
+        "submitted_at",
+    )
+    verbose_name_plural = "Writing — read the two tasks and enter a band for each"
+
+
 @admin.register(ExamSession)
 class ExamSessionAdmin(admin.ModelAdmin):
     help_intro = (
-        "<b>Exam sessions are where you review results.</b> Each row is one student's attempt at a "
-        "Mock exam, with their Listening and Reading scores (out of 40) and whether Writing was "
-        "submitted. Open a session for the full per-question breakdown and the student's writing.<br>"
-        "You don't create these — they appear automatically as students take exams."
+        "<b>Exam sessions are where you review results.</b> Each row is one student's attempt, showing "
+        "the band for every skill and the overall band.<br>"
+        "<b>Listening and Reading</b> are marked automatically — the band comes from the raw score out of "
+        "40 (shown in brackets). <b>Writing and Speaking you enter yourself:</b> open a session, read the "
+        "two writing tasks and give each a band, and type the speaking band from the interview. The "
+        "<b>overall band</b> appears once all four skills are in.<br>"
+        "Use <b>Download results PDF</b> (in the Action menu) to get a ranked report for a whole class. "
+        "You don't create sessions — they appear as students take exams."
     )
     list_display = (
         "student",
         "mock_exam",
         "status",
-        "listening_score",
-        "reading_score",
-        "writing_submitted",
-        "started_at",
-        "completed_at",
+        "listening_display",
+        "reading_display",
+        "writing_display",
+        "speaking_band",
+        "overall_display",
     )
     list_filter = ("status", "mock_exam", "started_at")
     search_fields = ("student__full_name",)
+    list_editable = ("speaking_band",)
+    inlines = [WritingResultInline]
+    actions = ["download_results_pdf"]
+    readonly_fields = ("student", "mock_exam", "started_at", "completed_at", "score_summary")
+    fields = ("student", "mock_exam", "status", "speaking_band", "score_summary", "started_at", "completed_at")
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
             "student", "mock_exam", "listening_result", "reading_result", "writing_result"
         )
 
-    @admin.display(description="Listening")
-    def listening_score(self, obj):
-        r = getattr(obj, "listening_result", None)
-        return f"{r.score} / 40" if r else "—"
+    @admin.display(description="Listening", ordering="listening_result__score")
+    def listening_display(self, obj):
+        result = getattr(obj, "listening_result", None)
+        if not result:
+            return "—"
+        return f"{bands.fmt(obj.listening_band)} ({result.score}/40)"
 
-    @admin.display(description="Reading")
-    def reading_score(self, obj):
-        r = getattr(obj, "reading_result", None)
-        return f"{r.score} / 40" if r else "—"
+    @admin.display(description="Reading", ordering="reading_result__score")
+    def reading_display(self, obj):
+        result = getattr(obj, "reading_result", None)
+        if not result:
+            return "—"
+        return f"{bands.fmt(obj.reading_band)} ({result.score}/40)"
 
-    @admin.display(description="Writing", boolean=True)
-    def writing_submitted(self, obj):
-        return getattr(obj, "writing_result", None) is not None
+    @admin.display(description="Writing")
+    def writing_display(self, obj):
+        result = getattr(obj, "writing_result", None)
+        if not result:
+            return "—"
+        if result.band is None:
+            return "not marked"
+        return f"{bands.fmt(result.band)} (T1 {bands.fmt(result.task1_band)} / T2 {bands.fmt(result.task2_band)})"
+
+    @admin.display(description="Overall")
+    def overall_display(self, obj):
+        overall = obj.overall_band
+        return bands.fmt(overall) if overall is not None else "—"
+
+    @admin.display(description="Result summary")
+    def score_summary(self, obj):
+        rows = [
+            ("Listening", self.listening_display(obj)),
+            ("Reading", self.reading_display(obj)),
+            ("Writing", self.writing_display(obj)),
+            ("Speaking", bands.fmt(obj.speaking_band)),
+            ("Overall", self.overall_display(obj)),
+        ]
+        cells = "".join(
+            f"<tr><th style='text-align:left;padding:3px 14px 3px 0;'>{label}</th><td>{value}</td></tr>"
+            for label, value in rows
+        )
+        return format_html('<table class="wk-score-summary">{}</table>', mark_safe(cells))
+
+    @admin.action(description="Download results PDF (ranked)")
+    def download_results_pdf(self, request, queryset):
+        sessions = queryset.select_related(
+            "student", "mock_exam", "listening_result", "reading_result", "writing_result"
+        )
+        pdf = build_results_pdf(sessions)
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="mock_results.pdf"'
+        return response
 
 
 # ---------------------------------------------------------------------------
@@ -132,9 +204,25 @@ class ReadingResultAdmin(admin.ModelAdmin):
 class WritingResultAdmin(admin.ModelAdmin):
     help_intro = (
         "Writing answers are saved here automatically. There is no auto-grading — open a row to read "
-        "the student's Task 1 and Task 2 (with word counts)."
+        "the student's Task 1 and Task 2 and give each a band; the combined writing band is worked out "
+        "for you (Task 2 counts double).<br>"
+        "You can do the same from inside an <b>Exam session</b>, which keeps one student's whole result "
+        "on a single page."
     )
-    list_display = ("session", "task1_word_count", "task2_word_count", "submitted_at")
+    list_display = (
+        "session",
+        "task1_band",
+        "task2_band",
+        "writing_band",
+        "task1_word_count",
+        "task2_word_count",
+        "submitted_at",
+    )
+    list_editable = ("task1_band", "task2_band")
+
+    @admin.display(description="Writing band")
+    def writing_band(self, obj):
+        return bands.fmt(obj.band)
 
 
 @admin.register(PracticeAttempt)

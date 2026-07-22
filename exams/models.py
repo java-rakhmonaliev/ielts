@@ -18,6 +18,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
+from .services import bands
+
 
 def _unique_slug(model, base_title, fallback, pk=None):
     base = slugify(base_title) or fallback
@@ -109,11 +111,47 @@ class ExamSession(models.Model):
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
+    # Speaking is examined face to face, so there is nothing to auto-mark — the
+    # instructor types the band in and it joins the other three for the overall.
+    speaking_band = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        verbose_name="Speaking band",
+        help_text="Band 0–9 in half steps (e.g. 6.5). Leave blank if not examined.",
+    )
+
     class Meta:
         ordering = ["-started_at"]
 
     def __str__(self):
         return f"{self.student.full_name} — {self.mock_exam.title}"
+
+    # -- Bands ------------------------------------------------------------
+    # Raw Listening/Reading marks are stored; bands are derived so a change to
+    # the conversion table never leaves stale numbers in the database.
+    @property
+    def listening_band(self):
+        result = getattr(self, "listening_result", None)
+        return bands.raw_to_band(result.score, bands.LISTENING) if result else None
+
+    @property
+    def reading_band(self):
+        result = getattr(self, "reading_result", None)
+        return bands.raw_to_band(result.score, bands.READING) if result else None
+
+    @property
+    def writing_band(self):
+        result = getattr(self, "writing_result", None)
+        return result.band if result else None
+
+    @property
+    def overall_band(self):
+        """Only meaningful once all four skills are in — see bands.overall_band."""
+        return bands.overall_band(
+            self.listening_band, self.reading_band, self.writing_band, self.speaking_band
+        )
 
 
 class ListeningResult(models.Model):
@@ -155,8 +193,32 @@ class WritingResult(models.Model):
     tab_switches = models.IntegerField(default=0)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
+    # Writing can't be auto-marked — the instructor reads each task and enters a
+    # band. The combined writing band is derived from the two (Task 2 doubles).
+    task1_band = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        verbose_name="Task 1 band",
+        help_text="Band 0–9 in half steps (e.g. 6.5).",
+    )
+    task2_band = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        verbose_name="Task 2 band",
+        help_text="Band 0–9 in half steps. Counts double towards the writing band.",
+    )
+
     def __str__(self):
         return f"Writing — {self.session}"
+
+    @property
+    def band(self):
+        """Combined writing band, or None until both tasks are marked."""
+        return bands.writing_band(self.task1_band, self.task2_band)
 
 
 # ---------------------------------------------------------------------------
