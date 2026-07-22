@@ -86,12 +86,49 @@ The database lives in a container volume. Add a nightly dump to S3 (cron on the 
 
 Media already lives in S3 (durable). Consider enabling EBS snapshots too.
 
-## Add a real domain later (removes the cert warning)
+## Point a real domain at it (removes the cert warning)
 
-1. Point an A record (e.g. `exams.yourdomain.com`) at the `public_ip`.
-2. Edit [`deploy/Caddyfile`](../deploy/Caddyfile) to the domain block shown in its comments.
-3. Update `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SITE_URL` in `/opt/app/.env`.
-4. Push. Caddy fetches a trusted Let's Encrypt cert automatically.
+A **subdomain** (`exams.yourdomain.com`) is the safe choice: it leaves the apex
+A record and any `MX`/mail records for the main site untouched.
+
+1. **DNS** — add an A record at your registrar:
+
+   | Name    | Type | TTL   | Value                |
+   |---------|------|-------|----------------------|
+   | `exams` | A    | 14400 | the box's `public_ip` |
+
+   If the zone has a **wildcard** (`*`) record, the subdomain will already
+   resolve to the wildcard's IP — an explicit record is still required, and it
+   takes precedence. Check with `dig +short exams.yourdomain.com A`.
+
+2. **Server env** — in `/opt/app/.env`:
+
+   ```
+   SITE_DOMAIN=exams.yourdomain.com
+   DJANGO_ALLOWED_HOSTS=exams.yourdomain.com,YOUR_EC2_PUBLIC_IP
+   CSRF_TRUSTED_ORIGINS=https://exams.yourdomain.com
+   SITE_URL=https://exams.yourdomain.com
+   ```
+
+   Keeping the IP in `ALLOWED_HOSTS` means the box stays reachable while DNS
+   propagates.
+
+3. **Reload Caddy** — only once the A record resolves to this server:
+
+   ```
+   cd /opt/app && sudo docker compose up -d --force-recreate caddy
+   ```
+
+   Caddy then fetches and auto-renews a trusted Let's Encrypt certificate.
+   Reloading *before* DNS is correct just burns failed ACME validations against
+   Let's Encrypt's rate limit (5 failures per hostname per hour), so wait.
+
+Port 80 must stay open — Caddy answers the ACME challenge there. The `:443`
+fallback block keeps bare-IP access working on the self-signed cert.
+
+Verify: `curl -sI https://exams.yourdomain.com` should return `200` with no
+`-k`, and `openssl s_client -connect exams.yourdomain.com:443` should show a
+Let's Encrypt issuer.
 
 ## Notes
 

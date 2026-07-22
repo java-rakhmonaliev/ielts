@@ -1,21 +1,17 @@
-# IP-only HTTPS with a self-signed certificate served as the default (works
-# when clients connect to a bare IP and send no SNI). Browsers show a one-time
-# "not private" warning students click through. The cert is generated on the
-# server into ./certs with the server IP as its subject — see docs/DEPLOY.md.
-#
-# WHEN YOU GET A DOMAIN, replace this whole file with:
-#
-#     exams.yourdomain.com {
-#         reverse_proxy web:8000
-#     }
-#
-# Caddy then fetches a real, trusted Let's Encrypt certificate automatically.
-
-:443 {
-    tls /certs/cert.pem /certs/key.pem
+# Public site on the real domain. Caddy fetches and auto-renews a trusted
+# Let's Encrypt certificate, and redirects http -> https for this hostname on
+# its own. Requirements: SITE_DOMAIN is set in deploy/.env, the domain's A
+# record points at this server, and port 80 stays open (Caddy answers the ACME
+# challenge there).
+{$SITE_DOMAIN} {
     reverse_proxy web:8000
 }
 
-:80 {
-    redir https://{host}{uri} permanent
+# Fallback for connections that don't name the domain — chiefly hitting the bare
+# IP, which sends no SNI. Keeps the box reachable while DNS propagates, on the
+# self-signed cert in ./certs (browsers warn once; see docs/DEPLOY.md).
+# Caddy picks this only when the SNI doesn't match the site above.
+:443 {
+    tls /certs/cert.pem /certs/key.pem
+    reverse_proxy web:8000
 }
