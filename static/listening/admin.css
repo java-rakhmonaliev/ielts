@@ -15,82 +15,218 @@
    individual selectors — the theming mechanism Django ships.
    ========================================================================== */
 
-:root, html[data-theme="light"], html[data-theme="dark"] {
-  --wk-bg:        #F7F6F2;
-  --wk-surface:   #FFFFFF;
-  --wk-border:    #D9D6CE;
-  --wk-ink:       #1A1917;
-  --wk-sub:       #6B6760;
-  --wk-accent:    #C8360A;
-  --wk-accent-d:  #A72D08;
-  --wk-accent-sub:#F0E8E4;
-  --wk-success:   #1D6A3A;
-  --wk-error:     #B91C1C;
+/* --------------------------------------------------------------------------
+   Palette. Two themes off one set of primitives: every rule below styles with
+   --wk-* only, so a theme is just a different set of values here.
+
+   Django's own admin ships `html[data-theme="dark"]` rules, so the token
+   mapping further down has to match that specificity or Django's default dark
+   palette wins over ours. Explicit `data-theme` beats the media query, which is
+   what makes the header's light/dark/auto toggle work.
+   -------------------------------------------------------------------------- */
+:root {
+  --wk-bg:         #F7F6F2;
+  --wk-surface:    #FFFFFF;
+  --wk-border:     #D9D6CE;
+  --wk-hairline:   #E7E4DD;
+  --wk-ink:        #1A1917;
+  --wk-ink-med:    #3A3733;
+  --wk-ink-loud:   #0E0D0C;
+  --wk-sub:        #6B6760;
+  --wk-accent:     #C8360A;
+  --wk-accent-d:   #A72D08;   /* deeper: hover + the solid offset under buttons */
+  --wk-accent-sub: #F0E8E4;
+  --wk-success:    #1D6A3A;
+  --wk-error:      #B91C1C;
+
+  --wk-header:      #1A1917;  /* top bar */
+  --wk-chrome:      #26241F;  /* neutral buttons / object tools */
+  --wk-chrome-hover:#1A1917;
+  --wk-chrome-fg:   #FBF9F4;
+  --wk-chrome-sub:  #B7B2A8;
+
+  --wk-raised:      #EFEDE7;  /* breadcrumbs, darkened panels */
+  --wk-selected-row:#FBF0DC;
+  --wk-msg-success: #E4F1E8;
+  --wk-msg-warning: #FBF0DC;
+  --wk-msg-error:   #FBE9E7;
+
+  --wk-tag-review-bg: #E4F1E8;
+  --wk-tag-auto-bg:   #EDEFED;
+
+  --wk-shadow:     rgba(26, 25, 23, 0.06);
+  --wk-btn-shadow: #000000;
 
   --font-display: 'Instrument Serif', Georgia, serif;
+}
 
-  /* Map Django admin's variables onto the Wunderkind palette. */
-  --primary: #26241f;
-  --secondary: #1A1917;
+/* Dark: warm near-black rather than blue-black, so it still reads as the same
+   brand. The accent lifts to stay legible on a dark ground; the deeper shade is
+   kept for the pressed-button offset. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wk-bg:         #141312;
+    --wk-surface:    #1D1B19;
+    --wk-border:     #35312C;
+    --wk-hairline:   #2A2723;
+    --wk-ink:        #EDEAE3;
+    --wk-ink-med:    #CFC9C0;
+    --wk-ink-loud:   #FFFFFF;
+    --wk-sub:        #A39D93;
+    --wk-accent:     #F2662F;
+    --wk-accent-d:   #C8360A;
+    --wk-accent-sub: #2C1F19;
+    --wk-success:    #5FBE83;
+    --wk-error:      #F27A72;
+
+    --wk-header:      #100F0E;
+    --wk-chrome:      #3A3630;
+    --wk-chrome-hover:#4A453E;
+    --wk-chrome-fg:   #F3F0E9;
+    --wk-chrome-sub:  #9A948B;
+
+    --wk-raised:      #232120;
+    --wk-selected-row:#33291C;
+    --wk-msg-success: #16301F;
+    --wk-msg-warning: #322611;
+    --wk-msg-error:   #3A1D1A;
+
+    --wk-tag-review-bg: #16301F;
+    --wk-tag-auto-bg:   #262421;
+
+    --wk-shadow:     rgba(0, 0, 0, 0.5);
+    --wk-btn-shadow: #0B0A09;
+  }
+}
+
+/* An explicit choice in the header toggle overrides the OS preference. */
+html[data-theme="light"] {
+  --wk-bg:         #F7F6F2;
+  --wk-surface:    #FFFFFF;
+  --wk-border:     #D9D6CE;
+  --wk-hairline:   #E7E4DD;
+  --wk-ink:        #1A1917;
+  --wk-ink-med:    #3A3733;
+  --wk-ink-loud:   #0E0D0C;
+  --wk-sub:        #6B6760;
+  --wk-accent:     #C8360A;
+  --wk-accent-d:   #A72D08;
+  --wk-accent-sub: #F0E8E4;
+  --wk-success:    #1D6A3A;
+  --wk-error:      #B91C1C;
+
+  --wk-header:      #1A1917;
+  --wk-chrome:      #26241F;
+  --wk-chrome-hover:#1A1917;
+  --wk-chrome-fg:   #FBF9F4;
+  --wk-chrome-sub:  #B7B2A8;
+
+  --wk-raised:      #EFEDE7;
+  --wk-selected-row:#FBF0DC;
+  --wk-msg-success: #E4F1E8;
+  --wk-msg-warning: #FBF0DC;
+  --wk-msg-error:   #FBE9E7;
+
+  --wk-tag-review-bg: #E4F1E8;
+  --wk-tag-auto-bg:   #EDEFED;
+
+  --wk-shadow:     rgba(26, 25, 23, 0.06);
+  --wk-btn-shadow: #000000;
+}
+
+html[data-theme="dark"] {
+  --wk-bg:         #141312;
+  --wk-surface:    #1D1B19;
+  --wk-border:     #35312C;
+  --wk-hairline:   #2A2723;
+  --wk-ink:        #EDEAE3;
+  --wk-ink-med:    #CFC9C0;
+  --wk-ink-loud:   #FFFFFF;
+  --wk-sub:        #A39D93;
+  --wk-accent:     #F2662F;
+  --wk-accent-d:   #C8360A;
+  --wk-accent-sub: #2C1F19;
+  --wk-success:    #5FBE83;
+  --wk-error:      #F27A72;
+
+  --wk-header:      #100F0E;
+  --wk-chrome:      #3A3630;
+  --wk-chrome-hover:#4A453E;
+  --wk-chrome-fg:   #F3F0E9;
+  --wk-chrome-sub:  #9A948B;
+
+  --wk-raised:      #232120;
+  --wk-selected-row:#33291C;
+  --wk-msg-success: #16301F;
+  --wk-msg-warning: #322611;
+  --wk-msg-error:   #3A1D1A;
+
+  --wk-tag-review-bg: #16301F;
+  --wk-tag-auto-bg:   #262421;
+
+  --wk-shadow:     rgba(0, 0, 0, 0.5);
+  --wk-btn-shadow: #0B0A09;
+}
+
+/* Map Django admin's variables onto whichever palette is active. The three
+   selectors match Django's own specificity so this wins in every theme. */
+:root, html[data-theme="light"], html[data-theme="dark"] {
+  --primary: var(--wk-chrome);
+  --secondary: var(--wk-header);
   --accent: var(--wk-accent);
-  --primary-fg: #FBF9F4;
+  --primary-fg: var(--wk-chrome-fg);
 
   --body-fg: var(--wk-ink);
   --body-bg: var(--wk-bg);
   --body-quiet-color: var(--wk-sub);
-  --body-medium-color: #3a3733;
-  --body-loud-color: #0e0d0c;
+  --body-medium-color: var(--wk-ink-med);
+  --body-loud-color: var(--wk-ink-loud);
 
-  --header-color: #FBF9F4;
-  --header-branding-color: #FBF9F4;
-  --header-bg: #1A1917;
-  --header-link-color: #FBF9F4;
+  --header-color: var(--wk-chrome-fg);
+  --header-branding-color: var(--wk-chrome-fg);
+  --header-bg: var(--wk-header);
+  --header-link-color: var(--wk-chrome-fg);
 
-  --breadcrumbs-fg: #b7b2a8;
+  --breadcrumbs-fg: var(--wk-sub);
   --breadcrumbs-link-fg: var(--wk-ink);
-  --breadcrumbs-bg: #EFEDE7;
+  --breadcrumbs-bg: var(--wk-raised);
 
   --link-fg: var(--wk-accent);
   --link-hover-color: var(--wk-accent-d);
   --link-selected-fg: var(--wk-accent-d);
 
-  --hairline-color: #E7E4DD;
+  --hairline-color: var(--wk-hairline);
   --border-color: var(--wk-border);
 
   --error-fg: var(--wk-error);
 
-  --message-success-bg: #E4F1E8;
-  --message-warning-bg: #FBF0DC;
-  --message-error-bg: #FBE9E7;
+  --message-success-bg: var(--wk-msg-success);
+  --message-warning-bg: var(--wk-msg-warning);
+  --message-error-bg: var(--wk-msg-error);
 
-  --darkened-bg: #EFEDE7;
-  --selected-bg: #F0E8E4;
-  --selected-row: #FBF0DC;
+  --darkened-bg: var(--wk-raised);
+  --selected-bg: var(--wk-accent-sub);
+  --selected-row: var(--wk-selected-row);
 
-  --button-fg: #FBF9F4;
-  --button-bg: #26241f;
-  --button-hover-bg: #1A1917;
-  --default-button-bg: #26241f;
-  --default-button-hover-bg: #1A1917;
-  --close-button-bg: #6B6760;
-  --close-button-hover-bg: #3a3733;
+  --button-fg: var(--wk-chrome-fg);
+  --button-bg: var(--wk-chrome);
+  --button-hover-bg: var(--wk-chrome-hover);
+  --default-button-bg: var(--wk-chrome);
+  --default-button-hover-bg: var(--wk-chrome-hover);
+  --close-button-bg: var(--wk-sub);
+  --close-button-hover-bg: var(--wk-ink-med);
   --delete-button-bg: var(--wk-error);
-  --delete-button-hover-bg: #8e1616;
+  --delete-button-hover-bg: #8E1616;
 
-  --object-tools-fg: #FBF9F4;
-  --object-tools-bg: #26241f;
-  --object-tools-hover-bg: #1A1917;
+  --object-tools-fg: var(--wk-chrome-fg);
+  --object-tools-bg: var(--wk-chrome);
+  --object-tools-hover-bg: var(--wk-chrome-hover);
 
   --font-family-primary: 'IBM Plex Sans', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-family-monospace: 'IBM Plex Mono', ui-monospace, "SF Mono", Menlo, monospace;
 }
 
-/* One palette only — pin OS/Django dark preference back to the light tokens. */
-@media (prefers-color-scheme: dark) {
-  :root { --body-fg: var(--wk-ink); --body-bg: var(--wk-bg); --border-color: var(--wk-border); }
-}
-
-body { background: var(--wk-bg); }
+body { background: var(--wk-bg); color: var(--wk-ink); }
 
 /* ---------------- Header / branding ---------------- */
 #header {
@@ -99,7 +235,7 @@ body { background: var(--wk-bg); }
   padding: 14px 40px;
 }
 #branding h1 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: 0.01em; }
-#branding h1 a:link, #branding h1 a:visited { color: #FBF9F4; }
+#branding h1 a:link, #branding h1 a:visited { color: var(--wk-chrome-fg); }
 #branding h1 .wk-lc { color: var(--wk-accent); }
 
 div.breadcrumbs {
@@ -140,8 +276,17 @@ h1, .module h2, .module caption, h2, h3 { font-weight: 600; }
 }
 .wk-primary-action:hover, a.wk-download:hover { background: var(--wk-accent-d) !important; }
 .wk-primary-action:active, a.wk-download:active { transform: translateY(3px); box-shadow: 0 0 0 var(--wk-accent-d); }
-a.wk-download { background: #26241f !important; box-shadow: 0 3px 0 #000; }
-a.wk-download:hover { background: #1A1917 !important; }
+a.wk-download { background: var(--wk-chrome) !important; box-shadow: 0 3px 0 var(--wk-btn-shadow); }
+a.wk-download:hover { background: var(--wk-chrome-hover) !important; }
+
+/* Django paints the "+" on .addlink as a right-aligned background image and
+   reserves space for it with padding-right. Our flatter padding above wiped
+   that out, so the icon sat on top of the label — give it room back. */
+.object-tools a.addlink {
+  padding-right: 32px;
+  background-position: right 11px center;
+  background-size: 13px auto;
+}
 
 .object-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .object-tools li { list-style: none; }
@@ -207,7 +352,7 @@ fieldset.module {
   border: 1px solid var(--wk-border);
   border-radius: 8px;
   margin-bottom: 18px;
-  box-shadow: 0 1px 2px rgba(26,25,23,0.04);
+  box-shadow: 0 1px 2px var(--wk-shadow);
   overflow: hidden;
 }
 fieldset.module h2 {
@@ -237,8 +382,9 @@ fieldset.module > div.description {
   letter-spacing: 0.08em;
   padding: 3px 10px;
   border-radius: 4px;
-  border: 1.5px solid currentColor;
-  background: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: var(--wk-sub);
+  color: #fff;
 }
 
 /* ---------------- JSON / data preview ---------------- */
@@ -280,7 +426,7 @@ body.login { background: var(--wk-bg); }
 .login #container {
   border: 1px solid var(--wk-border);
   border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(26,25,23,0.06);
+  box-shadow: 0 2px 10px var(--wk-shadow);
   background: var(--wk-surface);
   overflow: hidden;
 }
@@ -292,9 +438,9 @@ body.login { background: var(--wk-bg); }
   box-shadow: 0 3px 0 var(--wk-accent-d);
 }
 .login .submit-row input:active { transform: translateY(3px); box-shadow: 0 0 0; }
-.wk-login-brand { font-family: var(--font-display); font-size: 34px; color: #FBF9F4; line-height: 1; }
+.wk-login-brand { font-family: var(--font-display); font-size: 34px; color: var(--wk-chrome-fg); line-height: 1; }
 .wk-login-brand .wk-lc { color: var(--wk-accent); }
-.wk-login-sub { font-family: var(--font-family-monospace); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #b7b2a8; margin-top: 8px; }
+.wk-login-sub { font-family: var(--font-family-monospace); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--wk-chrome-sub); margin-top: 8px; }
 
 /* ---------------- Dashboard index ---------------- */
 .wk-dash-intro {
@@ -383,9 +529,9 @@ body.login { background: var(--wk-bg); }
   letter-spacing: 0.06em; padding: 1px 7px; border-radius: 4px; margin-left: 6px; vertical-align: middle;
   font-weight: 600;
 }
-.wk-tag-create { background: var(--wk-accent-sub); color: var(--wk-accent-d); }
-.wk-tag-review { background: #e4f1e8; color: var(--wk-success); }
-.wk-tag-auto   { background: #edefed; color: var(--wk-sub); }
+.wk-tag-create { background: var(--wk-accent-sub); color: var(--wk-accent); }
+.wk-tag-review { background: var(--wk-tag-review-bg); color: var(--wk-success); }
+.wk-tag-auto   { background: var(--wk-tag-auto-bg); color: var(--wk-sub); }
 
 /* ---------------- Related-object controls (+ / edit / delete) ----------------
    The little +, pencil and trash icons that sit next to a foreign-key <select>
