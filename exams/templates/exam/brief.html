@@ -25,11 +25,19 @@
       <span class="text-sm muted">{{ brief.summary }}</span>
     </div>
 
+    {% comment %}
+      referrerpolicy is required: the site sends Referrer-Policy: same-origin
+      (Django's default), so the iframe request would carry no Referer at all
+      and YouTube rejects the embed with "Error 153". Sending strict-origin
+      gives YouTube the bare origin it needs to validate, without leaking the
+      full URL — which matters here, as exam URLs contain the session id.
+    {% endcomment %}
     <div class="brief-video">
       <iframe
         src="https://www.youtube-nocookie.com/embed/{{ brief.video_id }}?rel=0&modestbranding=1"
         title="{{ brief.skill }} instructions"
         loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
         allowfullscreen></iframe>
     </div>

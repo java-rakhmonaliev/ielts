@@ -329,3 +329,16 @@ class BriefingTests(TestCase):
     def test_briefing_never_leaks_the_answer_key(self):
         r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
         self.assertNotIn("answer_key", r.content.decode())
+
+    def test_video_embed_sends_a_referrer(self):
+        """Without an explicit referrerpolicy the site's Referrer-Policy
+        (same-origin) strips the Referer from the cross-origin iframe request
+        and YouTube refuses the embed with "Error 153"."""
+        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
+        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', r.content.decode())
+
+    def test_template_comments_are_not_rendered(self):
+        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
+        body = r.content.decode()
+        self.assertNotIn("{#", body)
+        self.assertNotIn("referrerpolicy is required", body)
