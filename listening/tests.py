@@ -147,6 +147,28 @@ class HtmlGenerationTests(TestCase):
         self.assertNotIn("{%", html)
         self.assertNotIn("{{ ", html)
 
+    def test_answer_key_never_reaches_the_page_in_exam_session_mode(self):
+        """A supervised candidate must not be able to read the answers out of
+        the page source. The server re-scores from the database, so the browser
+        has no need for the key."""
+        test = self._build_test()
+        session = {"sessionId": 1, "studentName": "A", "submitUrl": "/s", "showResults": False}
+        html = generate_html(test, session=session)
+
+        self.assertNotIn('"answer_key"', html)
+        # The gap-fill answers exist only in the key (unlike an MCQ option,
+        # which is legitimately visible), so none may survive in the page.
+        for answer in ("September", "835", "river"):
+            self.assertNotIn(answer, html)
+
+    def test_answer_key_kept_for_standalone_and_instant_feedback_modes(self):
+        test = self._build_test()
+        # Downloaded/standalone file self-scores, so it keeps its key.
+        self.assertIn('"answer_key"', generate_html(test))
+        # A drill that shows instant feedback opts back in.
+        feedback_session = {"sessionId": 1, "submitUrl": "/s", "showResults": True}
+        self.assertIn('"answer_key"', generate_html(test, session=feedback_session))
+
     def test_brand_badge_hidden_when_brand_name_blank(self):
         test = self._build_test(brand_name="")
         html = generate_html(test)

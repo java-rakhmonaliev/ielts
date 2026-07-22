@@ -94,12 +94,23 @@ resource "aws_s3_bucket_policy" "media" {
   depends_on = [aws_s3_bucket_public_access_block.media]
   policy = jsonencode({
     Version = "2012-10-17"
+    # Only what a student's browser must fetch directly is public. The source
+    # exam PDFs (listening_pdfs/, reading_pdfs/) and the generated test files
+    # (generated_tests/) embed the answer key, so they stay private — a
+    # bucket-wide "/*" grant published Cambridge answer keys at a guessable
+    # URL. The admin "Download test" link reads those server-side through the
+    # instance role, so it is unaffected.
     Statement = [{
-      Sid       = "PublicReadObjects"
+      Sid       = "PublicReadStudentFacingMediaOnly"
       Effect    = "Allow"
       Principal = "*"
       Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.media.arn}/*"
+      Resource = [
+        "${aws_s3_bucket.media.arn}/listening_audio/*",
+        "${aws_s3_bucket.media.arn}/listening_maps/*",
+        "${aws_s3_bucket.media.arn}/reading_maps/*",
+        "${aws_s3_bucket.media.arn}/writing_task1/*",
+      ]
     }]
   })
 }

@@ -27,6 +27,24 @@ def _inject_map_images(data, test, request):
     return data
 
 
+def _strip_answer_key(data, session):
+    """Remove the answer key from the data embedded in the page whenever the
+    student isn't meant to see their results.
+
+    In a supervised mock exam the key would otherwise sit in the page source —
+    "View source" / DevTools hands the candidate all 40 answers. The server
+    re-scores every submission from the database, so the browser never needs
+    it. A mode that *does* show instant feedback (a practice drill) opts back
+    in with session["showResults"] = True.
+
+    Only applies in session mode: a standalone generated file still ships with
+    its key so it can self-score when opened outside the platform.
+    """
+    if not session or session.get("showResults"):
+        return data
+    return {k: v for k, v in data.items() if k != "answer_key"}
+
+
 def _absolutize(url, request):
     """Turn a host-relative media URL (e.g. /media/audio.mp3) into an absolute
     one so the audio still resolves when the generated file is downloaded or
@@ -75,6 +93,7 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
             "This test has no extracted_data yet — run 'Extract with AI' first."
         )
     data = _inject_map_images(data, test, request)
+    data = _strip_answer_key(data, session)
 
     context = {
         "test": test,

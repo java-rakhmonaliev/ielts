@@ -935,7 +935,9 @@
     }
   });
 
+  let audioEnded = false;
   audioEl.addEventListener("ended", () => {
+    if (audioEnded) return;
     // Per-part tests chain straight into the next section's file — no gate —
     // so the four parts play as one continuous recording.
     if (AUDIO.mode === "per_part" && audioTrackIndex < audioPlaylist.length - 1) {
@@ -952,6 +954,18 @@
     if (state.audioStarted && !audioEl.ended) $("audio-status-text").textContent = "Audio paused";
   });
   audioEl.addEventListener("play", () => { $("audio-status-text").textContent = "Audio is Playing"; });
+
+  // The recording is part of the exam: once the test is actually ended, it has
+  // to stop. Without this it kept playing over the results screen (and, in a
+  // per-part test, went right on chaining into the next section's file).
+  function stopAudio() {
+    audioEnded = true;
+    audioEl.pause();
+    try { audioEl.currentTime = 0; } catch (e) { /* not seekable yet — fine */ }
+    audioEl.removeAttribute("src");
+    audioEl.load();
+    $("audio-status-line").style.display = "none";
+  }
 
   // ---------------- QUESTION-NUMBER HELPERS ----------------
   // A blank token in a "note" row looks like two braces around a digit,
@@ -1404,6 +1418,8 @@
 
   // ---------------- FINISH (session POST-back vs standalone results) --------
   function finishTest() {
+    // Ending the test ends the recording, before anything else happens.
+    stopAudio();
     if (SESSION) submitToServer();
     else checkAnswersAndShowResults();
   }
@@ -1508,10 +1524,10 @@
     audioTrackIndex = 0;
     state.audioStarted = false;
     closeAudioGate();
-    audioEl.pause();
-    audioEl.removeAttribute("src");
-    audioEl.load();
-    $("audio-status-line").style.display = "none";
+    stopAudio();
+    // stopAudio() latches the "ended" guard; clear it so the retake can chain
+    // its per-part files again.
+    audioEnded = false;
     document.body.className = "";
     hide($("screen-results"));
     show($("screen-password"));
