@@ -748,6 +748,7 @@
 (() => {
   // ---------------- CONFIG ----------------
   const REQUIRED_PASSWORD = "{{ test.password|escapejs }}";
+  const TEST_SLUG = "{{ test.slug|escapejs }}";
   const TOTAL_QUESTIONS = {{ total_questions }};
   const TEST_DATA = {{ test_data_json|safe }};
   const AUDIO = {{ audio_payload_json|safe }};
@@ -808,7 +809,24 @@
     hide($("screen-id"));
     show($("screen-test"));
     state.testActive = true;
-    renderPart(0);
+
+    // Restore an attempt interrupted by a refresh/crash, so the candidate
+    // picks up where they left off rather than starting again.
+    const saved = loadProgress();
+    if (saved) {
+      state.answers = saved.answers || {};
+      state.notes = saved.notes || [];
+      state.highlights = saved.highlights || [];
+      state.tabSwitches = saved.tabSwitches || 0;
+      if (saved.audioStartedOnce) {
+        restoredAudio = {
+          trackIndex: saved.audioTrackIndex || 0,
+          time: saved.audioTime || 0
+        };
+      }
+    }
+    const startIndex = saved && saved.partIndex ? Math.min(saved.partIndex, testParts.length - 1) : 0;
+    renderPart(startIndex);
     // Deliberately no fullscreen request here — that browser API is
     // unreliable inside embedded/in-app browsers (e.g. Telegram's WebView)
     // and its own transition can fire spurious focus/visibility events,
@@ -887,9 +905,12 @@
     // Once the recording is playing, moving between parts must never
     // interrupt it or re-show the gate — so there's nothing to do.
     if (audioStartedOnce) { closeAudioGate(); return; }
-    // First part shown: preload the first track and gate on it.
-    audioTrackIndex = 0;
-    audioEl.src = audioPlaylist[0] || "";
+    // First part shown: preload the track to gate on — the one the candidate
+    // was on if a reload restored their attempt, otherwise the first.
+    audioTrackIndex = restoredAudio
+      ? Math.min(restoredAudio.trackIndex, audioPlaylist.length - 1)
+      : 0;
+    audioEl.src = audioPlaylist[audioTrackIndex] || "";
     audioEl.load();
     openAudioGate(index);
   }
@@ -904,15 +925,22 @@
     errEl.textContent = "";
     hide(errEl);
 
-    audioEl.currentTime = 0;
+    // Resume where a reloaded attempt left off; otherwise start from the top.
+    // currentTime can only be set once metadata has loaded.
+    const resumeAt = restoredAudio ? restoredAudio.time : 0;
+    const seek = () => { try { audioEl.currentTime = resumeAt; } catch (err) { /* not seekable */ } };
+    if (audioEl.readyState >= 1) seek();
+    else audioEl.addEventListener("loadedmetadata", seek, { once: true });
 
     const proceed = () => {
+      restoredAudio = null;
       closeAudioGate();
       state.audioStarted = true;
       audioStartedOnce = true;
       $("audio-status-line").style.display = "flex";
       btn.disabled = false;
       btn.textContent = "▶ Play";
+      saveProgress();
     };
 
     const fail = (err) => {
@@ -966,6 +994,58 @@
     audioEl.load();
     $("audio-status-line").style.display = "none";
   }
+
+  // ---------------- PROGRESS PERSISTENCE ----------------
+  // Everything the candidate has typed lived only in memory, so an accidental
+  // refresh, the back button or a browser crash wiped the whole attempt and
+  // restarted the recording from Part 1. Mirror the working state into
+  // localStorage and restore it on load — including how far into the audio
+  // they were, so a reload resumes instead of starting the test over.
+  const STORAGE_KEY = SESSION
+    ? "wk-listening-session-" + SESSION.sessionId
+    : "wk-listening-" + TEST_SLUG;
+  // Set when a reload restored an in-progress attempt; consumed by the audio
+  // gate so Play resumes at the saved position.
+  let restoredAudio = null;
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 1,
+        answers: state.answers,
+        notes: state.notes,
+        highlights: state.highlights,
+        tabSwitches: state.tabSwitches,
+        takerId: state.takerId,
+        partIndex: currentPartIndex,
+        audioTrackIndex: audioTrackIndex,
+        audioTime: (audioEl && isFinite(audioEl.currentTime)) ? audioEl.currentTime : 0,
+        audioStartedOnce: audioStartedOnce,
+        savedAt: Date.now()
+      }));
+    } catch (e) {
+      // Private mode or quota exceeded — the test still works from memory.
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      return (saved && saved.v === 1) ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nothing to do */ }
+  }
+
+  // Catches what the per-change hooks don't: audio position, notes, highlights.
+  setInterval(saveProgress, 5000);
+  window.addEventListener("pagehide", saveProgress);
 
   // ---------------- QUESTION-NUMBER HELPERS ----------------
   // A blank token in a "note" row looks like two braces around a digit,
@@ -1292,11 +1372,13 @@
         mark.className = "hl";
         range.surroundContents(mark);
         state.highlights.push({ partIndex: currentPartIndex, text: selectedText, occurrence });
+        saveProgress();
       } catch (err) { /* ignore complex ranges that cross element boundaries */ }
       removeSelectionMenu();
     });
     menu.querySelector('[data-action="note"]').addEventListener("click", () => {
       state.notes.push(selectedText);
+      saveProgress();
       renderNotesPanel();
       show($("notes-panel"));
       removeSelectionMenu();
@@ -1327,6 +1409,9 @@
   }
 
   function renderBottomBar() {
+    // Called after every answer change and every part switch, so it is the one
+    // place that reliably captures progress.
+    saveProgress();
     let html = "";
     testParts.forEach((part, idx) => {
       const [start, end] = partQuestionRanges[part.part_number];
@@ -1457,7 +1542,16 @@
       })
     })
       .then((r) => r.json())
-      .then((data) => { if (data && data.next) window.location.href = data.next; else submitting = false; })
+      .then((data) => {
+        if (data && data.next) {
+          // Submitted and banked server-side — the local copy is now stale and
+          // must not be restored over the next part of the exam.
+          clearProgress();
+          window.location.href = data.next;
+        } else {
+          submitting = false;
+        }
+      })
       .catch(() => { submitting = false; alert("Could not submit your answers. Check your connection and try again."); });
   }
   $("final-next-btn").addEventListener("click", finishTest);
@@ -1469,6 +1563,8 @@
 
   function checkAnswersAndShowResults() {
     state.testActive = false;
+    // The attempt is over — don't restore it if the results page is reloaded.
+    clearProgress();
     let correctCount = 0;
     let rows = "";
     allQuestionNums.forEach((q) => {
@@ -1517,6 +1613,8 @@
     state.highlights = [];
     state.tabSwitches = 0;
     currentPartIndex = 0;
+    clearProgress();
+    restoredAudio = null;
     // Reset audio so a retake re-gates and replays from the start. Previously
     // the "already started" flag stayed set and the second attempt ran with no
     // audio at all.

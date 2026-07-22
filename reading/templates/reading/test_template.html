@@ -685,6 +685,7 @@
 (() => {
   // ---------------- CONFIG ----------------
   const REQUIRED_PASSWORD = "{{ test.password|escapejs }}";
+  const TEST_SLUG = "{{ test.slug|escapejs }}";
   const TOTAL_QUESTIONS = {{ total_questions }};
   const DURATION_SECONDS = {{ duration_minutes }} * 60;
   const TEST_DATA = {{ test_data_json|safe }};
@@ -706,6 +707,52 @@
     tabSwitches: 0
   };
   let currentSectionIndex = 0;
+
+  // ---------------- PROGRESS PERSISTENCE ----------------
+  // Answers lived only in memory, so an accidental refresh, the back button or
+  // a browser crash wiped the whole attempt. Mirror the working state into
+  // localStorage and restore it on load. The countdown deadline is stored as an
+  // absolute timestamp so reloading resumes the same clock rather than handing
+  // the candidate a fresh full duration.
+  const STORAGE_KEY = SESSION
+    ? "wk-reading-session-" + SESSION.sessionId
+    : "wk-reading-" + TEST_SLUG;
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 1,
+        answers: state.answers,
+        notes: state.notes,
+        highlights: state.highlights,
+        tabSwitches: state.tabSwitches,
+        takerId: state.takerId,
+        sectionIndex: currentSectionIndex,
+        deadlineAt: deadlineAt,
+        savedAt: Date.now()
+      }));
+    } catch (e) {
+      // Private mode or quota exceeded — the test still works from memory.
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      return (saved && saved.v === 1) ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nothing to do */ }
+  }
+
+  setInterval(saveProgress, 5000);
+  window.addEventListener("pagehide", saveProgress);
 
   // ---------------- SCREEN NAV ----------------
   const $ = (id) => document.getElementById(id);
@@ -743,7 +790,21 @@
     hide($("screen-id"));
     show($("screen-test"));
     state.testActive = true;
-    renderSection(0);
+
+    // Restore an attempt interrupted by a refresh/crash, including the original
+    // deadline, so the candidate resumes rather than restarting.
+    const saved = loadProgress();
+    if (saved) {
+      state.answers = saved.answers || {};
+      state.notes = saved.notes || [];
+      state.highlights = saved.highlights || [];
+      state.tabSwitches = saved.tabSwitches || 0;
+      if (saved.deadlineAt) deadlineAt = saved.deadlineAt;
+    }
+    const startIndex = saved && saved.sectionIndex
+      ? Math.min(saved.sectionIndex, testSections.length - 1)
+      : 0;
+    renderSection(startIndex);
     startTimer();
     // Deliberately no fullscreen request — that browser API is unreliable
     // inside embedded/in-app browsers and its own transition can fire
@@ -763,6 +824,8 @@
   // ---- Countdown timer ----
   let timerInterval = null;
   let secondsLeft = DURATION_SECONDS;
+  // Absolute epoch-ms deadline, persisted so a reload can't restart the clock.
+  let deadlineAt = null;
   function startTimer() {
     if (timerInterval) clearInterval(timerInterval);
     // Wall-clock based: the remaining time is derived from a fixed deadline,
@@ -770,10 +833,12 @@
     // backgrounded tab, so tick-counting would hand a student extra time by
     // simply leaving the app — now that leaving no longer auto-submits, the
     // countdown must reflect real elapsed time regardless of backgrounding.
-    const deadline = Date.now() + secondsLeft * 1000;
+    // A restored attempt keeps the deadline it started with.
+    if (!deadlineAt) deadlineAt = Date.now() + secondsLeft * 1000;
+    secondsLeft = Math.round((deadlineAt - Date.now()) / 1000);
     updateTimerDisplay();
     timerInterval = setInterval(() => {
-      secondsLeft = Math.round((deadline - Date.now()) / 1000);
+      secondsLeft = Math.round((deadlineAt - Date.now()) / 1000);
       updateTimerDisplay();
       if (secondsLeft <= 0) {
         clearInterval(timerInterval);
@@ -1144,11 +1209,13 @@
         mark.className = "hl";
         range.surroundContents(mark);
         state.highlights.push({ partIndex: currentSectionIndex, text: selectedText, occurrence });
+        saveProgress();
       } catch (err) { /* ignore complex ranges that cross element boundaries */ }
       removeSelectionMenu();
     });
     menu.querySelector('[data-action="note"]').addEventListener("click", () => {
       state.notes.push(selectedText);
+      saveProgress();
       renderNotesPanel();
       show($("notes-panel"));
       removeSelectionMenu();
@@ -1179,6 +1246,9 @@
   }
 
   function renderBottomBar() {
+    // Called after every answer change and section switch — the one place that
+    // reliably captures progress.
+    saveProgress();
     let html = "";
     testSections.forEach((section, idx) => {
       const [start, end] = sectionQuestionRanges[section.section_number];
@@ -1256,6 +1326,8 @@
   }
 
   function checkAnswersAndShowResults() {
+    // The attempt is over — don't restore it if the results page is reloaded.
+    clearProgress();
     state.testActive = false;
     if (timerInterval) clearInterval(timerInterval);
     let correctCount = 0;
@@ -1327,7 +1399,16 @@
       })
     })
       .then((r) => r.json())
-      .then((data) => { if (data && data.next) window.location.href = data.next; else submitting = false; })
+      .then((data) => {
+        if (data && data.next) {
+          // Banked server-side — the local copy must not be restored over the
+          // next part of the exam.
+          clearProgress();
+          window.location.href = data.next;
+        } else {
+          submitting = false;
+        }
+      })
       .catch(() => { submitting = false; alert("Could not submit your answers. Check your connection and try again."); });
   }
 
