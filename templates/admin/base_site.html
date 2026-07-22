@@ -8,10 +8,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'listening/admin.css' %}">
+<link rel="icon" href="{% static 'wk/favicon.svg' %}" type="image/svg+xml">
+<script defer src="{% static 'wk/admin.js' %}"></script>
 {% endblock %}
 
 {% block branding %}
-<div id="site-name"><a href="{% url 'admin:index' %}">Wunderkind<span class="wk-lc"> LC</span> Exam Studio</a></div>
+<div id="site-name">
+  <a href="{% url 'admin:index' %}" class="wk-brand">
+    {% include "wk_logo.html" %}
+    <span class="wk-brand__text">Wunderkind<span class="wk-lc"> LC</span> <span class="wk-brand__sub">Exam Studio</span></span>
+  </a>
+</div>
 {% endblock %}
 
 {% block nav-global %}{% endblock %}

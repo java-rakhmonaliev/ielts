@@ -1,5 +1,6 @@
 import json
 
+from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -342,3 +343,51 @@ class BriefingTests(TestCase):
         body = r.content.decode()
         self.assertNotIn("{#", body)
         self.assertNotIn("referrerpolicy is required", body)
+
+
+class AdminUiTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        User = get_user_model()
+        User.objects.create_superuser("boss", "b@example.com", "pw-12345-xyz")
+        self.client.force_login(User.objects.get(username="boss"))
+        # The action bar only renders when the changelist has rows.
+        ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
+
+    def test_actions_render_as_buttons(self):
+        r = self.client.get("/admin/listening/listeningtest/", HTTP_HOST="localhost")
+        body = r.content.decode()
+        self.assertIn('data-wk-action="action_process"', body)
+        self.assertIn("wk-action-btn", body)
+
+    def test_djangos_own_action_controls_are_kept_for_its_javascript(self):
+        """admin/js/actions.js dereferences button[name=index] without a null
+        check and reads [name=action].value, so both must stay in the DOM even
+        though the instructor only sees our buttons."""
+        r = self.client.get("/admin/listening/listeningtest/", HTTP_HOST="localhost")
+        body = r.content.decode()
+        self.assertIn('name="index"', body)
+        self.assertIn('name="action"', body)
+        self.assertIn("wk-actions__native", body)
+
+    def test_auto_written_records_stay_off_the_dashboard(self):
+        r = self.client.get("/admin/", HTTP_HOST="localhost")
+        body = r.content.decode()
+        for hidden in ("/admin/exams/student/", "/admin/exams/listeningresult/",
+                       "/admin/exams/readingresult/", "/admin/exams/practiceattempt/",
+                       "/admin/auth/group/"):
+            self.assertNotIn(hidden, body)
+        # The things you actually act on are still there.
+        self.assertIn("/admin/exams/mockexam/", body)
+        self.assertIn("/admin/exams/examsession/", body)
+
+    def test_hidden_records_are_still_reachable_directly(self):
+        """Hidden from the index, not removed — links and inlines still work."""
+        r = self.client.get("/admin/exams/student/", HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+
+    def test_brand_mark_and_favicon_are_served(self):
+        r = self.client.get("/admin/", HTTP_HOST="localhost")
+        body = r.content.decode()
+        self.assertIn("wk-logo", body)
+        self.assertIn("favicon.svg", body)

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Wunderkind LC">
+  <rect width="64" height="64" rx="14" fill="#1A1917"/>
+  <path d="M13 14H51V33.5C51 44 42.9 51.6 32 55.5 21.1 51.6 13 44 13 33.5Z" fill="#C8360A"/>
+  <circle cx="32" cy="24.5" r="2.3" fill="#FBF9F4"/>
+  <path d="M20.5 30.5 25.9 41.5 32 32.8 38.1 41.5 43.5 30.5" fill="none" stroke="#FBF9F4"
+        stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

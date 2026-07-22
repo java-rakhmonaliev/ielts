@@ -571,3 +571,148 @@ tr.add-row td a, tr.add-row td a.addlink {
   font-size: 13px;
 }
 tr.add-row td a:hover { background: var(--wk-accent); color: #fff; border-color: var(--wk-accent); }
+
+/* ==========================================================================
+   Brand mark
+   ========================================================================== */
+.wk-brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.wk-logo { width: 30px; height: 30px; flex-shrink: 0; display: block; }
+.wk-logo__shield { fill: var(--wk-accent); }
+.wk-logo__crest  { fill: #FBF9F4; }
+.wk-logo__wing   {
+  fill: none;
+  stroke: #FBF9F4;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wk-brand__text { line-height: 1.1; }
+.wk-brand__sub {
+  font-family: var(--font-family-monospace);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.62;
+  display: block;
+  margin-top: 3px;
+}
+#branding h1 { display: flex; align-items: center; }
+
+/* ==========================================================================
+   Actions as buttons (templates/admin/actions.html)
+   ========================================================================== */
+/* Django's own <select> + Run stay in the DOM for admin/js/actions.js, but the
+   instructor never sees them. Not display:none — the script clicks the button. */
+.wk-actions__native {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  position: relative;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--wk-surface);
+  border: 1px solid var(--wk-border);
+  border-radius: 10px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+/* Lights up only once rows are selected, so the bar reads as inert until it
+   can actually do something. */
+.wk-actions.is-armed {
+  border-color: var(--wk-accent);
+  box-shadow: 0 0 0 3px var(--wk-accent-sub);
+}
+.wk-actions__label {
+  font-family: var(--font-family-monospace);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wk-sub);
+}
+.wk-actions__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-actions__counter { font-size: 12.5px; color: var(--wk-sub); margin-left: auto; }
+
+.wk-action-btn {
+  appearance: none;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-bg);
+  color: var(--wk-ink);
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-family: var(--font-family-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.wk-action-btn:hover:not(:disabled) {
+  background: var(--wk-accent);
+  border-color: var(--wk-accent);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.wk-action-btn:active:not(:disabled) { transform: translateY(0); }
+.wk-action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.wk-action-btn--danger:hover:not(:disabled) {
+  background: var(--wk-error);
+  border-color: var(--wk-error);
+}
+
+/* ==========================================================================
+   Motion + focus
+   ========================================================================== */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--wk-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@keyframes wk-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.wk-reveal { animation: wk-rise 0.34s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+
+#changelist table tbody tr { transition: background 0.12s ease; }
+fieldset.module, .wk-card, .wk-help {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.wk-card:hover { border-color: var(--wk-border); box-shadow: 0 4px 18px var(--wk-shadow); }
+
+/* Anyone who asks for less motion gets none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .wk-reveal { animation: none; opacity: 1; transform: none; }
+}
+
+/* Result summary table on an exam session */
+.wk-score-summary { font-family: var(--font-family-monospace); font-size: 13px; }
+.wk-score-summary th { color: var(--wk-sub); font-weight: 500; }
+
+/* ==========================================================================
+   Dashboard width
+   ========================================================================== */
+/* Django pins the dashboard to a fixed 600px column, which strands most of a
+   wide screen and squeezes the guide cards into two thin strips. Let it fill
+   the space, capped so text lines stay a comfortable length. */
+.dashboard #content { width: auto; max-width: 1240px; }
+.wk-guide { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+.wk-dash-lead {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--wk-sub);
+  margin: 0 0 22px;
+  max-width: 62ch;
+}

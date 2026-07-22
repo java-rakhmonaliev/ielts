@@ -336,3 +336,18 @@ label.field-label {
 .brief-points li::marker { color: var(--color-accent); }
 
 .brief-confirm { border-left: 3px solid var(--color-accent); }
+
+/* ---------------- Brand mark ---------------- */
+.wk-logo { width: 34px; height: 34px; flex-shrink: 0; display: block; }
+.wk-logo__shield { fill: var(--color-accent); }
+.wk-logo__crest  { fill: #FBF9F4; }
+.wk-logo__wing   {
+  fill: none;
+  stroke: #FBF9F4;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wordmark { display: inline-flex; align-items: center; gap: 12px; }
+.page__footer { display: flex; align-items: center; justify-content: center; gap: 9px; }
+.page__footer .wk-logo { width: 18px; height: 18px; }

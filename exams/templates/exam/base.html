@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'exam/exam.css' %}">
+<link rel="icon" href="{% static 'wk/favicon.svg' %}" type="image/svg+xml">
 {% block head_extra %}{% endblock %}
 </head>
 <body>
@@ -15,7 +16,10 @@
   <main class="page__body">
     {% block body %}{% endblock %}
   </main>
-  <footer class="page__footer">Wunderkind LC</footer>
+  <footer class="page__footer">
+    {% include "wk_logo.html" %}
+    <span>Wunderkind LC</span>
+  </footer>
 </div>
 {% block scripts %}{% endblock %}
 </body>

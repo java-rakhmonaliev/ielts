@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth.models import Group
 from django.http import HttpResponse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -169,11 +170,24 @@ class ExamSessionAdmin(admin.ModelAdmin):
 
 
 # ---------------------------------------------------------------------------
-# Underlying records — saved automatically. Read-only-ish; the instructor
-# normally reviews under Exam sessions, but these stay browsable.
+# Underlying records — written automatically as students take exams. They are
+# reviewed in context under Exam sessions, so putting them on the dashboard
+# only buries the handful of things an instructor actually acts on.
+#
+# `get_model_perms` returning {} hides a model from the index and the sidebar
+# while leaving its URLs, inlines and admin links fully working — decluttering
+# without removing the ability to open a record.
 # ---------------------------------------------------------------------------
+class AutoRecordAdmin(admin.ModelAdmin):
+    """Saved by the app, not created by hand: reachable, but off the dashboard."""
+
+    def get_model_perms(self, request):
+        return {}
+
+    def has_add_permission(self, request):
+        return False
 @admin.register(Student)
-class StudentAdmin(admin.ModelAdmin):
+class StudentAdmin(AutoRecordAdmin):
     help_intro = (
         "<b>Students</b> are created automatically when someone enters their name to start an exam. "
         "You normally review attempts under <b>Exam sessions</b>, not here."
@@ -183,7 +197,7 @@ class StudentAdmin(admin.ModelAdmin):
 
 
 @admin.register(ListeningResult)
-class ListeningResultAdmin(admin.ModelAdmin):
+class ListeningResultAdmin(AutoRecordAdmin):
     help_intro = (
         "Listening results are saved automatically when a student submits. Review them in context "
         "under <b>Exam sessions</b>."
@@ -192,7 +206,7 @@ class ListeningResultAdmin(admin.ModelAdmin):
 
 
 @admin.register(ReadingResult)
-class ReadingResultAdmin(admin.ModelAdmin):
+class ReadingResultAdmin(AutoRecordAdmin):
     help_intro = (
         "Reading results are saved automatically when a student submits. Review them in context "
         "under <b>Exam sessions</b>."
@@ -201,7 +215,7 @@ class ReadingResultAdmin(admin.ModelAdmin):
 
 
 @admin.register(WritingResult)
-class WritingResultAdmin(admin.ModelAdmin):
+class WritingResultAdmin(AutoRecordAdmin):
     help_intro = (
         "Writing answers are saved here automatically. There is no auto-grading — open a row to read "
         "the student's Task 1 and Task 2 and give each a band; the combined writing band is worked out "
@@ -226,7 +240,12 @@ class WritingResultAdmin(admin.ModelAdmin):
 
 
 @admin.register(PracticeAttempt)
-class PracticeAttemptAdmin(admin.ModelAdmin):
+class PracticeAttemptAdmin(AutoRecordAdmin):
     help_intro = "Auto-saved record of a completed <b>practice drill</b>."
     list_display = ("drill", "student_name", "score", "total", "submitted_at")
     list_filter = ("drill",)
+
+
+# A single instructor signs in; group-based permissions are noise on the
+# dashboard. Users stay registered so staff accounts remain manageable.
+admin.site.unregister(Group)

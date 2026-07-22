@@ -1,0 +1,49 @@
+{% load i18n %}
+{% comment %}
+Actions as direct buttons instead of Django's <select> + "Run" pair — choosing
+from a dropdown and then pressing a second button is two clicks for one
+intention.
+
+Django's admin/js/actions.js hard-codes `div.actions`, dereferences
+`#changelist-form button[name=index]` without a null check, and reads
+`[name=action]).value` to decide whether to warn about unsaved list_editable
+fields. So rather than replacing those controls we keep them in the DOM,
+visually hidden, and drive them from the visible buttons (see wk/admin.js).
+That keeps select-across, the row counter and the unsaved-changes warnings
+working exactly as Django intends.
+{% endcomment %}
+<div class="actions wk-actions" data-wk-actions>
+  {% block actions %}
+    <div class="wk-actions__native">
+      {% block actions-form %}
+        {% for field in action_form %}{% if field.label %}<label>{{ field.label }} {{ field }}</label>{% else %}{{ field }}{% endif %}{% endfor %}
+      {% endblock %}
+      {% block actions-submit %}
+        <button type="submit" class="button" name="index" value="{{ action_index|default:0 }}">{% translate "Run" %}</button>
+      {% endblock %}
+    </div>
+
+    <span class="wk-actions__label">{% translate "With selected" %}</span>
+    <div class="wk-actions__row">
+      {% for value, label in action_form.fields.action.choices %}
+        {% if value %}
+          <button type="button" data-wk-action="{{ value }}"
+                  class="wk-action-btn{% if value == 'delete_selected' %} wk-action-btn--danger{% endif %}">{{ label }}</button>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    {% block actions-counter %}
+      {% if actions_selection_counter %}
+        <span class="action-counter wk-actions__counter" data-actions-icnt="{{ cl.result_list|length }}">{{ selection_note }}</span>
+        {% if cl.result_count != cl.result_list|length %}
+          <span class="all hidden">{{ selection_note_all }}</span>
+          <span class="question hidden">
+            <a role="button" href="#" title="{% translate "Click here to select the objects across all pages" %}">{% blocktranslate with cl.result_count as total_count %}Select all {{ total_count }} {{ module_name }}{% endblocktranslate %}</a>
+          </span>
+          <span class="clear hidden"><a role="button" href="#">{% translate "Clear selection" %}</a></span>
+        {% endif %}
+      {% endif %}
+    {% endblock %}
+  {% endblock %}
+</div>
