@@ -10,7 +10,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .services.html_generator import GenerationError, generate_html
-from .services.validation import validate_extracted_data
+from .services.validation import canonicalize_matching_answers, validate_extracted_data
+from exams.services.scoring import is_correct
 from .models import ListeningMapImage, ListeningTest
 
 
@@ -552,3 +553,56 @@ class CreateTeacherCommandTests(TestCase):
     def test_generated_passwords_are_unique(self):
         from listening.management.commands.create_teacher import generate_password
         self.assertEqual(len({generate_password() for _ in range(200)}), 200)
+
+
+class LetteredMatchingAnswerTests(TestCase):
+    """Answer keys report matching questions by the printed letter. Left as-is
+    they fail validation and — because the student submits the option text they
+    dragged — would score every one of them wrong."""
+
+    def _data(self, answers, pool=None):
+        pool = pool or ["First option.", "Second option.", "Third option."]
+        return {
+            "parts": [{
+                "part_number": 3,
+                "blocks": [{
+                    "type": "matching", "pool": pool,
+                    "slots": [{"num": n, "label": f"L{n}"} for n in sorted(map(int, answers))],
+                }],
+            }],
+            "answer_key": dict(answers),
+        }
+
+    def test_letters_become_the_option_text(self):
+        data, fixed = canonicalize_matching_answers(self._data({"24": "A", "25": "C"}))
+        self.assertEqual(fixed, 2)
+        self.assertEqual(data["answer_key"]["24"], "First option.")
+        self.assertEqual(data["answer_key"]["25"], "Third option.")
+
+    def test_converted_data_validates_and_scores(self):
+        data, _ = canonicalize_matching_answers(self._data({"24": "B"}))
+        errors = validate_extracted_data(data, total_questions=24)
+        # The pool complaint is gone (other questions are absent from this
+        # cut-down fixture, which is not what this test is about).
+        self.assertFalse([e for e in errors if "pool values" in e])
+        # The student submits the sentence, which must now match.
+        self.assertTrue(is_correct("Second option.", data["answer_key"]["24"]))
+
+    def test_letter_pool_for_map_labelling_is_untouched(self):
+        """A map block's options genuinely are A/B/C — those must not be
+        re-indexed into themselves."""
+        data, fixed = canonicalize_matching_answers(
+            self._data({"1": "B"}, pool=["A", "B", "C"])
+        )
+        self.assertEqual(fixed, 0)
+        self.assertEqual(data["answer_key"]["1"], "B")
+
+    def test_letter_beyond_the_pool_is_left_for_the_validator(self):
+        data, fixed = canonicalize_matching_answers(self._data({"24": "Z"}))
+        self.assertEqual(fixed, 0)
+        self.assertEqual(data["answer_key"]["24"], "Z")
+
+    def test_option_text_already_correct_is_untouched(self):
+        data, fixed = canonicalize_matching_answers(self._data({"24": "Third option."}))
+        self.assertEqual(fixed, 0)
+        self.assertEqual(data["answer_key"]["24"], "Third option.")

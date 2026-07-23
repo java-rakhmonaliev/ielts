@@ -110,3 +110,47 @@ def _validate_matching_answers(section_number, block, answer_key):
                 f"'{answer}' is not one of this block's pool values {pool}."
             )
     return errors
+
+def canonicalize_matching_answers(data):
+    """Turn lettered matching answers into the pool entry they point at.
+
+    Real answer keys report matching questions as the printed letter — "B", "E",
+    "I" — because the paper labels the option box A, B, C… Our pool holds the
+    option text itself, so a raw letter would fail validation and, worse, score
+    every candidate wrong: the student submits the sentence they dragged, not
+    the letter.
+
+    A letter is only treated as an index when it isn't already a valid pool
+    value, so map-labelling blocks whose options genuinely are "A"/"B"/"C" are
+    left untouched.
+
+    Returns (data, number_of_answers_rewritten).
+    """
+    answer_key = (data or {}).get("answer_key")
+    if not isinstance(answer_key, dict):
+        return data, 0
+
+    fixed = 0
+    for container in (data.get("parts") or []) + (data.get("sections") or []):
+        for block in container.get("blocks") or []:
+            if block.get("type") != "matching":
+                continue
+            pool = block.get("pool") or []
+            if not pool:
+                continue
+            for slot in block.get("slots") or []:
+                num = slot.get("num")
+                if num is None:
+                    continue
+                key = str(num)
+                answer = answer_key.get(key)
+                if not isinstance(answer, str) or answer in pool:
+                    continue
+                letter = answer.strip()
+                if len(letter) != 1 or not letter.isalpha():
+                    continue
+                index = ord(letter.upper()) - ord("A")
+                if 0 <= index < len(pool):
+                    answer_key[key] = pool[index]
+                    fixed += 1
+    return data, fixed

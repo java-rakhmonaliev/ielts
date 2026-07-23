@@ -13,7 +13,7 @@ from django.utils.safestring import mark_safe
 from .models import ListeningMapImage, ListeningTest
 from .services.extraction import ExtractionError, get_extractor
 from .services.html_generator import GenerationError, generate_html
-from .services.validation import validate_extracted_data
+from .services.validation import canonicalize_matching_answers, validate_extracted_data
 
 admin.site.site_header = "Wunderkind LC — Exam Studio"
 admin.site.site_title = "Wunderkind LC Exam Studio"
@@ -196,6 +196,9 @@ class ListeningTestAdmin(admin.ModelAdmin):
             )
 
     def save_model(self, request, obj, form, change):
+        if "extracted_data" in form.changed_data and obj.extracted_data:
+            # Same conversion for data edited by hand in the admin.
+            obj.extracted_data, _ = canonicalize_matching_answers(obj.extracted_data)
         if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:
             obj.status = ListeningTest.Status.DRAFT
             obj.extracted_data = None
@@ -332,6 +335,10 @@ class ListeningTestAdmin(admin.ModelAdmin):
             self.message_user(request, f"{test}: extraction failed — {exc}", level=messages.ERROR)
             return
 
+        # Answer keys report matching questions by letter; convert those to the
+        # option text before validating, or every one of them fails validation
+        # and would score wrong.
+        data, relettered = canonicalize_matching_answers(data)
         errors = validate_extracted_data(data, settings.LISTENING_TOTAL_QUESTIONS)
         test.extracted_data = data
         test.validation_errors = errors

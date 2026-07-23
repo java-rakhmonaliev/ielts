@@ -88,9 +88,11 @@ Rules that matter:
   as a string key.
 - For "mcq" answers, store the option letter (a, b, c, ...) as printed in reading
   order — lowercase, matching the option's zero-based position (a = first option).
-- For "matching" answers, the value MUST be exactly one of that block's own `pool`
-  entries, copied verbatim (same casing, same punctuation) — never a paraphrase and
-  never a letter/word that belongs to a different block's pool.
+- For "matching" answers, prefer the option text copied verbatim from that
+  block's own `pool` (same casing, same punctuation) — never a paraphrase, and
+  never text belonging to a different block's pool. If the answer key prints only
+  the option letter (A, B, C…), give that letter: it is read as an index into
+  this block's pool, so it must match the order the options are printed in.
 - MULTIPLE ACCEPTED ANSWERS: real keys often allow more than one spelling
   ("September/Sept", "colour OR color") or mark words optional ("(the) library").
   Preserve that exactly as printed — keep the "/", the " OR ", and the brackets.
