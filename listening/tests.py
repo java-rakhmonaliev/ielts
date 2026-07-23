@@ -663,3 +663,45 @@ class FixAnswerKeysCommandTests(TestCase):
         test.refresh_from_db()
         self.assertEqual(test.extracted_data["answer_key"]["1"], "Second option.")
         self.assertFalse([e for e in test.validation_errors if "pool values" in e])
+
+    def test_revalidate_clears_stale_errors_with_no_letters_left(self):
+        """A test repaired by an earlier run has no letters to fix, so without
+        --revalidate the command skips it and its stale errors keep blocking
+        Generate."""
+        pool = ["First option.", "Second option."]
+        data = {
+            "parts": [{"part_number": 1, "blocks": [{
+                "type": "matching", "pool": pool,
+                "slots": [{"num": 1, "label": "a"}],
+            }]}],
+            "answer_key": {"1": "Second option."},   # already correct
+        }
+        test = ListeningTest.objects.create(
+            title="AlreadyFixed", password="p", extracted_data=data,
+            validation_errors=["stale complaint from an earlier extraction"],
+            status=ListeningTest.Status.EXTRACTED,
+        )
+        # Without --revalidate it is left alone.
+        call_command("fix_answer_keys", "--apply", stdout=StringIO())
+        test.refresh_from_db()
+        self.assertEqual(len(test.validation_errors), 1)
+
+        call_command("fix_answer_keys", "--revalidate", "--apply", stdout=StringIO())
+        test.refresh_from_db()
+        self.assertNotIn("stale complaint from an earlier extraction", test.validation_errors)
+
+    def test_dry_run_writes_nothing(self):
+        pool = ["First option.", "Second option."]
+        data = {
+            "parts": [{"part_number": 1, "blocks": [{
+                "type": "matching", "pool": pool, "slots": [{"num": 1, "label": "a"}],
+            }]}],
+            "answer_key": {"1": "B"},
+        }
+        test = ListeningTest.objects.create(
+            title="DryRun", password="p", extracted_data=data,
+            status=ListeningTest.Status.EXTRACTED,
+        )
+        call_command("fix_answer_keys", stdout=StringIO())
+        test.refresh_from_db()
+        self.assertEqual(test.extracted_data["answer_key"]["1"], "B")
