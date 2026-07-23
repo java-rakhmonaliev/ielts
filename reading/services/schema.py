@@ -61,4 +61,4 @@ lettered for paragraph-matching questions elsewhere in the section — leave
 `label` as "" for passages that aren't lettered.
 """
 
-BLOCK_TYPES = ("note", "mcq", "matching")
+BLOCK_TYPES = ("note", "mcq", "matching", "table")

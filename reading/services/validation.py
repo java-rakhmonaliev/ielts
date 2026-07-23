@@ -84,6 +84,13 @@ def _question_numbers_in_block(block_type, block):
         return [q.get("num") for q in block.get("questions") or [] if "num" in q]
     if block_type == "matching":
         return [s.get("num") for s in block.get("slots") or [] if "num" in s]
+    if block_type == "table":
+        # Blanks live in the cells; headers are labels only and never numbered.
+        nums = []
+        for row in block.get("rows") or []:
+            for cell in row or []:
+                nums.extend(int(m) for m in BLANK_TOKEN_RE.findall(str(cell)))
+        return nums
     return []
 
 

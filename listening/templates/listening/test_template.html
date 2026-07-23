@@ -404,6 +404,29 @@
   }
   .submit-check:hover{background:#e2e2e2;}
 
+  /* ---------------- TABLE-COMPLETION ---------------- */
+  .table-wrap{overflow-x:auto;margin:10px 0 18px;}
+  table.q-table{
+    border-collapse:collapse;
+    width:100%;
+    font-size:14px;
+    background:#fff;
+  }
+  table.q-table th, table.q-table td{
+    border:1px solid var(--border);
+    padding:9px 12px;
+    text-align:left;
+    vertical-align:top;
+    line-height:1.6;
+  }
+  table.q-table thead th{
+    background:var(--bg-panel);
+    font-weight:600;
+    white-space:nowrap;
+  }
+  table.q-table tbody th{font-weight:600;}
+  table.q-table input.blank{width:112px;}
+
   /* audio intro overlay */
   .audio-gate-overlay{
     position:absolute;
@@ -1077,6 +1100,17 @@
       });
       return nums;
     }
+    if (block.type === "table") {
+      const nums = [];
+      (block.rows || []).forEach((row) => {
+        (row || []).forEach((cell) => {
+          let m;
+          BLANK_TOKEN_RE.lastIndex = 0;
+          while ((m = BLANK_TOKEN_RE.exec(String(cell)))) nums.push(parseInt(m[1], 10));
+        });
+      });
+      return nums;
+    }
     if (block.type === "mcq") return (block.questions || []).map((q) => q.num);
     if (block.type === "matching") return (block.slots || []).map((s) => s.num);
     return [];
@@ -1118,6 +1152,31 @@
       const m = segment.match(/^\{\{\s*(\d+)\s*\}\}$/);
       return m ? inputBlank(parseInt(m[1], 10)) : inlineFmt(segment);
     }).join("");
+  }
+
+  function renderTableBlock(block) {
+    let html = "";
+    if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
+    const headers = block.headers || [];
+    // A table scrolls inside its own container rather than widening the page,
+    // so a wide timetable can't push the whole paper sideways.
+    html += `<div class="table-wrap"><table class="q-table">`;
+    if (headers.length) {
+      html += `<thead><tr>` +
+        headers.map((h) => `<th>${inlineFmt(h)}</th>`).join("") +
+        `</tr></thead>`;
+    }
+    html += `<tbody>`;
+    (block.rows || []).forEach((row) => {
+      html += `<tr>` + (row || []).map((cell, i) => {
+        const content = renderRowWithBlanks(String(cell === null || cell === undefined ? "" : cell));
+        // With headers present the first column is the row's stub label.
+        const isStub = headers.length > 0 && i === 0;
+        return isStub ? `<th scope="row">${content}</th>` : `<td>${content}</td>`;
+      }).join("") + `</tr>`;
+    });
+    html += `</tbody></table></div>`;
+    return html;
   }
 
   function renderNoteBlock(block) {
@@ -1201,6 +1260,7 @@
         prevInstructions = instr;
       }
       if (block.type === "note") html += renderNoteBlock(block);
+      else if (block.type === "table") html += renderTableBlock(block);
       else if (block.type === "mcq") html += renderMcqBlock(block);
       else if (block.type === "matching") html += renderMatchingBlock(block, `pool-p${part.part_number}-b${idx}`);
     });

@@ -31,6 +31,19 @@ these three types:
    the order printed; `slots` holds the fixed prompts being matched against, each
    with its question number.
 
+4. "table" — a grid: the paper prints a real table with column headers and rows,
+   and the blanks sit inside its cells. Use this whenever the layout is a grid
+   rather than a running list of lines — timetables, price lists, comparison
+   charts, "complete the table below". Do NOT flatten a table into "note" rows:
+   the column a blank sits in is part of the question, and a candidate who can't
+   see the grid can't answer it.
+   `headers` holds the column headings in order, left to right (use an empty
+   string for a blank corner cell). `rows` is a list of rows, each a list of
+   cells in the same column order — so every row must have the same number of
+   cells as `headers`. A cell is plain text, and carries a {{{{N}}}} token for
+   each blank in it. A cell may be empty (""). If the table has a stub/row-label
+   column, it is simply the first column.
+
 Every block may carry an optional `"instructions"` string — the specific
 instruction line printed for that block. Set it whenever a block introduces a new
 instruction different from the block before it in the same section; if two blocks
@@ -57,6 +70,9 @@ Output this exact JSON shape and nothing else:
          "questions": [{{"num": 1, "text": "<question stem or statement>", "options": ["...", "...", "..."]}}]}},
         {{"type": "note", "instructions": "<or empty string>", "title": "<or empty string>",
          "rows": ["<line with a {{{{N}}}} token for every blank in it>", "..."]}},
+        {{"type": "table", "instructions": "<or empty string>", "title": "<table heading or empty string>",
+         "headers": ["<column 1>", "<column 2>", "..."],
+         "rows": [["<cell>", "<cell with a {{{{N}}}} token>"], ["...", "..."]]}},
         {{"type": "matching", "instructions": "<or empty string>", "title": "<or empty string>",
          "pool": ["...", "..."], "image_url": "",
          "slots": [{{"num": 6, "label": "<the statement/feature being matched>"}}]}}
@@ -92,6 +108,10 @@ Rules that matter:
     `instructions`, question `text` and `options`. Use it only where the paper
     really emphasises something; do not decorate ordinary text.
   * Keep the paper's own line breaks in `rows`: one printed line per array entry.
+  * TABLES: if the paper prints a grid, emit a "table" block — never a "note"
+    block with the columns run together. Keep the column headings exactly as
+    printed, keep every row the same length as `headers`, and put each blank in
+    the cell it actually occupies.
 - Pull the answer key from wherever it appears in the PDF (often a separate answer
   sheet at the end) in this same pass — do not ask for it separately. If a separate
   answer-key document is supplied after the paper, that key is authoritative.

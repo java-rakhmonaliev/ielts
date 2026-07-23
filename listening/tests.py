@@ -396,3 +396,54 @@ class AdminActionsTests(TestCase):
         self.test.refresh_from_db()
         self.assertEqual(self.test.status, ListeningTest.Status.DRAFT)
         self.assertIsNone(self.test.extracted_data)
+
+
+class TableBlockTests(TestCase):
+    """IELTS papers use table completion constantly. A grid flattened into note
+    rows loses the column a blank sits in, which is part of the question."""
+
+    def _table_fixture(self):
+        return {
+            "parts": [{
+                "part_number": 1,
+                "instructions": "Listen and answer questions 1-3.",
+                "blocks": [{
+                    "type": "table",
+                    "instructions": "Complete the table below.",
+                    "title": "Tour prices",
+                    "headers": ["Day", "Depart", "Cost"],
+                    "rows": [
+                        ["Monday", "{{1}}", "$ {{2}}"],
+                        ["Tuesday", "09:00", "$ {{3}}"],
+                    ],
+                }],
+            }],
+            "answer_key": {"1": "08:30", "2": "45", "3": "60"},
+        }
+
+    def test_blanks_in_cells_are_counted_as_questions(self):
+        from .services.validation import _question_numbers_in_block
+        block = self._table_fixture()["parts"][0]["blocks"][0]
+        self.assertEqual(sorted(_question_numbers_in_block("table", block)), [1, 2, 3])
+
+    def test_table_block_validates_cleanly(self):
+        self.assertEqual(validate_extracted_data(self._table_fixture(), total_questions=3), [])
+
+    def test_missing_cell_blank_is_reported(self):
+        data = self._table_fixture()
+        data["parts"][0]["blocks"][0]["rows"][1][2] = "$ 60"  # question 3 loses its blank
+        errors = validate_extracted_data(data, total_questions=3)
+        self.assertTrue(any("missing from all blocks" in e and "3" in e for e in errors))
+
+    def test_table_renders_as_a_real_table(self):
+        test = ListeningTest(
+            title="T", password="p",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+            extracted_data=self._table_fixture(),
+        )
+        test.slug = test._unique_slug()
+        html = generate_html(test)
+        # The grid is data, rendered client-side, so assert it survives intact.
+        self.assertIn('"type": "table"', html.replace('"type":"table"', '"type": "table"'))
+        self.assertIn("Depart", html)
+        self.assertIn("renderTableBlock", html)
