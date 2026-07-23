@@ -1,4 +1,7 @@
 from unittest.mock import patch
+from io import StringIO
+from django.core.management import call_command
+from django.core.management.base import CommandError
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -506,3 +509,46 @@ class BulletRenderingTests(TestCase):
         # The rows travel as data and are turned into <ul> in the browser.
         self.assertIn("notes-bullets", html)
         self.assertIn("- a guide", html)
+
+
+class CreateTeacherCommandTests(TestCase):
+    """Django's createsuperuser is interactive, which can't be driven through
+    docker exec — this command is how teacher logins get made on the server."""
+
+    def _run(self, *args, **kwargs):
+        out = StringIO()
+        call_command("create_teacher", *args, stdout=out, **kwargs)
+        return out.getvalue()
+
+    def test_creates_a_working_login(self):
+        output = self._run("aziza", password="s3cret-pw-value")
+        user = get_user_model().objects.get(username="aziza")
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("s3cret-pw-value"))
+        # A supplied password must never be echoed back.
+        self.assertNotIn("s3cret-pw-value", output)
+
+    def test_generated_password_is_printed_and_works(self):
+        output = self._run("bekzod")
+        line = [l for l in output.splitlines() if "password:" in l][0]
+        password = line.split("password:", 1)[1].strip()
+        self.assertGreaterEqual(len(password), 16)
+        self.assertTrue(get_user_model().objects.get(username="bekzod").check_password(password))
+
+    def test_duplicate_username_is_refused(self):
+        self._run("aziza", password="pw-one-value-x")
+        with self.assertRaises(CommandError):
+            self._run("aziza", password="pw-two-value-x")
+
+    def test_reset_password_keeps_the_same_account(self):
+        self._run("aziza", password="pw-one-value-x")
+        original = get_user_model().objects.get(username="aziza")
+        self._run("aziza", password="pw-two-value-x", reset_password=True)
+        user = get_user_model().objects.get(username="aziza")
+        self.assertEqual(user.pk, original.pk)
+        self.assertTrue(user.check_password("pw-two-value-x"))
+
+    def test_generated_passwords_are_unique(self):
+        from listening.management.commands.create_teacher import generate_password
+        self.assertEqual(len({generate_password() for _ in range(200)}), 200)
