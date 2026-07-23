@@ -118,6 +118,19 @@
   const timer = setInterval(tick, 1000);
   tick();
 
+  // ---- Copy / paste lockout ----
+  // The essays must be the candidate's own typing, so pasting prepared text in
+  // is blocked, as is copying the prompt out. A deterrent for a supervised
+  // room, not real DRM.
+  ["copy", "cut", "paste", "dragstart"].forEach((evt) => {
+    document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
+  });
+  document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+
   // ---- Tab-switch warning (recorded, never auto-submits) ----
   let leftWhileActive = false;
   document.addEventListener("visibilitychange", () => {

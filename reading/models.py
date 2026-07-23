@@ -17,6 +17,18 @@ class ReadingTest(models.Model):
         help_text="Gate password the test taker types in before starting.",
     )
     raw_pdf = models.FileField(upload_to="reading_pdfs/%Y/%m/")
+
+    answer_key_file = models.FileField(
+        upload_to="reading_answer_keys/%Y/%m/",
+        blank=True,
+        null=True,
+        verbose_name="Answer key (optional)",
+        help_text=(
+            "A separate PDF or image of the answer key. Only needed when the "
+            "question paper above doesn't already contain the answers — if it "
+            "does, leave this blank and the AI will read them from it."
+        ),
+    )
     duration_minutes = models.PositiveIntegerField(
         default=60, help_text="Overall countdown timer shown to the test taker, in minutes."
     )

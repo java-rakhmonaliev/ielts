@@ -198,7 +198,7 @@ class FakeExtractor:
     def __init__(self, data):
         self._data = data
 
-    def extract(self, pdf_bytes):
+    def extract(self, pdf_bytes, answer_key_bytes=None, answer_key_name=""):
         return self._data
 
 

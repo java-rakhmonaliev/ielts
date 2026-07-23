@@ -12,6 +12,44 @@ from .prompt import build_extraction_prompt
 _PAGE_LONG_EDGE = 1568
 
 
+def _image_block(data_bytes, media_type):
+    return {
+        "type": "image",
+        "source": {
+            "type": "base64",
+            "media_type": media_type,
+            "data": base64.standard_b64encode(data_bytes).decode("utf-8"),
+        },
+    }
+
+
+def _answer_key_blocks(key_bytes, filename=""):
+    """The separate answer-key upload as content blocks.
+
+    It may be a PDF (rasterised like the paper) or a plain image, so branch on
+    the extension and fall back to trying it as a PDF.
+    """
+    if not key_bytes:
+        return []
+    ext = (filename or "").lower().rsplit(".", 1)[-1]
+    media = {
+        "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+        "gif": "image/gif", "webp": "image/webp",
+    }.get(ext)
+    blocks = [_image_block(key_bytes, media)] if media else _pdf_content_blocks(key_bytes)
+    return [
+        {
+            "type": "text",
+            "text": (
+                "The following page(s) are the OFFICIAL ANSWER KEY for this test. "
+                "Take every answer in `answer_key` from here rather than inferring it. "
+                "Where the key gives more than one acceptable answer, keep them all "
+                "(see the answer_key format in the system prompt)."
+            ),
+        }
+    ] + blocks
+
+
 def _pdf_content_blocks(pdf_bytes):
     """Each PDF page as a base64 PNG image content block. Falls back to sending
     the raw PDF as a document block if rasterization isn't possible."""
@@ -49,14 +87,17 @@ class ClaudeExtractor(BaseExtractor):
                 "AI_PROVIDER=gemini to use Gemini instead."
             )
 
-    def extract(self, pdf_bytes: bytes) -> dict:
+    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "") -> dict:
         import anthropic
 
         # A bounded timeout (vs the SDK's 10-minute default) so a stalled call
         # fails fast with a clear message instead of hanging on "Extracting…".
         client = anthropic.Anthropic(api_key=self.api_key, timeout=180.0, max_retries=1)
         prompt = build_extraction_prompt(settings.READING_TOTAL_QUESTIONS)
-        content = _pdf_content_blocks(pdf_bytes) + [
+        content = (
+            _pdf_content_blocks(pdf_bytes)
+            + _answer_key_blocks(answer_key_bytes, answer_key_name)
+        ) + [
             {
                 "type": "text",
                 "text": "Extract this reading test into the JSON shape described in the system prompt. Output only the JSON.",

@@ -716,3 +716,18 @@ fieldset.module, .wk-card, .wk-help {
   margin: 0 0 22px;
   max-width: 62ch;
 }
+
+/* ---------------- Monitoring panel (exam session) ---------------- */
+.wk-monitor { font-size: 13px; border-collapse: collapse; margin-top: 4px; }
+.wk-monitor th, .wk-monitor td { text-align: left; padding: 4px 20px 4px 0; }
+.wk-monitor tr:first-child th {
+  font-family: var(--font-family-monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wk-sub);
+  font-weight: 500;
+}
+.wk-monitor td:last-child { font-family: var(--font-family-monospace); font-size: 12.5px; }
+.wk-monitor-flag { color: var(--wk-error); font-weight: 600; margin: 0 0 6px; }
+.wk-monitor-ok   { color: var(--wk-success); font-weight: 600; margin: 0 0 6px; }

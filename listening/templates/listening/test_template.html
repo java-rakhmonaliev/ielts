@@ -16,6 +16,10 @@
     --bg-panel:#EFEDE7;
     --focus-blue:#1A1917;         /* interactive outline = ink, accent stays rare */
     --highlight:#F5E4C0;
+    --hl-yellow:#FCE96A;
+    --hl-green:#A7E8A0;
+    --hl-blue:#9FD4F5;
+    --hl-pink:#F7A8C4;
     --timer-warn:#92400E;
     --paper:#F7F6F2;
     --font-display:'Instrument Serif', Georgia, serif;
@@ -304,7 +308,24 @@
   }
   .selection-menu button:hover{background:#f0f0f0;}
   .selection-menu button + button{border-left:1px solid #ddd;}
-  mark.hl{background:var(--highlight);}
+  /* IELTS on-computer offers four highlighter colours plus a clear option. */
+  mark.hl{background:var(--hl-yellow);border-radius:2px;}
+  mark.hl[data-c="yellow"]{background:var(--hl-yellow);}
+  mark.hl[data-c="green"]{background:var(--hl-green);}
+  mark.hl[data-c="blue"]{background:var(--hl-blue);}
+  mark.hl[data-c="pink"]{background:var(--hl-pink);}
+  .selection-menu .swatch{
+    width:22px;height:22px;padding:0;border-radius:50%;
+    border:1px solid rgba(0,0,0,0.22);
+    margin:0 2px;cursor:pointer;
+  }
+  .selection-menu .swatch[data-c="yellow"]{background:var(--hl-yellow);}
+  .selection-menu .swatch[data-c="green"]{background:var(--hl-green);}
+  .selection-menu .swatch[data-c="blue"]{background:var(--hl-blue);}
+  .selection-menu .swatch[data-c="pink"]{background:var(--hl-pink);}
+  .selection-menu .swatch:hover{transform:scale(1.14);}
+  .selection-menu .swatch + .swatch{border-left:1px solid rgba(0,0,0,0.22);}
+  .selection-menu .swatches{display:flex;align-items:center;padding:0 6px;}
 
   /* Notes side panel */
   .notes-panel{
@@ -690,28 +711,6 @@
   </div>
 
   <!-- ============ SCREEN 4: TRANSITION ============ -->
-  <div class="hidden" id="screen-final" style="height:100%;display:flex;flex-direction:column;position:relative;">
-    <div class="topbar">
-      <div class="topbar-left">
-        {% include "listening/_brand_badge.html" %}
-        <div class="ielts-logo">IELTS</div>
-        <div class="taker-id-block">
-          <div><span class="label">Test taker ID</span></div>
-          <div id="taker-id-display-final" style="color:#333;"></div>
-          <div class="audio-status"><span class="dot">🔊</span><span>Audio is Playing</span></div>
-        </div>
-      </div>
-      <div class="topbar-right">
-        <button class="final-action-btn" id="back-to-test-btn">← Back to test</button>
-        <button class="final-action-btn primary" id="final-next-btn">Next ✈</button>
-      </div>
-    </div>
-    <div class="transition-body">
-      <p style="font-size:13px;color:#333;">Click next to continue</p>
-    </div>
-    <div class="bottombar" id="final-bottombar">
-      <!-- injected -->
-    </div>
   </div>
 
   <!-- ============ SCREEN 5: RESULTS ============ -->
@@ -803,7 +802,6 @@
   function startTest(takerId) {
     state.takerId = takerId;
     $("taker-id-display").textContent = takerId;
-    $("taker-id-display-final").textContent = takerId;
     $("results-taker-id").textContent = takerId;
     hide($("screen-password"));
     hide($("screen-id"));
@@ -1047,6 +1045,23 @@
   setInterval(saveProgress, 5000);
   window.addEventListener("pagehide", saveProgress);
 
+
+  // ---- Copy / paste / context-menu lockout ----
+  // Reading passages must not be copied out, and answers must be typed rather
+  // than pasted in. Selection itself stays enabled — highlighting depends on
+  // it. This is a deterrent for a supervised room, not real DRM: anyone with
+  // devtools can still read the DOM.
+  ["copy", "cut", "paste", "dragstart"].forEach((evt) => {
+    document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
+  });
+  document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+    }
+  });
+
   // ---------------- QUESTION-NUMBER HELPERS ----------------
   // A blank token in a "note" row looks like two braces around a digit,
   // e.g. the second word of "Cost: $ " + a token for question 2.
@@ -1083,6 +1098,16 @@
   const isFullLength = allQuestionNums.length === TOTAL_QUESTIONS;
 
   // ---------------- GENERIC RENDERERS (note / mcq / matching) ----------------
+  // The extractor marks the paper's own emphasis with Markdown (**bold**,
+  // *italic*) so the rendered test matches the printed page. Escaping happens
+  // first and the tags are added afterwards, so nothing in the PDF text can
+  // inject markup.
+  function inlineFmt(value) {
+    return escapeHtml(value)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+  }
+
   function inputBlank(qnum) {
     const val = state.answers[qnum] || "";
     return `<input class="blank" data-q="${qnum}" value="${escapeHtml(val)}" placeholder="${qnum}">`;
@@ -1091,13 +1116,13 @@
   function renderRowWithBlanks(row) {
     return row.split(/(\{\{\s*\d+\s*\}\})/g).map((segment) => {
       const m = segment.match(/^\{\{\s*(\d+)\s*\}\}$/);
-      return m ? inputBlank(parseInt(m[1], 10)) : escapeHtml(segment);
+      return m ? inputBlank(parseInt(m[1], 10)) : inlineFmt(segment);
     }).join("");
   }
 
   function renderNoteBlock(block) {
     let html = "";
-    if (block.title) html += `<div class="section-title">${escapeHtml(block.title)}</div>`;
+    if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
     html += `<div class="notes-block">`;
     (block.rows || []).forEach((row) => {
       html += `<div class="notes-row"><span>${renderRowWithBlanks(row)}</span></div>`;
@@ -1110,14 +1135,14 @@
     const selected = state.answers[qnum];
     const optsHtml = options.map((opt, i) => {
       const val = String.fromCharCode(97 + i);
-      return `<label><input type="radio" name="q${qnum}" value="${val}" ${selected === val ? "checked" : ""}> ${escapeHtml(opt)}</label>`;
+      return `<label><input type="radio" name="q${qnum}" value="${val}" ${selected === val ? "checked" : ""}> ${inlineFmt(opt)}</label>`;
     }).join("");
-    return `<div class="mc-question"><span class="qnum">${qnum}</span> ${escapeHtml(text)}<div class="mc-opts">${optsHtml}</div></div>`;
+    return `<div class="mc-question"><span class="qnum">${qnum}</span> ${inlineFmt(text)}<div class="mc-opts">${optsHtml}</div></div>`;
   }
 
   function renderMcqBlock(block) {
     let html = "";
-    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${escapeHtml(block.title)}</div>`;
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
     (block.questions || []).forEach((q) => { html += mcQuestion(q.num, q.text, q.options || []); });
     return html;
   }
@@ -1138,7 +1163,7 @@
     const avgLen = pool.reduce((sum, item) => sum + item.length, 0) / (pool.length || 1);
     const big = avgLen > 12;
     let html = "";
-    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${escapeHtml(block.title)}</div>`;
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
     html += `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:6px;">`;
     html += `<div class="people-list">`;
     (block.slots || []).forEach((slot) => {
@@ -1156,7 +1181,7 @@
   function blockInstructionsHTML(block) {
     const nums = blockQuestionNumbers(block).slice().sort((a, b) => a - b);
     const label = nums.length > 1 ? `Questions ${nums[0]}–${nums[nums.length - 1]}` : `Question ${nums[0]}`;
-    return `<div class="q-instructions"><span class="q-title">${label}</span><br>${escapeHtml(block.instructions)}</div>`;
+    return `<div class="q-instructions"><span class="q-title">${label}</span><br>${inlineFmt(block.instructions)}</div>`;
   }
 
   function partBanner(part) {
@@ -1316,7 +1341,9 @@
 
   // Finds the (occurrence)th match of `text` in #content-area's text nodes
   // (0-based, document order) and wraps it in a <mark class="hl">.
-  function highlightOccurrence(text, occurrence) {
+  const HL_COLOURS = ["yellow", "green", "blue", "pink"];
+
+  function highlightOccurrence(text, occurrence, colour) {
     const container = $("content-area");
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     const re = new RegExp(escapeRegExp(text), "g");
@@ -1333,6 +1360,7 @@
           try {
             const mark = document.createElement("mark");
             mark.className = "hl";
+            mark.dataset.c = colour || "yellow";
             range.surroundContents(mark);
           } catch (err) { /* skip ranges that cross element boundaries */ }
           return;
@@ -1345,7 +1373,7 @@
   function reapplyHighlights(partIndex) {
     state.highlights
       .filter((h) => h.partIndex === partIndex)
-      .forEach((h) => highlightOccurrence(h.text, h.occurrence));
+      .forEach((h) => highlightOccurrence(h.text, h.occurrence, h.colour));
   }
 
   function handleTextSelection() {
@@ -1360,20 +1388,51 @@
     menu.className = "selection-menu";
     menu.style.left = (rect.left + window.scrollX) + "px";
     menu.style.top = (rect.bottom + window.scrollY + 4) + "px";
-    menu.innerHTML = `<button data-action="note">📝<span>Note</span></button><button data-action="highlight">🖊<span>Highlight</span></button>`;
+    menu.innerHTML =
+      `<span class="swatches">` +
+      HL_COLOURS.map((c) => `<button class="swatch" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+      `</span>` +
+      `<button data-action="unhighlight">✕<span>Clear</span></button>` +
+      `<button data-action="note">📝<span>Note</span></button>`;
     document.body.appendChild(menu);
     activeSelectionMenu = menu;
 
     const selectedText = sel.toString();
-    menu.querySelector('[data-action="highlight"]').addEventListener("click", () => {
+    menu.querySelectorAll(".swatch").forEach((swatch) => {
+      swatch.addEventListener("click", () => {
+        const colour = swatch.dataset.c;
+        const occurrence = occurrenceIndexBeforeRange(selectedText, range);
+        try {
+          const mark = document.createElement("mark");
+          mark.className = "hl";
+          mark.dataset.c = colour;
+          range.surroundContents(mark);
+          // Re-highlighting the same span just recolours it.
+          const existing = state.highlights.find(
+            (h) => h.partIndex === currentPartIndex && h.text === selectedText && h.occurrence === occurrence
+          );
+          if (existing) existing.colour = colour;
+          else state.highlights.push({ partIndex: currentPartIndex, text: selectedText, occurrence, colour: colour });
+          saveProgress();
+        } catch (err) { /* ignore complex ranges that cross element boundaries */ }
+        removeSelectionMenu();
+      });
+    });
+    menu.querySelector('[data-action="unhighlight"]').addEventListener("click", () => {
       const occurrence = occurrenceIndexBeforeRange(selectedText, range);
-      try {
-        const mark = document.createElement("mark");
-        mark.className = "hl";
-        range.surroundContents(mark);
-        state.highlights.push({ partIndex: currentPartIndex, text: selectedText, occurrence });
-        saveProgress();
-      } catch (err) { /* ignore complex ranges that cross element boundaries */ }
+      state.highlights = state.highlights.filter(
+        (h) => !(h.partIndex === currentPartIndex && h.text === selectedText && h.occurrence === occurrence)
+      );
+      // Unwrap any <mark> inside the selection, keeping the text itself.
+      const marks = [];
+      const walk = document.createTreeWalker($("content-area"), NodeFilter.SHOW_ELEMENT);
+      let el;
+      while ((el = walk.nextNode())) {
+        if (el.tagName === "MARK" && el.classList.contains("hl") && range.intersectsNode(el)) marks.push(el);
+      }
+      marks.forEach((m) => m.replaceWith(document.createTextNode(m.textContent)));
+      $("content-area").normalize();
+      saveProgress();
       removeSelectionMenu();
     });
     menu.querySelector('[data-action="note"]').addEventListener("click", () => {
@@ -1432,22 +1491,12 @@
     document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {
       el.addEventListener("click", () => renderPart(parseInt(el.dataset.partjump, 10)));
     });
-    $("submit-check-btn").addEventListener("click", goToFinalScreen);
+    $("submit-check-btn").addEventListener("click", confirmFinish);
   }
 
-  function renderFinalBottomBar() {
-    let html = "";
-    testParts.forEach((part) => {
-      const [start, end] = partQuestionRanges[part.part_number];
-      html += `<div class="part-nav-group"><span class="part-label">Part ${part.part_number}</span><span class="part-count">${countAnswered(part.part_number)} of ${end - start + 1}</span></div>`;
-    });
-    html += `<button class="submit-check" style="background:#111;color:#fff;">✔</button>`;
-    $("final-bottombar").innerHTML = html;
-  }
 
   $("prev-btn").addEventListener("click", () => { if (currentPartIndex > 0) renderPart(currentPartIndex - 1); });
-  $("next-btn").addEventListener("click", () => { if (currentPartIndex < testParts.length - 1) renderPart(currentPartIndex + 1); else goToFinalScreen(); });
-  $("back-to-test-btn").addEventListener("click", () => { hide($("screen-final")); show($("screen-test")); });
+  $("next-btn").addEventListener("click", () => { if (currentPartIndex < testParts.length - 1) renderPart(currentPartIndex + 1); else confirmFinish(); });
 
   // ---------------- HAMBURGER MENU ----------------
   $("hamburger-btn").addEventListener("click", () => { $("menu-overlay").classList.add("open"); showMenuRoot(); });
@@ -1461,7 +1510,7 @@
     $("menu-contrast-view").classList.add("hidden");
     $("menu-textsize-view").classList.add("hidden");
   }
-  $("menu-submit-btn").addEventListener("click", () => { $("menu-overlay").classList.remove("open"); goToFinalScreen(); });
+  $("menu-submit-btn").addEventListener("click", () => { $("menu-overlay").classList.remove("open"); confirmFinish(); });
   $("menu-contrast-btn").addEventListener("click", () => {
     $("menu-header-title").textContent = "Contrast";
     $("menu-back-btn").classList.add("show");
@@ -1494,14 +1543,23 @@
     });
   });
 
-  // ---------------- FINAL / TRANSITION SCREEN ----------------
-  function goToFinalScreen() {
-    renderFinalBottomBar();
-    hide($("screen-test"));
-    show($("screen-final"));
+  // ---------------- FINISH (session POST-back vs standalone results) --------
+  // Submitting ends the Listening paper and moves straight on to Reading, so
+  // confirm once here — this replaces the old "click next to continue" screen.
+  function confirmFinish() {
+    const answered = allQuestionNums.filter((q) => {
+      const v = state.answers[q];
+      return v !== undefined && String(v).trim() !== "";
+    }).length;
+    const total = allQuestionNums.length;
+    const warning = answered < total
+      ? `You have answered ${answered} of ${total} questions.\n\n`
+      : "";
+    if (confirm(warning + "Submit your Listening answers and continue to Reading?\n\nYou cannot return to this section.")) {
+      finishTest();
+    }
   }
 
-  // ---------------- FINISH (session POST-back vs standalone results) --------
   function finishTest() {
     // Ending the test ends the recording, before anything else happens.
     stopAudio();
@@ -1519,7 +1577,7 @@
   function clientScore() {
     let c = 0;
     allQuestionNums.forEach((q) => {
-      if (normalize(state.answers[q]) === normalize(answerKey[q] || "")) c++;
+      if (isCorrect(state.answers[q], answerKey[q])) c++;
     });
     return c;
   }
@@ -1554,11 +1612,38 @@
       })
       .catch(() => { submitting = false; alert("Could not submit your answers. Check your connection and try again."); });
   }
-  $("final-next-btn").addEventListener("click", finishTest);
 
   // ---------------- RESULTS ----------------
   function normalize(str) {
     return String(str || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/^the /, "");
+  }
+
+  // Accepted spellings for one question, mirroring
+  // exams/services/scoring.py so client-side feedback and the server's
+  // authoritative re-score never disagree. A key entry may be a list, or a
+  // string with "/" or " OR " alternatives, or "(optional)" text.
+  function acceptedVariants(correct) {
+    if (correct === undefined || correct === null) return [];
+    const raw = Array.isArray(correct) ? correct : [correct];
+    const parts = [];
+    raw.forEach((item) => {
+      String(item).split(/\s+OR\s+|\/|\s*\|\s*/i).forEach((alt) => {
+        alt = alt.trim();
+        if (alt) parts.push(alt);
+      });
+    });
+    const out = [];
+    parts.forEach((alt) => {
+      out.push(normalize(alt.replace(/[()]/g, "")));
+      out.push(normalize(alt.replace(/\([^)]*\)/g, " ")));
+    });
+    return out.filter((v) => v !== "");
+  }
+
+  function isCorrect(given, correct) {
+    const g = normalize(given);
+    if (!g) return false;
+    return acceptedVariants(correct).indexOf(g) !== -1;
   }
 
   function checkAnswersAndShowResults() {
@@ -1570,13 +1655,13 @@
     allQuestionNums.forEach((q) => {
       const userAns = state.answers[q] !== undefined ? state.answers[q] : "";
       const correctAns = answerKey[q] !== undefined ? answerKey[q] : "";
-      const isCorrect = normalize(userAns) === normalize(correctAns);
-      if (isCorrect) correctCount++;
+      const correct = isCorrect(userAns, correctAns);
+      if (correct) correctCount++;
       rows += `<tr>
         <td>${q}</td>
         <td>${userAns ? escapeHtml(userAns) : '<i style="color:#999;">(no answer)</i>'}</td>
         <td>${escapeHtml(correctAns)}</td>
-        <td>${isCorrect ? '<span class="ok">✔ Correct</span>' : '<span class="no">✘ Incorrect</span>'}</td>
+        <td>${correct ? '<span class="ok">✔ Correct</span>' : '<span class="no">✘ Incorrect</span>'}</td>
       </tr>`;
     });
     $("score-correct").textContent = correctCount;
@@ -1590,7 +1675,6 @@
     }
     $("review-body").innerHTML = rows;
 
-    hide($("screen-final"));
     hide($("screen-test"));
     show($("screen-results"));
   }

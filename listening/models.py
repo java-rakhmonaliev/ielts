@@ -23,6 +23,18 @@ class ListeningTest(models.Model):
     )
     raw_pdf = models.FileField(upload_to="listening_pdfs/%Y/%m/")
 
+    answer_key_file = models.FileField(
+        upload_to="listening_answer_keys/%Y/%m/",
+        blank=True,
+        null=True,
+        verbose_name="Answer key (optional)",
+        help_text=(
+            "A separate PDF or image of the answer key. Only needed when the "
+            "question paper above doesn't already contain the answers — if it "
+            "does, leave this blank and the AI will read them from it."
+        ),
+    )
+
     audio_mode = models.CharField(
         max_length=10, choices=AudioMode.choices, default=AudioMode.SINGLE
     )

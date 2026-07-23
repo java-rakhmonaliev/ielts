@@ -21,7 +21,6 @@ from django.views.decorators.http import require_http_methods
 from listening.services.html_generator import generate_html as generate_listening
 from reading.services.html_generator import generate_html as generate_reading
 
-from . import briefings
 from .models import ExamSession, ListeningResult, MockExam, ReadingResult, Student, WritingResult
 from .services.scoring import score_answers, word_count
 
@@ -40,6 +39,21 @@ def _owned_session(request, session_id):
         return ExamSession.objects.select_related("mock_exam", "student").get(pk=session_id)
     except ExamSession.DoesNotExist:
         raise Http404
+
+
+def _no_store(response):
+    """Stop the browser serving an exam page from its back/forward cache.
+
+    Without this, pressing Back after submitting Listening re-displays the
+    finished paper straight from cache — the server-side redirects below never
+    run, so the candidate can sit there with a live-looking test. no-store also
+    disables the bfcache, which is what makes Back actually re-request the URL
+    and land on the redirect.
+    """
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
 
 
 def _session_ctx(request, session, part):
@@ -92,37 +106,9 @@ def start(request):
             student = Student.objects.create(full_name=full_name)
             session = ExamSession.objects.create(student=student, mock_exam=exam)
             request.session[SESSION_KEY] = session.id
-            return redirect("exams:brief", session_id=session.id, part="listening")
+            return redirect("exams:listening", session_id=session.id)
 
     return render(request, "exam/pretest.html", {"exam": exam, "error": error})
-
-
-# ---------------------------------------------------------------------------
-# Briefing — the instructions screen shown before each skill
-# ---------------------------------------------------------------------------
-@require_http_methods(["GET", "POST"])
-def brief(request, session_id, part):
-    """Explainer video plus the rules for `part`. POST (the "I confirm" button)
-    moves on to the skill itself."""
-    session = _owned_session(request, session_id)
-    if part not in briefings.BRIEFINGS:
-        raise Http404
-    if request.method == "POST":
-        return redirect(f"exams:{part}", session_id=session.id)
-
-    current = briefings.ORDER.index(part)
-    steps = [
-        {
-            "skill": briefings.BRIEFINGS[name]["skill"],
-            "state": "done" if i < current else ("now" if i == current else "locked"),
-        }
-        for i, name in enumerate(briefings.ORDER)
-    ]
-    return render(request, "exam/brief.html", {
-        "session": session,
-        "brief": briefings.get(part),
-        "steps": steps,
-    })
 
 
 # ---------------------------------------------------------------------------
@@ -131,25 +117,25 @@ def brief(request, session_id, part):
 def listening(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "listening_result"):
-        return redirect("exams:brief", session_id=session.id, part="reading")
+        return redirect("exams:reading", session_id=session.id)
     html = generate_listening(
         session.mock_exam.listening_test,
         session=_session_ctx(request, session, "listening"),
         request=request,
     )
-    return HttpResponse(html)
+    return _no_store(HttpResponse(html))
 
 
 def reading(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "reading_result"):
-        return redirect("exams:brief", session_id=session.id, part="writing")
+        return redirect("exams:writing", session_id=session.id)
     html = generate_reading(
         session.mock_exam.reading_test,
         session=_session_ctx(request, session, "reading"),
         request=request,
     )
-    return HttpResponse(html)
+    return _no_store(HttpResponse(html))
 
 
 def writing(request, session_id):
@@ -157,13 +143,13 @@ def writing(request, session_id):
     if hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
     prompt = session.mock_exam.writing_prompt
-    return render(request, "exam/writing.html", {
+    return _no_store(render(request, "exam/writing.html", {
         "session": session,
         "prompt": prompt,
         "submit_url": reverse("exams:submit", args=["writing"]),
         "csrf_token": get_token(request),
         "duration_minutes": 60,
-    })
+    }))
 
 
 def done(request, session_id):
@@ -211,7 +197,7 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        return JsonResponse({"next": reverse("exams:brief", args=[session.id, "reading"])})
+        return JsonResponse({"next": reverse("exams:reading", args=[session.id])})
     else:
         test = session.mock_exam.reading_test
         score, _ = score_answers(test.extracted_data, answers)
@@ -219,7 +205,7 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        return JsonResponse({"next": reverse("exams:brief", args=[session.id, "writing"])})
+        return JsonResponse({"next": reverse("exams:writing", args=[session.id])})
 
 
 def _submit_writing(session, payload):

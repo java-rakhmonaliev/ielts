@@ -63,23 +63,38 @@ Output this exact JSON shape and nothing else:
       ]
     }}
   ],
-  "answer_key": {{"1": "<answer text or option letter>", "2": "..."}}
+  "answer_key": {{"1": "<answer exactly as the key prints it, keeping any / OR ( ) alternatives>", "2": "..."}}
 }}
 
 Rules that matter:
 - Every question from 1 to {total_questions} must appear in exactly one block, and every
   one of those must have a matching "answer_key" entry, using the question number
   as a string key.
-- For "mcq" answers (including True/False/Not Given), store the option letter
-  (a, b, c, ...) matching the option's zero-based position in its own `options`
-  array — lowercase.
+- For "mcq" answers, store the option letter (a, b, c, ...) as printed in reading
+  order — lowercase, matching the option's zero-based position (a = first option).
 - For "matching" answers, the value MUST be exactly one of that block's own `pool`
   entries, copied verbatim (same casing, same punctuation) — never a paraphrase and
   never a letter/word that belongs to a different block's pool.
+- MULTIPLE ACCEPTED ANSWERS: real keys often allow more than one spelling
+  ("September/Sept", "colour OR color") or mark words optional ("(the) library").
+  Preserve that exactly as printed — keep the "/", the " OR ", and the brackets.
+  Do NOT flatten it to a single answer, and do NOT invent alternatives that the
+  key does not give. Where the key lists genuinely distinct answers for one
+  number, you may instead use a JSON array: {{"7": ["book", "books"]}}.
+- FORMATTING FIDELITY: reproduce the paper's own wording and emphasis.
+  * Keep every heading and sub-heading in `title`, worded exactly as printed
+    (including any capitalisation the paper uses, e.g. "TRANSPORT SURVEY").
+  * Keep `instructions` verbatim, including the word-limit line
+    ("Write ONE WORD AND/OR A NUMBER for each answer.").
+  * Where the paper prints text in **bold** or *italic* for emphasis — most often
+    the word limit, a key term, or a column header — mark it up inline with
+    Markdown: `**bold**` and `*italic*`. Use this inside `rows`, `title`,
+    `instructions`, question `text` and `options`. Use it only where the paper
+    really emphasises something; do not decorate ordinary text.
+  * Keep the paper's own line breaks in `rows`: one printed line per array entry.
 - Pull the answer key from wherever it appears in the PDF (often a separate answer
-  sheet at the end) in this same pass — do not ask for it separately.
-- Extract the full passage text for every section — the reader needs to actually
-  read it, not a summary of it.
+  sheet at the end) in this same pass — do not ask for it separately. If a separate
+  answer-key document is supplied after the paper, that key is authoritative.
 - If the PDF is a scanned image, still read it visually — do not give up.
 - Output only the raw JSON object above. No markdown code fences, no ```json,
   no preamble, no trailing commentary — the response body must be valid JSON on

@@ -13,7 +13,7 @@ class GeminiExtractor(BaseExtractor):
                 "AI_PROVIDER=claude to use Claude instead."
             )
 
-    def extract(self, pdf_bytes: bytes) -> dict:
+    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "") -> dict:
         # Imported lazily so the package only needs to be installed if this
         # provider is actually selected.
         from google import genai

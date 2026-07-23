@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.http import HttpResponse
 from django.utils.html import format_html
@@ -89,7 +90,8 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "40 (shown in brackets). <b>Writing and Speaking you enter yourself:</b> open a session, read the "
         "two writing tasks and give each a band, and type the speaking band from the interview. The "
         "<b>overall band</b> appears once all four skills are in.<br>"
-        "Use <b>Download results PDF</b> (in the Action menu) to get a ranked report for a whole class. "
+        "Open a session to see <b>Monitoring</b>: how many times the candidate left the test screen during each section, and exactly when each one was handed in.<br>"
+        "Use <b>Download results PDF</b> to get a ranked report for a whole class. "
         "You don't create sessions — they appear as students take exams."
     )
     list_display = (
@@ -101,14 +103,18 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "writing_display",
         "speaking_band",
         "overall_display",
+        "exits_display",
     )
     list_filter = ("status", "mock_exam", "started_at")
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
     inlines = [WritingResultInline]
     actions = ["download_results_pdf"]
-    readonly_fields = ("student", "mock_exam", "started_at", "completed_at", "score_summary")
-    fields = ("student", "mock_exam", "status", "speaking_band", "score_summary", "started_at", "completed_at")
+    readonly_fields = ("student", "mock_exam", "started_at", "completed_at", "score_summary", "monitoring")
+    fields = (
+        "student", "mock_exam", "status", "speaking_band",
+        "score_summary", "monitoring", "started_at", "completed_at",
+    )
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
@@ -142,6 +148,54 @@ class ExamSessionAdmin(admin.ModelAdmin):
     def overall_display(self, obj):
         overall = obj.overall_band
         return bands.fmt(overall) if overall is not None else "—"
+
+    @admin.display(description="Monitoring")
+    def monitoring(self, obj):
+        """Per-skill record of how often the candidate left the test screen and
+        when each section was handed in — the invigilation trail for a session."""
+        rows = []
+        for label, attr in (
+            ("Listening", "listening_result"),
+            ("Reading", "reading_result"),
+            ("Writing", "writing_result"),
+        ):
+            result = getattr(obj, attr, None)
+            if not result:
+                rows.append((label, "—", "not submitted"))
+                continue
+            left = result.tab_switches
+            left_text = "never left the screen" if left == 0 else (
+                "left once" if left == 1 else f"left {left} times"
+            )
+            submitted = timezone.localtime(result.submitted_at).strftime("%d %b %Y, %H:%M:%S")
+            rows.append((label, left_text, submitted))
+
+        flagged = any(
+            getattr(obj, a, None) and getattr(obj, a).tab_switches > 0
+            for a in ("listening_result", "reading_result", "writing_result")
+        )
+        head = (
+            '<p class="wk-monitor-flag">⚠ This candidate left the test screen during the exam.</p>'
+            if flagged else
+            '<p class="wk-monitor-ok">✔ No screen exits recorded.</p>'
+        )
+        body = "".join(
+            f"<tr><th>{label}</th><td>{left}</td><td>{when}</td></tr>" for label, left, when in rows
+        )
+        return format_html(
+            '{}<table class="wk-monitor"><tr><th></th><th>Screen exits</th>'
+            '<th>Submitted</th></tr>{}</table>',
+            mark_safe(head), mark_safe(body),
+        )
+
+    @admin.display(description="Exits", ordering="listening_result__tab_switches")
+    def exits_display(self, obj):
+        total = sum(
+            getattr(obj, a).tab_switches
+            for a in ("listening_result", "reading_result", "writing_result")
+            if getattr(obj, a, None)
+        )
+        return f"⚠ {total}" if total else "0"
 
     @admin.display(description="Result summary")
     def score_summary(self, obj):

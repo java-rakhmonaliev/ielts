@@ -9,7 +9,7 @@ class ExtractionError(Exception):
 class BaseExtractor:
     """Common interface every AI extraction backend implements."""
 
-    def extract(self, pdf_bytes: bytes) -> dict:
+    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "") -> dict:
         """Send the PDF to the provider and return the parsed JSON dict.
 
         Raises ExtractionError on any failure — network, auth, or a response

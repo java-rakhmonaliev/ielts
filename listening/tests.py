@@ -291,7 +291,7 @@ class FakeExtractor:
     def __init__(self, data):
         self._data = data
 
-    def extract(self, pdf_bytes):
+    def extract(self, pdf_bytes, answer_key_bytes=None, answer_key_name=""):
         return self._data
 
 
@@ -327,7 +327,7 @@ class AdminActionsTests(TestCase):
         from listening.services.extraction.base import ExtractionError
 
         class FailingExtractor:
-            def extract(self, pdf_bytes):
+            def extract(self, pdf_bytes, answer_key_bytes=None, answer_key_name=""):
                 raise ExtractionError("bad key")
 
         with patch("listening.admin.get_extractor", return_value=FailingExtractor()):

@@ -73,7 +73,7 @@ class ListeningTestAdmin(admin.ModelAdmin):
         "updated_at",
     )
     fieldsets = (
-        (None, {"fields": ("title", "slug", "password", "raw_pdf")}),
+        (None, {"fields": ("title", "slug", "password", "raw_pdf", "answer_key_file")}),
         (
             "Audio",
             {
@@ -174,7 +174,7 @@ class ListeningTestAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
-        if "raw_pdf" in form.changed_data:
+        if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:
             obj.status = ListeningTest.Status.DRAFT
             obj.extracted_data = None
             obj.extraction_error = ""
@@ -295,7 +295,14 @@ class ListeningTestAdmin(admin.ModelAdmin):
         try:
             extractor = get_extractor()
             pdf_bytes = test.raw_pdf.read()
-            data = extractor.extract(pdf_bytes)
+            # An uploaded answer key is sent alongside the paper; when the paper
+            # already contains the answers this stays empty and the AI reads
+            # them from the paper itself.
+            key_bytes, key_name = None, ""
+            if test.answer_key_file:
+                key_bytes = test.answer_key_file.read()
+                key_name = test.answer_key_file.name
+            data = extractor.extract(pdf_bytes, answer_key_bytes=key_bytes, answer_key_name=key_name)
         except ExtractionError as exc:
             test.status = ListeningTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)

@@ -17,6 +17,7 @@ from .models import (
     WritingResult,
 )
 from .services.scoring import score_answers, word_count
+from .services.scoring import is_correct
 from .services.bands import LISTENING, READING, overall_band, raw_to_band, writing_band
 from .services.results_pdf import build_results_pdf
 from decimal import Decimal
@@ -96,7 +97,7 @@ class HomeAndPretestTests(TestCase):
         session = ExamSession.objects.get()
         self.assertEqual(session.student.full_name, "Ali Valiyev")
         self.assertEqual(session.status, ExamSession.Status.IN_PROGRESS)
-        self.assertRedirects(r, reverse("exams:brief", args=[session.id, "listening"]))
+        self.assertRedirects(r, reverse("exams:listening", args=[session.id]))
 
     def test_start_requires_consent(self):
         self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
@@ -138,7 +139,7 @@ class FlowTests(TestCase):
             "answers": {"1": "cat", "2": "dog", "3": "b"}, "tab_switches": 2,
         })
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["next"], reverse("exams:brief", args=[self.session.id, "reading"]))
+        self.assertEqual(r.json()["next"], reverse("exams:reading", args=[self.session.id]))
         res = ListeningResult.objects.get(session=self.session)
         self.assertEqual(res.score, 2)  # server-recomputed, not 40
         self.assertEqual(res.tab_switches, 2)
@@ -159,7 +160,7 @@ class FlowTests(TestCase):
     def test_full_flow_to_done(self):
         self._post("listening", {"session_id": self.session.id, "answers": {"1": "cat"}})
         r = self._post("reading", {"session_id": self.session.id, "answers": {"1": "sun", "2": "moon"}})
-        self.assertEqual(r.json()["next"], reverse("exams:brief", args=[self.session.id, "writing"]))
+        self.assertEqual(r.json()["next"], reverse("exams:writing", args=[self.session.id]))
         self.assertEqual(ReadingResult.objects.get(session=self.session).score, 2)
 
         # Writing page renders
@@ -292,59 +293,6 @@ class ResultsPdfTests(TestCase):
         self.assertLess(text.index("PARTIAL RESULTS"), text.index("NoSpeaking"))
 
 
-class BriefingTests(TestCase):
-    def setUp(self):
-        self.exam = _make_exam()
-        self.client = Client()
-        self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
-        self.client.post(reverse("exams:start"), {"full_name": "Ann", "consent": "on"})
-        self.session = ExamSession.objects.get()
-
-    def test_each_skill_has_its_own_briefing_with_a_video(self):
-        for part, video_id in (
-            ("listening", "tBZZpM_TvQE"),
-            ("reading", "qe32O5eeFik"),
-            ("writing", "X1i6dT-GWkE"),
-        ):
-            r = self.client.get(reverse("exams:brief", args=[self.session.id, part]))
-            self.assertEqual(r.status_code, 200)
-            body = r.content.decode()
-            self.assertIn(video_id, body)
-            self.assertIn("I confirm", body)
-
-    def test_confirming_starts_that_skill(self):
-        r = self.client.post(reverse("exams:brief", args=[self.session.id, "listening"]))
-        self.assertRedirects(
-            r, reverse("exams:listening", args=[self.session.id]), fetch_redirect_response=False
-        )
-
-    def test_briefing_is_owned_like_every_other_page(self):
-        other = Client()
-        r = other.get(reverse("exams:brief", args=[self.session.id, "listening"]))
-        self.assertEqual(r.status_code, 404)
-
-    def test_unknown_skill_is_404(self):
-        r = self.client.get(reverse("exams:brief", args=[self.session.id, "speaking"]))
-        self.assertEqual(r.status_code, 404)
-
-    def test_briefing_never_leaks_the_answer_key(self):
-        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
-        self.assertNotIn("answer_key", r.content.decode())
-
-    def test_video_embed_sends_a_referrer(self):
-        """Without an explicit referrerpolicy the site's Referrer-Policy
-        (same-origin) strips the Referer from the cross-origin iframe request
-        and YouTube refuses the embed with "Error 153"."""
-        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
-        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', r.content.decode())
-
-    def test_template_comments_are_not_rendered(self):
-        r = self.client.get(reverse("exams:brief", args=[self.session.id, "listening"]))
-        body = r.content.decode()
-        self.assertNotIn("{#", body)
-        self.assertNotIn("referrerpolicy is required", body)
-
-
 class AdminUiTests(TestCase):
     def setUp(self):
         self.client = Client()
@@ -391,3 +339,63 @@ class AdminUiTests(TestCase):
         body = r.content.decode()
         self.assertIn("wk-logo", body)
         self.assertIn("favicon.svg", body)
+
+
+class MultipleAcceptedAnswersTests(TestCase):
+    """Real answer keys allow more than one spelling; scoring must honour that
+    exactly as the key prints it, without inventing alternatives."""
+
+    def test_slash_and_or_alternatives(self):
+        self.assertTrue(is_correct("September", "September/Sept"))
+        self.assertTrue(is_correct("sept", "September/Sept"))
+        self.assertTrue(is_correct("color", "colour OR color"))
+        self.assertTrue(is_correct("colour", "colour OR color"))
+
+    def test_bracketed_words_are_optional(self):
+        self.assertTrue(is_correct("library", "(the) library"))
+        self.assertTrue(is_correct("the library", "(the) library"))
+
+    def test_a_list_accepts_every_entry(self):
+        self.assertTrue(is_correct("book", ["book", "books"]))
+        self.assertTrue(is_correct("books", ["book", "books"]))
+        self.assertFalse(is_correct("magazine", ["book", "books"]))
+
+    def test_wrong_and_blank_answers_still_fail(self):
+        self.assertFalse(is_correct("October", "September/Sept"))
+        self.assertFalse(is_correct("", "September"))
+        self.assertFalse(is_correct(None, "September"))
+
+    def test_scoring_uses_the_alternatives(self):
+        data = {"answer_key": {"1": "September/Sept", "2": "(the) library", "3": ["book", "books"]}}
+        score, total = score_answers(data, {"1": "sept", "2": "the library", "3": "books"})
+        self.assertEqual((score, total), (3, 3))
+
+
+class ExamFlowGuardTests(TestCase):
+    def setUp(self):
+        self.exam = _make_exam()
+        self.client = Client()
+        self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
+        self.client.post(reverse("exams:start"), {"full_name": "Ann", "consent": "on"})
+        self.session = ExamSession.objects.get()
+
+    def test_flow_goes_straight_into_listening(self):
+        """No briefing/confirmation screen between the pretest and the exam."""
+        r = self.client.post(reverse("exams:start"), {"full_name": "Bob", "consent": "on"})
+        session = ExamSession.objects.latest("started_at")
+        self.assertRedirects(
+            r, reverse("exams:listening", args=[session.id]), fetch_redirect_response=False
+        )
+
+    def test_finished_section_cannot_be_reopened(self):
+        ListeningResult.objects.create(session=self.session, score=10, answers={})
+        r = self.client.get(reverse("exams:listening", args=[self.session.id]))
+        self.assertRedirects(
+            r, reverse("exams:reading", args=[self.session.id]), fetch_redirect_response=False
+        )
+
+    def test_exam_pages_are_not_cacheable(self):
+        """Without no-store the browser serves a finished paper from its
+        back/forward cache and the redirect above never runs."""
+        r = self.client.get(reverse("exams:listening", args=[self.session.id]))
+        self.assertIn("no-store", r["Cache-Control"])

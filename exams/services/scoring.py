@@ -25,6 +25,51 @@ def normalize(value):
     return s
 
 
+def accepted_variants(correct):
+    """Every spelling that counts as right for one question.
+
+    A key entry may be a single string, a list, or a string holding
+    alternatives — real papers write these as "September/Sept",
+    "colour OR color", or "(the) library". So:
+
+      * a list  -> each item is accepted;
+      * "/" or " OR " -> alternatives, each accepted;
+      * "(...)"  -> optional text, accepted both with and without it.
+
+    Returns a set of normalised strings; the answer matches if it is in there.
+    """
+    if correct is None:
+        return set()
+    raw = correct if isinstance(correct, (list, tuple)) else [correct]
+
+    parts = []
+    for item in raw:
+        text = str(item)
+        for alt in re.split(r"\s+OR\s+|/|\s*\|\s*", text, flags=re.IGNORECASE):
+            alt = alt.strip()
+            if alt:
+                parts.append(alt)
+
+    variants = set()
+    for alt in parts:
+        # With the optional text, and without it: "(the) library" accepts both
+        # "the library" and "library".
+        with_optional = alt.replace("(", "").replace(")", "")
+        without_optional = re.sub(r"\([^)]*\)", " ", alt)
+        variants.add(normalize(with_optional))
+        variants.add(normalize(without_optional))
+    variants.discard("")
+    return variants
+
+
+def is_correct(student_answer, correct):
+    """True when the student's answer matches any accepted variant."""
+    given = normalize(student_answer)
+    if not given:
+        return False
+    return given in accepted_variants(correct)
+
+
 def question_numbers(extracted_data):
     """All question numbers present in a test, derived from its answer_key."""
     answer_key = (extracted_data or {}).get("answer_key") or {}
@@ -50,6 +95,6 @@ def score_answers(extracted_data, answers, include_nums=None):
     correct = 0
     for n in nums:
         key = str(n)
-        if normalize(answers.get(key, answers.get(n))) == normalize(answer_key.get(key)):
+        if is_correct(answers.get(key, answers.get(n)), answer_key.get(key)):
             correct += 1
     return correct, len(nums)
