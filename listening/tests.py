@@ -3,12 +3,12 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .services.html_generator import GenerationError, generate_html
 from .services.validation import validate_extracted_data
-from .models import ListeningTest
+from .models import ListeningMapImage, ListeningTest
 
 
 def _valid_fixture():
@@ -222,7 +222,7 @@ class HtmlGenerationTests(TestCase):
             extracted_data=_valid_fixture(),  # matching block covers Q5–6
         )
         ListeningMapImage.objects.create(
-            test=test, question_number=5,
+            test=test, question_range="5-6",
             image=SimpleUploadedFile("map.png", b"PNGDATA", content_type="image/png"),
         )
         with override_settings(SITE_URL="https://exams.example"):
@@ -447,3 +447,62 @@ class TableBlockTests(TestCase):
         self.assertIn('"type": "table"', html.replace('"type":"table"', '"type": "table"'))
         self.assertIn("Depart", html)
         self.assertIn("renderTableBlock", html)
+
+
+class MapRangeTests(TestCase):
+    """A picture covers a span of questions and attaches to the block holding
+    them — not only when its number equals the block's first question."""
+
+    def _test_with_map(self, question_range):
+        test = ListeningTest.objects.create(
+            title=f"Map {question_range}", password="x",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+            extracted_data=_valid_fixture(),  # matching block covers Q5-6
+        )
+        ListeningMapImage.objects.create(
+            test=test, question_range=question_range,
+            image=SimpleUploadedFile("m.png", b"PNG", content_type="image/png"),
+        )
+        with override_settings(SITE_URL="https://exams.example"):
+            return generate_html(test)
+
+    def test_range_spanning_the_block_attaches(self):
+        self.assertIn('"image_url": "https://exams.example/media/', self._test_with_map("5-6"))
+
+    def test_range_starting_before_the_block_still_attaches(self):
+        """The old rule needed an exact match on the block's first question, so
+        a range that began a question early silently attached nothing."""
+        self.assertIn('"image_url": "https://exams.example/media/', self._test_with_map("4-6"))
+
+    def test_single_number_inside_the_block_attaches(self):
+        self.assertIn('"image_url": "https://exams.example/media/', self._test_with_map("6"))
+
+    def test_unrelated_range_does_not_attach(self):
+        self.assertNotIn('"image_url": "https://exams.example/media/', self._test_with_map("30-32"))
+
+    def test_unparseable_range_is_rejected(self):
+        test = ListeningTest.objects.create(
+            title="Bad", password="x",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+        )
+        image = ListeningMapImage(test=test, question_range="not a range")
+        with self.assertRaises(ValidationError):
+            image.clean()
+
+
+class BulletRenderingTests(TestCase):
+    def test_dashed_rows_become_a_real_list(self):
+        data = _valid_fixture()
+        data["parts"][0]["blocks"][0]["rows"] = [
+            "The tour includes:", "- a guide", "- lunch {{1}}", "Meet at {{2}}",
+        ]
+        test = ListeningTest(
+            title="B", password="x",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+            extracted_data=data,
+        )
+        test.slug = test._unique_slug()
+        html = generate_html(test)
+        # The rows travel as data and are turned into <ul> in the browser.
+        self.assertIn("notes-bullets", html)
+        self.assertIn("- a guide", html)

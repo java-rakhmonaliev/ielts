@@ -1,5 +1,8 @@
 import copy
 import json
+import re
+
+_BLANK_TOKEN_RE = re.compile(r"\{\{\s*(\d+)\s*\}\}")
 
 from django.conf import settings
 from django.template.loader import render_to_string
@@ -41,21 +44,46 @@ def _absolutize(url, request):
 
 
 def _inject_map_images(data, test, request):
-    """Fill each matching block's image from backend-uploaded map images (keyed
-    by the block's first question number). Uploaded image overrides any stored
-    image_url — maps are pure uploads, no manual links."""
-    maps = test.map_image_urls() if hasattr(test, "map_image_urls") else {}
+    """Attach each uploaded picture to the block whose questions it covers.
+
+    Matching is by overlap, not by the block's first question: a picture entered
+    as "15-20" still lands correctly if the block starts at 14, and a single
+    number anywhere inside the block is enough. An uploaded image overrides any
+    stored image_url.
+    """
+    maps = test.map_image_urls() if hasattr(test, "map_image_urls") else []
     if not maps:
         return data
     data = copy.deepcopy(data)
     for section in data.get("sections", []):
         for block in section.get("blocks", []):
-            if block.get("type") != "matching":
+            nums = set(_block_question_numbers(block))
+            if not nums:
                 continue
-            nums = [s.get("num") for s in (block.get("slots") or []) if isinstance(s.get("num"), int)]
-            if nums and min(nums) in maps:
-                block["image_url"] = _absolutize(maps[min(nums)], request)
+            for covered, url in maps:
+                if covered & nums:
+                    block["image_url"] = _absolutize(url, request)
+                    break
     return data
+
+
+def _block_question_numbers(block):
+    """Question numbers in a block, whatever its type."""
+    kind = block.get("type")
+    if kind == "matching":
+        return [s.get("num") for s in (block.get("slots") or []) if isinstance(s.get("num"), int)]
+    if kind == "mcq":
+        return [q.get("num") for q in (block.get("questions") or []) if isinstance(q.get("num"), int)]
+    if kind == "note":
+        return [int(m) for row in (block.get("rows") or []) for m in _BLANK_TOKEN_RE.findall(str(row))]
+    if kind == "table":
+        return [
+            int(m)
+            for row in (block.get("rows") or [])
+            for cell in (row or [])
+            for m in _BLANK_TOKEN_RE.findall(str(cell))
+        ]
+    return []
 
 
 def generate_html(test, session=None, extracted_data=None, request=None) -> str:

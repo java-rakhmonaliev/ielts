@@ -1,0 +1,51 @@
+"""Map pictures cover a span of questions, not a single one.
+
+Written by hand rather than via makemigrations so the existing rows keep their
+values: the old integer becomes the string form of the same number, which
+parse_question_range() reads back identically. A picture entered as 15 for a
+Q15-20 map still attaches to exactly the same block afterwards.
+"""
+
+from django.db import migrations, models
+
+
+def number_to_range(apps, schema_editor):
+    Model = apps.get_model("reading", "ReadingMapImage")
+    for row in Model.objects.all():
+        row.question_range = str(row.question_number)
+        row.save(update_fields=["question_range"])
+
+
+def range_to_number(apps, schema_editor):
+    Model = apps.get_model("reading", "ReadingMapImage")
+    for row in Model.objects.all():
+        first = "".join(ch for ch in row.question_range.split("-")[0] if ch.isdigit())
+        row.question_number = int(first or 0)
+        row.save(update_fields=["question_number"])
+
+
+class Migration(migrations.Migration):
+    dependencies = [("reading", "0003_readingtest_answer_key_file")]
+
+    operations = [
+        # Drop the constraint first: it names a column this migration removes.
+        migrations.AlterUniqueTogether(name="readingmapimage", unique_together=set()),
+        migrations.AddField(
+            model_name="readingmapimage",
+            name="question_range",
+            field=models.CharField(
+                default="",
+                max_length=20,
+                verbose_name="Question(s)",
+                help_text='Which questions this picture covers — a range like "15-20", '
+                          'or a single number like "15".',
+            ),
+            preserve_default=False,
+        ),
+        migrations.RunPython(number_to_range, range_to_number),
+        migrations.RemoveField(model_name="readingmapimage", name="question_number"),
+        migrations.AlterModelOptions(name="readingmapimage", options={"ordering": ["id"]}),
+        migrations.AlterUniqueTogether(
+            name="readingmapimage", unique_together={("test", "question_range")}
+        ),
+    ]

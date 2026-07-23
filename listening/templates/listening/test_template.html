@@ -404,6 +404,15 @@
   }
   .submit-check:hover{background:#e2e2e2;}
 
+  ul.notes-bullets{
+    margin:4px 0 10px;
+    padding-left:22px;
+    font-size:14px;
+    line-height:2.1;
+  }
+  ul.notes-bullets li{margin:2px 0;}
+  ul.notes-bullets li::marker{color:var(--accent);}
+
   /* ---------------- TABLE-COMPLETION ---------------- */
   .table-wrap{overflow-x:auto;margin:10px 0 18px;}
   table.q-table{
@@ -1188,9 +1197,22 @@
     let html = "";
     if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
     html += `<div class="notes-block">`;
+    // Rows the paper bulleted come through prefixed with "- ". Consecutive
+    // bulleted rows collapse into one real <ul> so they indent and align like
+    // the printed list instead of reading as loose lines.
+    let inList = false;
     (block.rows || []).forEach((row) => {
-      html += `<div class="notes-row"><span>${renderRowWithBlanks(row)}</span></div>`;
+      const text = String(row === null || row === undefined ? "" : row);
+      const bullet = text.match(/^\s*[-•*]\s+(.*)$/);
+      if (bullet) {
+        if (!inList) { html += `<ul class="notes-bullets">`; inList = true; }
+        html += `<li>${renderRowWithBlanks(bullet[1])}</li>`;
+        return;
+      }
+      if (inList) { html += `</ul>`; inList = false; }
+      html += `<div class="notes-row"><span>${renderRowWithBlanks(text)}</span></div>`;
     });
+    if (inList) html += `</ul>`;
     html += `</div>`;
     return html;
   }

@@ -1,5 +1,28 @@
+import re
 from django.db import models
 from django.utils.text import slugify
+
+
+def parse_question_range(value):
+    """Expand "15-20", "15", or "15, 18-19" into the set of numbers covered.
+
+    Returns an empty set for anything unparseable, which the model's clean()
+    turns into a validation error rather than a silently unattached image.
+    """
+    numbers = set()
+    for chunk in str(value or "").replace("\u2013", "-").replace("\u2014", "-").split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", chunk)
+        if match:
+            start, end = int(match.group(1)), int(match.group(2))
+            if start <= end:
+                numbers.update(range(start, end + 1))
+            continue
+        if chunk.isdigit():
+            numbers.add(int(chunk))
+    return numbers
 
 
 class ReadingTest(models.Model):
@@ -92,30 +115,48 @@ class ReadingTest(models.Model):
         return len(self.extracted_data.get("sections") or [])
 
     def map_image_urls(self):
-        """{'first question number of a matching block': media url} for every
-        uploaded diagram/map image, injected by the generator."""
+        """[(covered question numbers, media url)] for every uploaded picture,
+        used by the generator to attach each one to the block it belongs to."""
         if not self.pk:
-            return {}
-        return {m.question_number: m.image.url for m in self.map_images.all() if m.image}
+            return []
+        return [(m.numbers(), m.image.url) for m in self.map_images.all() if m.image]
 
 
 class ReadingMapImage(models.Model):
-    """A diagram/map image for a matching block, uploaded to the backend instead
-    of pasting an external link. Attached to the matching block whose first
-    question number matches `question_number`."""
+    """A map/diagram image for a labelling block, uploaded to the backend
+    instead of pasting an external link.
+
+    `question_range` is the span of questions the picture covers — "15-20" for a
+    map labelling Q15 to Q20, or just "15" for a single question. The image is
+    attached to whichever block actually contains those questions, so the range
+    doesn't have to start exactly on the block's first question.
+    """
 
     test = models.ForeignKey(
         ReadingTest, on_delete=models.CASCADE, related_name="map_images"
     )
-    question_number = models.PositiveIntegerField(
-        help_text="First question number of the matching/diagram block this image belongs to "
-        "(check the extracted data)."
+    question_range = models.CharField(
+        max_length=20,
+        verbose_name="Question(s)",
+        help_text='Which questions this picture covers — a range like "15-20", '
+                  'or a single number like "15".',
     )
     image = models.FileField(upload_to="reading_maps/%Y/%m/")
 
     class Meta:
-        ordering = ["question_number"]
-        unique_together = ("test", "question_number")
+        ordering = ["id"]
+        unique_together = ("test", "question_range")
 
     def __str__(self):
-        return f"{self.test.title} — image @ Q{self.question_number}"
+        return f"{self.test.title} — map @ Q{self.question_range}"
+
+    def numbers(self):
+        """Every question number this picture covers."""
+        return parse_question_range(self.question_range)
+
+    def clean(self):
+        super().clean()
+        if not self.numbers():
+            raise ValidationError({
+                "question_range": 'Use a range like "15-20" or a single number like "15".'
+            })

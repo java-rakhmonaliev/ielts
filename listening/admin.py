@@ -31,7 +31,7 @@ STATUS_COLORS = {
 class ListeningMapImageInline(admin.TabularInline):
     model = ListeningMapImage
     extra = 1
-    fields = ("question_number", "image")
+    fields = ("question_range", "image")
     verbose_name = "Map / labelling image"
     verbose_name_plural = "Map / labelling images (upload — no links needed)"
 
@@ -172,6 +172,28 @@ class ListeningTestAdmin(admin.ModelAdmin):
         "audio_file_part3",
         "audio_file_part4",
     )
+
+    def save_related(self, request, form, formsets, change):
+        """Uploading or changing a map picture invalidates the generated file.
+
+        Inlines are saved after save_model(), so a new map never went through
+        the reset there — the test stayed marked "generated" while its stored
+        HTML still had no map in it, which looked exactly like the injection
+        being broken. Dropping back to "extracted" makes the next step obvious.
+        """
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        touched = any(fs.has_changed() for fs in formsets)
+        if touched and obj.generated_html:
+            obj.generated_html = None
+            if obj.status == ListeningTest.Status.GENERATED:
+                obj.status = ListeningTest.Status.EXTRACTED
+            obj.save(update_fields=["generated_html", "status"])
+            self.message_user(
+                request,
+                "Map images changed — click Generate test to rebuild the file with them.",
+                level=messages.WARNING,
+            )
 
     def save_model(self, request, obj, form, change):
         if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:

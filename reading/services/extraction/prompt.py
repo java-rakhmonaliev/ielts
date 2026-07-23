@@ -108,6 +108,9 @@ Rules that matter:
     `instructions`, question `text` and `options`. Use it only where the paper
     really emphasises something; do not decorate ordinary text.
   * Keep the paper's own line breaks in `rows`: one printed line per array entry.
+  * BULLETS: where the paper prints a bulleted or dashed list, start that row
+    with "- " (a hyphen and a space). Keep one bullet per row. Use this only for
+    lines the paper actually bullets — running prose stays unbulleted.
   * TABLES: if the paper prints a grid, emit a "table" block — never a "note"
     block with the columns run together. Keep the column headings exactly as
     printed, keep every row the same length as `headers`, and put each blank in

@@ -182,7 +182,7 @@ class HtmlGenerationTests(TestCase):
             title="Map Reading", password="x", extracted_data=_valid_fixture(),
         )  # matching block covers Q3
         ReadingMapImage.objects.create(
-            test=test, question_number=3,
+            test=test, question_range="3",
             image=SimpleUploadedFile("diagram.png", b"PNGDATA", content_type="image/png"),
         )
         with override_settings(SITE_URL="https://exams.example"):
