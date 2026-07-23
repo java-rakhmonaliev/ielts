@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import re
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -79,6 +82,11 @@ class ReadingTest(models.Model):
     brand_telegram_url = models.URLField(blank=True)
     brand_photo_url = models.URLField(blank=True)
 
+    extraction_started_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the current extraction began — used to spot one that died.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -87,6 +95,20 @@ class ReadingTest(models.Model):
 
     def __str__(self):
         return self.title
+
+
+    # Extraction runs synchronously inside the request. If that worker dies —
+    # a deploy recreating the container, a restart, a crash — nothing is left to
+    # write a final status, so the row sits on "Extracting…" forever and the
+    # admin cheerfully says "working on it". Treat a long-running one as dead.
+    STALE_EXTRACTION_MINUTES = 15
+
+    @property
+    def extraction_stalled(self):
+        if self.status != self.Status.EXTRACTING or not self.extraction_started_at:
+            return False
+        age = timezone.now() - self.extraction_started_at
+        return age > timedelta(minutes=self.STALE_EXTRACTION_MINUTES)
 
     def save(self, *args, **kwargs):
         if not self.slug:

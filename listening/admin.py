@@ -2,6 +2,7 @@ import json
 
 from django.conf import settings
 from django.contrib import admin, messages
+from django.utils import timezone
 from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect
@@ -126,6 +127,12 @@ class ListeningTestAdmin(admin.ModelAdmin):
     # ------------------------------------------------------------------
     @admin.display(description="Status")
     def status_badge(self, obj):
+        if obj.extraction_stalled:
+            return format_html(
+                '<span class="status-badge" style="background:{}">{}</span>',
+                "#d2122e",
+                "Extraction stopped — try again",
+            )
         color = STATUS_COLORS.get(obj.status, "#8a8a8a")
         return format_html(
             '<span class="status-badge" style="background:{}">{}</span>',
@@ -315,7 +322,8 @@ class ListeningTestAdmin(admin.ModelAdmin):
             return
 
         test.status = ListeningTest.Status.EXTRACTING
-        test.save(update_fields=["status"])
+        test.extraction_started_at = timezone.now()
+        test.save(update_fields=["status", "extraction_started_at"])
 
         try:
             extractor = get_extractor()

@@ -41,6 +41,7 @@
     </ol>
     <p class="wk-next">
       {% if original.status == 'draft' %}Ready — click <b>Extract &amp; Generate</b> (top right) to build the whole test from the PDF in one step.
+      {% elif original.extraction_stalled %}Extraction stopped before it finished — most likely the server restarted mid-run. Nothing was saved; click <b>Extract &amp; Generate</b> to run it again.
       {% elif original.status == 'extracting' %}Working on it… refresh this page in a moment.
       {% elif original.status == 'extraction_failed' %}Extraction failed — see the error below, then try <b>Extract &amp; Generate</b> again.
       {% elif original.validation_errors %}Extracted, but there are validation issues to fix below. Correct them, then click <b>Generate test</b>.

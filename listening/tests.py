@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 from io import StringIO
 from django.core.management import call_command
@@ -7,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 
 from .services.html_generator import GenerationError, generate_html
@@ -606,3 +608,58 @@ class LetteredMatchingAnswerTests(TestCase):
         data, fixed = canonicalize_matching_answers(self._data({"24": "Third option."}))
         self.assertEqual(fixed, 0)
         self.assertEqual(data["answer_key"]["24"], "Third option.")
+
+
+class StalledExtractionTests(TestCase):
+    """Extraction runs inside the request, so a deploy or restart mid-run leaves
+    the row on "Extracting…" with nothing left to write a final status."""
+
+    def _test(self, **kw):
+        return ListeningTest.objects.create(title="S", password="p", **kw)
+
+    def test_fresh_extraction_is_not_stalled(self):
+        t = self._test(status=ListeningTest.Status.EXTRACTING,
+                       extraction_started_at=timezone.now())
+        self.assertFalse(t.extraction_stalled)
+
+    def test_long_running_extraction_is_stalled(self):
+        t = self._test(
+            status=ListeningTest.Status.EXTRACTING,
+            extraction_started_at=timezone.now() - timedelta(minutes=30),
+        )
+        self.assertTrue(t.extraction_stalled)
+
+    def test_other_statuses_are_never_stalled(self):
+        t = self._test(
+            status=ListeningTest.Status.EXTRACTED,
+            extraction_started_at=timezone.now() - timedelta(hours=9),
+        )
+        self.assertFalse(t.extraction_stalled)
+
+    def test_missing_timestamp_is_not_treated_as_stalled(self):
+        """Rows that predate the timestamp field must not all flip to stalled."""
+        t = self._test(status=ListeningTest.Status.EXTRACTING, extraction_started_at=None)
+        self.assertFalse(t.extraction_stalled)
+
+
+class FixAnswerKeysCommandTests(TestCase):
+    def test_stale_validation_errors_are_recomputed(self):
+        """The stored errors were raised against the old lettered key; leaving
+        them behind keeps blocking Generate even though the data is now right."""
+        pool = ["First option.", "Second option.", "Third option."]
+        data = {
+            "parts": [{"part_number": 1, "blocks": [{
+                "type": "matching", "pool": pool,
+                "slots": [{"num": 1, "label": "a"}],
+            }]}],
+            "answer_key": {"1": "B"},
+        }
+        test = ListeningTest.objects.create(
+            title="Lettered", password="p", extracted_data=data,
+            validation_errors=["Question 1: answer_key value 'B' is not one of this block's pool values."],
+            status=ListeningTest.Status.EXTRACTED,
+        )
+        call_command("fix_answer_keys", "--apply", stdout=StringIO())
+        test.refresh_from_db()
+        self.assertEqual(test.extracted_data["answer_key"]["1"], "Second option.")
+        self.assertFalse([e for e in test.validation_errors if "pool values" in e])
