@@ -1,4 +1,5 @@
 import json
+import re
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -117,8 +118,14 @@ class FlowTests(TestCase):
         r = self.client.get(reverse("exams:listening", args=[self.session.id]))
         self.assertEqual(r.status_code, 200)
         body = r.content.decode()
-        self.assertIn("const SESSION = {", body)
-        self.assertIn("Ali", body)  # student name embedded
+        # Page data is delivered as a JSON block rather than inline JS, so check
+        # the session actually arrives — not how it happens to be written.
+        blob = re.search(
+            r'<script id="wk-config" type="application/json">(.*?)</script>', body, re.S
+        ).group(1)
+        config = json.loads(blob)
+        self.assertEqual(config["session"]["studentName"], "Ali")
+        self.assertEqual(config["session"]["sessionId"], self.session.id)
         self.assertIn("startTest(SESSION.studentName", body)  # gate bypass wired
 
     def test_session_ownership_enforced(self):

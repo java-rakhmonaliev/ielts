@@ -95,12 +95,21 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
+    # Everything the page needs, as one JSON blob rendered into a
+    # <script type="application/json"> block. Keeping Django tags out of the
+    # JavaScript itself means the script body is valid standalone JS — editors
+    # and linters can parse it, so real mistakes surface instead of being lost
+    # in a wall of "unexpected {{" errors.
     context = {
         "test": test,
-        "test_data_json": _embeddable_json(data),
-        "audio_payload_json": _embeddable_json(_absolute_audio_payload(test, request)),
-        "total_questions": settings.LISTENING_TOTAL_QUESTIONS,
-        "session_json": _embeddable_json(session) if session else "null",
+        "config_json": _embeddable_json({
+            "password": test.password,
+            "slug": test.slug,
+            "totalQuestions": settings.LISTENING_TOTAL_QUESTIONS,
+            "testData": data,
+            "audio": _absolute_audio_payload(test, request),
+            "session": session or None,
+        }),
     }
     return render_to_string("listening/test_template.html", context)
 

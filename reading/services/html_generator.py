@@ -76,12 +76,19 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
+    # One JSON blob in a <script type="application/json"> block — see the note
+    # in the listening generator for why the JavaScript stays free of Django
+    # template tags.
     context = {
         "test": test,
-        "test_data_json": _embeddable_json(data),
-        "total_questions": settings.READING_TOTAL_QUESTIONS,
-        "duration_minutes": test.duration_minutes,
-        "session_json": _embeddable_json(session) if session else "null",
+        "config_json": _embeddable_json({
+            "password": test.password,
+            "slug": test.slug,
+            "totalQuestions": settings.READING_TOTAL_QUESTIONS,
+            "durationMinutes": test.duration_minutes,
+            "testData": data,
+            "session": session or None,
+        }),
     }
     return render_to_string("reading/test_template.html", context)
 

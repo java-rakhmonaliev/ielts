@@ -725,17 +725,21 @@
   </div>
 </div>
 
+{# Page data lives in a JSON block, not inline in the JavaScript — see the
+   listening template for the rationale. #}
+<script id="wk-config" type="application/json">{{ config_json|safe }}</script>
 <script>
 (() => {
   // ---------------- CONFIG ----------------
-  const REQUIRED_PASSWORD = "{{ test.password|escapejs }}";
-  const TEST_SLUG = "{{ test.slug|escapejs }}";
-  const TOTAL_QUESTIONS = {{ total_questions }};
-  const DURATION_SECONDS = {{ duration_minutes }} * 60;
-  const TEST_DATA = {{ test_data_json|safe }};
+  const CFG = JSON.parse(document.getElementById("wk-config").textContent);
+  const REQUIRED_PASSWORD = CFG.password;
+  const TEST_SLUG = CFG.slug;
+  const TOTAL_QUESTIONS = CFG.totalQuestions;
+  const DURATION_SECONDS = CFG.durationMinutes * 60;
+  const TEST_DATA = CFG.testData;
   // Non-null only when served inside an exam/practice session: the page then
   // skips its own password/ID gates and POSTs answers back on finish.
-  const SESSION = {{ session_json|default:"null"|safe }};
+  const SESSION = CFG.session;
 
   const answerKey = TEST_DATA.answer_key || {};
   const testSections = (TEST_DATA.sections || []).slice().sort((a, b) => a.section_number - b.section_number);

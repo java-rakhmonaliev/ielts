@@ -766,17 +766,22 @@
   </div>
 </div>
 
+{# Page data lives in a JSON block, not inline in the JavaScript. Keeping
+   Django tags out of the script means the script body is valid standalone JS,
+   so an editor or linter can actually parse it and surface real mistakes. #}
+<script id="wk-config" type="application/json">{{ config_json|safe }}</script>
 <script>
 (() => {
   // ---------------- CONFIG ----------------
-  const REQUIRED_PASSWORD = "{{ test.password|escapejs }}";
-  const TEST_SLUG = "{{ test.slug|escapejs }}";
-  const TOTAL_QUESTIONS = {{ total_questions }};
-  const TEST_DATA = {{ test_data_json|safe }};
-  const AUDIO = {{ audio_payload_json|safe }};
+  const CFG = JSON.parse(document.getElementById("wk-config").textContent);
+  const REQUIRED_PASSWORD = CFG.password;
+  const TEST_SLUG = CFG.slug;
+  const TOTAL_QUESTIONS = CFG.totalQuestions;
+  const TEST_DATA = CFG.testData;
+  const AUDIO = CFG.audio;
   // Non-null only when served inside an exam/practice session: the page then
   // skips its own password/ID gates and POSTs answers back on finish.
-  const SESSION = {{ session_json|default:"null"|safe }};
+  const SESSION = CFG.session;
 
   const answerKey = TEST_DATA.answer_key || {};
   const testParts = (TEST_DATA.parts || []).slice().sort((a, b) => a.part_number - b.part_number);

@@ -1,3 +1,5 @@
+import json
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -157,7 +159,12 @@ class HtmlGenerationTests(TestCase):
     def test_timer_uses_configured_duration(self):
         test = self._build_test(duration_minutes=45)
         html = generate_html(test)
-        self.assertIn("const DURATION_SECONDS = 45 * 60;", html)
+        # The duration travels in the page's JSON config block, so assert the
+        # value that arrives rather than the line of JavaScript that reads it.
+        blob = re.search(
+            r'<script id="wk-config" type="application/json">(.*?)</script>', html, re.S
+        ).group(1)
+        self.assertEqual(json.loads(blob)["durationMinutes"], 45)
 
     def test_highlights_persist_across_section_navigation(self):
         test = self._build_test()
