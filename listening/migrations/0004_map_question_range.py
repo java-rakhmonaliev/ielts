@@ -1,9 +1,13 @@
 """Map pictures cover a span of questions, not a single one.
 
-Written by hand rather than via makemigrations so the existing rows keep their
+Written by hand rather than via makemigrations so existing rows keep their
 values: the old integer becomes the string form of the same number, which
 parse_question_range() reads back identically. A picture entered as 15 for a
 Q15-20 map still attaches to exactly the same block afterwards.
+
+question_number gains a default before it is dropped purely so the reverse
+direction can re-add it — without one, rolling back with rows present fails on
+the NOT NULL constraint.
 """
 
 from django.db import migrations, models
@@ -30,6 +34,12 @@ class Migration(migrations.Migration):
     operations = [
         # Drop the constraint first: it names a column this migration removes.
         migrations.AlterUniqueTogether(name="listeningmapimage", unique_together=set()),
+        # Give the old column a default so the reverse AddField is valid.
+        migrations.AlterField(
+            model_name="listeningmapimage",
+            name="question_number",
+            field=models.PositiveIntegerField(default=0),
+        ),
         migrations.AddField(
             model_name="listeningmapimage",
             name="question_range",
