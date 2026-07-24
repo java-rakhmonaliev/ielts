@@ -775,9 +775,11 @@
   </div>
 </div>
 
-{# Page data lives in a JSON block, not inline in the JavaScript. Keeping
-   Django tags out of the script means the script body is valid standalone JS,
-   so an editor or linter can actually parse it and surface real mistakes. #}
+{% comment %}
+Page data lives in a JSON block, not inline in the JavaScript. Keeping Django
+tags out of the script means the script body is valid standalone JS, so an
+editor or linter can actually parse it and surface real mistakes.
+{% endcomment %}
 <script id="wk-config" type="application/json">{{ config_json|safe }}</script>
 <script>
 (() => {

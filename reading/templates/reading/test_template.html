@@ -734,8 +734,10 @@
   </div>
 </div>
 
-{# Page data lives in a JSON block, not inline in the JavaScript — see the
-   listening template for the rationale. #}
+{% comment %}
+Page data lives in a JSON block, not inline in the JavaScript — see the
+listening template for the rationale.
+{% endcomment %}
 <script id="wk-config" type="application/json">{{ config_json|safe }}</script>
 <script>
 (() => {
