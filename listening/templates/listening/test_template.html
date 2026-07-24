@@ -199,7 +199,9 @@
   .content{
     flex:1;
     overflow-y:auto;
-    padding:20px 24px 90px;
+    /* Bottom padding clears the floating nav arrows (bottom:70px, 36px tall),
+       so the last block can always be scrolled out from under them. */
+    padding:20px 24px 120px;
   }
   .part-banner{
     background:var(--bg-panel);
@@ -282,15 +284,42 @@
     font-size:14px;
   }
   .drop-slot.filled{border-style:solid;background:var(--accent-sub);}
+  /* Word-bank completion ("complete the notes using the list of words A–I
+     below"): the blanks sit inline in the notes and take a dragged word, and
+     the paper's lettered option box is printed underneath. */
+  .drop-slot.inline{min-width:104px;vertical-align:middle;margin:0 3px;}
+  .drop-slot.inline:empty::before{content:attr(data-ph);color:#aaa;}
+  .word-bank{
+    margin-top:16px;border:1px solid #333;border-radius:3px;
+    padding:14px 16px;background:#fff;
+  }
+  .word-bank-title{
+    font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
+    color:#777;margin-bottom:10px;
+  }
+  .word-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .word-bank-grid .drag-item{display:flex;align-items:center;gap:8px;}
+  .wb-letter{font-weight:700;font-size:12px;color:var(--accent);min-width:14px;}
   .people-list{display:flex;flex-direction:column;gap:16px;}
   .people-row{display:flex;align-items:center;gap:10px;}
   .people-row .pname{width:220px;font-size:13px;}
   .people-row.big-row{align-items:flex-start;}
   .people-row.big-row .pname{padding-top:10px;}
 
+  /* A labelling map is unreadable shrunk to a thumbnail, so it fills the
+     available width and opens full-screen on click. */
   .map-ref-wrap{margin-top:14px;text-align:left;}
-  .map-ref-wrap img{max-width:380px;width:100%;border:1px solid #999;border-radius:2px;}
+  .map-ref-wrap img{display:block;width:100%;border:1px solid #999;border-radius:2px;cursor:zoom-in;}
   .map-caption{font-size:11px;color:#777;margin-top:4px;}
+  .map-zoom{
+    position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.86);
+    display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;
+  }
+  .map-zoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:4px;}
+  .map-zoom .zoom-hint{
+    position:absolute;left:0;right:0;bottom:14px;text-align:center;
+    color:#fff;font-size:12px;letter-spacing:0.04em;
+  }
 
   /* Highlight/note popover */
   .selection-menu{
@@ -622,6 +651,7 @@
     /* Keep matching, blanks and pools inside the viewport — no sideways scroll */
     input.blank{width:110px;}
     .drag-pool, .drag-pool.wide{width:100%;}
+    .word-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
     .drop-slot{max-width:100%;}
     .drop-slot.big{min-width:0;width:100%;}
     .people-row .pname{width:100%;}
@@ -1096,10 +1126,40 @@ editor or linter can actually parse it and surface real mistakes.
   // than pasted in. Selection itself stays enabled — highlighting depends on
   // it. This is a deterrent for a supervised room, not real DRM: anyone with
   // devtools can still read the DOM.
-  ["copy", "cut", "paste", "dragstart"].forEach((evt) => {
+  ["copy", "cut", "paste"].forEach((evt) => {
     document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
   });
+  // Dragging can't be blocked outright: it is how matching questions are
+  // answered. Only a drag that would carry selected text out of the page is
+  // cancelled — a drag starting on a pool item is left alone.
+  document.addEventListener("dragstart", (e) => {
+    const el = e.target instanceof Element ? e.target : e.target.parentElement;
+    if (!el || !el.closest(".drag-item")) e.preventDefault();
+  }, true);
   document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+
+  // ---- Reference-image zoom ----
+  // Maps and diagrams carry small printed labels that a candidate has to read
+  // to answer. Clicking one opens it full-screen; anything dismisses it.
+  document.addEventListener("click", (e) => {
+    const img = e.target.closest && e.target.closest(".map-ref-wrap img");
+    if (!img) return;
+    const overlay = document.createElement("div");
+    overlay.className = "map-zoom";
+    const big = document.createElement("img");
+    big.src = img.src;
+    big.alt = img.alt;
+    const hint = document.createElement("div");
+    hint.className = "zoom-hint";
+    hint.textContent = "Click anywhere to close";
+    overlay.append(big, hint);
+    overlay.addEventListener("click", () => overlay.remove());
+    document.body.appendChild(overlay);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".map-zoom").forEach((o) => o.remove());
+  });
+
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) {
@@ -1199,14 +1259,19 @@ editor or linter can actually parse it and surface real mistakes.
     return `<input class="blank" data-q="${qnum}" value="${escapeHtml(val)}" placeholder="${qnum}">`;
   }
 
-  function renderRowWithBlanks(row) {
+  // `pooled` blocks answer their blanks by dragging a word out of a printed
+  // option box rather than by typing, so their blanks are drop targets.
+  function renderRowWithBlanks(row, pooled) {
     return row.split(/(\{\{\s*\d+\s*\}\})/g).map((segment) => {
       const m = segment.match(/^\{\{\s*(\d+)\s*\}\}$/);
-      return m ? inputBlank(parseInt(m[1], 10)) : inlineFmt(segment);
+      if (!m) return inlineFmt(segment);
+      const qnum = parseInt(m[1], 10);
+      return pooled ? dropSlotHTML(qnum, false, true) : inputBlank(qnum);
     }).join("");
   }
 
-  function renderTableBlock(block) {
+  function renderTableBlock(block, poolId) {
+    const pool = block.pool || [];
     let html = "";
     if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
     const headers = block.headers || [];
@@ -1221,17 +1286,19 @@ editor or linter can actually parse it and surface real mistakes.
     html += `<tbody>`;
     (block.rows || []).forEach((row) => {
       html += `<tr>` + (row || []).map((cell, i) => {
-        const content = renderRowWithBlanks(String(cell === null || cell === undefined ? "" : cell));
+        const content = renderRowWithBlanks(String(cell === null || cell === undefined ? "" : cell), pool.length > 0);
         // With headers present the first column is the row's stub label.
         const isStub = headers.length > 0 && i === 0;
         return isStub ? `<th scope="row">${content}</th>` : `<td>${content}</td>`;
       }).join("") + `</tr>`;
     });
     html += `</tbody></table></div>`;
+    if (pool.length) html += wordBankHTML(poolId, pool);
     return html;
   }
 
-  function renderNoteBlock(block) {
+  function renderNoteBlock(block, poolId) {
+    const pool = block.pool || [];
     let html = "";
     if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
     html += `<div class="notes-block">`;
@@ -1244,14 +1311,15 @@ editor or linter can actually parse it and surface real mistakes.
       const bullet = text.match(/^\s*[-•*]\s+(.*)$/);
       if (bullet) {
         if (!inList) { html += `<ul class="notes-bullets">`; inList = true; }
-        html += `<li>${renderRowWithBlanks(bullet[1])}</li>`;
+        html += `<li>${renderRowWithBlanks(bullet[1], pool.length > 0)}</li>`;
         return;
       }
       if (inList) { html += `</ul>`; inList = false; }
-      html += `<div class="notes-row"><span>${renderRowWithBlanks(text)}</span></div>`;
+      html += `<div class="notes-row"><span>${renderRowWithBlanks(text, pool.length > 0)}</span></div>`;
     });
     if (inList) html += `</ul>`;
     html += `</div>`;
+    if (pool.length) html += wordBankHTML(poolId, pool);
     return html;
   }
 
@@ -1297,9 +1365,30 @@ editor or linter can actually parse it and surface real mistakes.
     ).join("") + `</div>`;
   }
 
-  function dropSlotHTML(qnum, big) {
+  function dropSlotHTML(qnum, big, inline) {
     const val = state.answers[qnum] || "";
-    return `<span class="drop-slot ${big ? "big" : ""} ${val ? "filled" : ""}" data-slot="${qnum}">${escapeHtml(val)}</span>`;
+    const cls = ["drop-slot"];
+    if (big) cls.push("big");
+    if (inline) cls.push("inline");
+    if (val) cls.push("filled");
+    // An inline slot sitting in prose shows its question number until filled,
+    // the way a printed blank is numbered.
+    const ph = inline ? ` data-ph="${qnum}"` : "";
+    return `<span class="${cls.join(" ")}" data-slot="${qnum}"${ph}>${escapeHtml(val)}</span>`;
+  }
+
+  // The paper's lettered option box, printed under the notes it belongs to.
+  // The letters are what the answer sheet uses, so they are shown, but the
+  // candidate drags the word itself into the blank.
+  function wordBankHTML(poolId, items) {
+    return `<div class="word-bank">` +
+      `<div class="word-bank-title">Drag a word into each blank</div>` +
+      `<div class="word-bank-grid" id="${poolId}">` +
+      items.map((item, idx) =>
+        `<div class="drag-item" draggable="true" data-value="${escapeHtml(item)}" data-poolid="${poolId}-${idx}">` +
+        `<span class="wb-letter">${String.fromCharCode(65 + idx)}</span>${escapeHtml(item)}</div>`
+      ).join("") +
+      `</div></div>`;
   }
 
   function renderMatchingBlock(block, poolId) {
@@ -1317,7 +1406,7 @@ editor or linter can actually parse it and surface real mistakes.
     html += dragPoolHTML(poolId, pool, big);
     html += `</div></div>`;
     if (block.image_url) {
-      html += `<div class="map-ref-wrap"><img src="${escapeHtml(block.image_url)}" alt="Reference image"><div class="map-caption">Reference image</div></div>`;
+      html += `<div class="map-ref-wrap"><img src="${escapeHtml(block.image_url)}" alt="Reference image"><div class="map-caption">Reference image — click to enlarge</div></div>`;
     }
     return html;
   }
@@ -1344,8 +1433,9 @@ editor or linter can actually parse it and surface real mistakes.
         html += blockInstructionsHTML(block);
         prevInstructions = instr;
       }
-      if (block.type === "note") html += renderNoteBlock(block);
-      else if (block.type === "table") html += renderTableBlock(block);
+      const poolId = `pool-p${part.part_number}-b${idx}`;
+      if (block.type === "note") html += renderNoteBlock(block, poolId);
+      else if (block.type === "table") html += renderTableBlock(block, poolId);
       else if (block.type === "mcq") html += renderMcqBlock(block);
       else if (block.type === "multi_mcq") html += renderMultiMcqBlock(block);
       else if (block.type === "matching") html += renderMatchingBlock(block, `pool-p${part.part_number}-b${idx}`);
@@ -1468,75 +1558,138 @@ editor or linter can actually parse it and surface real mistakes.
   // ---------------- SELECTION / NOTE / HIGHLIGHT ----------------
   // content-area's innerHTML gets fully replaced every time renderPart()
   // runs (switching parts, going back to one already visited), which wipes
-  // out any <mark> elements a highlight created. Since the underlying text
-  // for a given part is always identical between renders (it's generated
-  // fresh from the same TEST_DATA every time), a highlight is recorded as
-  // "the Nth occurrence of this exact string in this part" rather than a
-  // DOM reference, and reapplyHighlights() walks the freshly-rendered text
-  // to re-wrap the same occurrences every time a part is shown.
+  // out any <mark> elements a highlight created. A highlight is therefore
+  // stored as a character span into the part's *flat* text — every text node
+  // concatenated — and re-wrapped from those offsets each time the part is
+  // shown. Wrapping text in a <mark> never changes the text itself, so the
+  // offsets stay valid however many highlights are added.
+  //
+  // Storing a span rather than a DOM range also fixes two things the old
+  // Range.surroundContents() approach got wrong: a selection crossing an
+  // element boundary (a <strong>, or two rows) threw and silently
+  // highlighted nothing, and a selection ending mid-word split the word in
+  // two. Selections now snap out to whole words, like the real test.
   let activeSelectionMenu = null;
   function removeSelectionMenu() {
     if (activeSelectionMenu) { activeSelectionMenu.remove(); activeSelectionMenu = null; }
   }
 
-  function escapeRegExp(str) {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
-  // How many times `text` occurs in #content-area's text, strictly before
-  // the given range's start point, in document order.
-  function occurrenceIndexBeforeRange(text, range) {
-    const container = $("content-area");
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-    const re = new RegExp(escapeRegExp(text), "g");
-    let count = 0;
+  function hlTextNodes() {
+    const walker = document.createTreeWalker($("content-area"), NodeFilter.SHOW_TEXT);
+    const nodes = [];
     let node;
     while ((node = walker.nextNode())) {
-      if (node === range.startContainer) {
-        const before = node.nodeValue.slice(0, range.startOffset);
-        count += (before.match(re) || []).length;
-        break;
-      }
-      count += (node.nodeValue.match(re) || []).length;
+      if (node.nodeValue.length) nodes.push(node);
     }
-    return count;
+    return nodes;
   }
 
-  // Finds the (occurrence)th match of `text` in #content-area's text nodes
-  // (0-based, document order) and wraps it in a <mark class="hl">.
-  const HL_COLOURS = ["yellow", "green", "blue", "pink"];
+  function hlFlatText() {
+    return hlTextNodes().map((n) => n.nodeValue).join("");
+  }
 
-  function highlightOccurrence(text, occurrence, colour) {
-    const container = $("content-area");
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-    const re = new RegExp(escapeRegExp(text), "g");
-    let count = 0;
-    let node;
-    while ((node = walker.nextNode())) {
-      let m;
-      re.lastIndex = 0;
-      while ((m = re.exec(node.nodeValue))) {
-        if (count === occurrence) {
-          const range = document.createRange();
-          range.setStart(node, m.index);
-          range.setEnd(node, m.index + text.length);
-          try {
-            const mark = document.createElement("mark");
-            mark.className = "hl";
-            mark.dataset.c = colour || "yellow";
-            range.surroundContents(mark);
-          } catch (err) { /* skip ranges that cross element boundaries */ }
-          return;
+  // A selection boundary can land on an element (selecting whole rows), not
+  // just inside a text node. Resolve it to a concrete text-node position.
+  function hlTextPosition(container, offset) {
+    if (container.nodeType === Node.TEXT_NODE) return { node: container, offset };
+    const nodes = hlTextNodes();
+    const child = container.childNodes[offset];
+    if (!child) {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        if (container.contains(nodes[i])) {
+          return { node: nodes[i], offset: nodes[i].nodeValue.length };
         }
-        count++;
       }
+      return null;
     }
+    for (const node of nodes) {
+      if (node === child || child.contains(node)) return { node, offset: 0 };
+    }
+    return null;
   }
+
+  function hlFlatOffset(container, offset) {
+    const pos = hlTextPosition(container, offset);
+    if (!pos) return null;
+    let total = 0;
+    for (const node of hlTextNodes()) {
+      if (node === pos.node) return total + pos.offset;
+      total += node.nodeValue.length;
+    }
+    return null;
+  }
+
+  // Anything that can be part of a word. A drag that stops halfway through
+  // one grows outwards to cover the whole word.
+  const HL_WORD_CHAR = /[\p{L}\p{N}'’-]/u;
+  function hlSnapToWords(flat, start, end) {
+    while (start > 0 && HL_WORD_CHAR.test(flat[start - 1]) && HL_WORD_CHAR.test(flat[start])) start--;
+    while (end < flat.length && HL_WORD_CHAR.test(flat[end]) && HL_WORD_CHAR.test(flat[end - 1])) end++;
+    return [start, end];
+  }
+
+  // Every text node the span touches, with the slice of it that is covered.
+  function hlSlices(start, end) {
+    const slices = [];
+    let pos = 0;
+    for (const node of hlTextNodes()) {
+      const len = node.nodeValue.length;
+      const from = Math.max(start, pos);
+      const to = Math.min(end, pos + len);
+      if (from < to) slices.push({ node, from: from - pos, to: to - pos });
+      pos += len;
+      if (pos >= end) break;
+    }
+    return slices;
+  }
+
+  // Wrap each covered text node separately, so a span crossing <strong> or a
+  // row break highlights the whole thing instead of failing.
+  function hlWrap(start, end, colour) {
+    if (!(end > start)) return;
+    hlSlices(start, end).forEach((slice) => {
+      let node = slice.node;
+      if (slice.to < node.nodeValue.length) node.splitText(slice.to);
+      if (slice.from > 0) node = node.splitText(slice.from);
+      const mark = document.createElement("mark");
+      mark.className = "hl";
+      mark.dataset.c = colour || "yellow";
+      node.parentNode.insertBefore(mark, node);
+      mark.appendChild(node);
+    });
+  }
+
+  function hlUnwrap(start, end) {
+    const marks = new Set();
+    hlSlices(start, end).forEach((slice) => {
+      const parent = slice.node.parentElement;
+      const mark = parent && parent.closest("mark.hl");
+      if (mark) marks.add(mark);
+    });
+    marks.forEach((mark) => mark.replaceWith(...mark.childNodes));
+    if (marks.size) $("content-area").normalize();
+  }
+
+  const HL_COLOURS = ["yellow", "green", "blue", "pink"];
 
   function reapplyHighlights(partIndex) {
     state.highlights
       .filter((h) => h.partIndex === partIndex)
-      .forEach((h) => highlightOccurrence(h.text, h.occurrence, h.colour));
+      .forEach((h) => {
+        // Highlights saved by an older build recorded "the Nth occurrence of
+        // this text" — resolve those to a span once, then treat them alike.
+        if (typeof h.start !== "number" && h.text) {
+          const flat = hlFlatText();
+          let idx = -1;
+          for (let i = 0; i <= (h.occurrence || 0); i++) {
+            idx = flat.indexOf(h.text, idx + 1);
+            if (idx < 0) return;
+          }
+          h.start = idx;
+          h.end = idx + h.text.length;
+        }
+        hlWrap(h.start, h.end, h.colour);
+      });
   }
 
   function handleTextSelection() {
@@ -1546,6 +1699,17 @@ editor or linter can actually parse it and surface real mistakes.
     if (!$("content-area").contains(sel.anchorNode)) return;
 
     const range = sel.getRangeAt(0);
+    // Resolve the selection to a character span now, while the DOM still
+    // matches what the candidate dragged over, and grow it to whole words.
+    const flat = hlFlatText();
+    let from = hlFlatOffset(range.startContainer, range.startOffset);
+    let to = hlFlatOffset(range.endContainer, range.endOffset);
+    if (from === null || to === null) return;
+    if (from > to) { const swap = from; from = to; to = swap; }
+    [from, to] = hlSnapToWords(flat, from, to);
+    if (!(to > from)) return;
+    const selectedText = flat.slice(from, to);
+
     const rect = range.getBoundingClientRect();
     const menu = document.createElement("div");
     menu.className = "selection-menu";
@@ -1560,42 +1724,32 @@ editor or linter can actually parse it and surface real mistakes.
     document.body.appendChild(menu);
     activeSelectionMenu = menu;
 
-    const selectedText = sel.toString();
+    // Dropping every overlapping highlight before adding the new one keeps
+    // colours from stacking: re-highlighting a span simply recolours it.
+    function dropOverlapping() {
+      hlUnwrap(from, to);
+      state.highlights = state.highlights.filter(
+        (h) => h.partIndex !== currentPartIndex || h.end <= from || h.start >= to
+      );
+    }
+
     menu.querySelectorAll(".swatch").forEach((swatch) => {
       swatch.addEventListener("click", () => {
-        const colour = swatch.dataset.c;
-        const occurrence = occurrenceIndexBeforeRange(selectedText, range);
-        try {
-          const mark = document.createElement("mark");
-          mark.className = "hl";
-          mark.dataset.c = colour;
-          range.surroundContents(mark);
-          // Re-highlighting the same span just recolours it.
-          const existing = state.highlights.find(
-            (h) => h.partIndex === currentPartIndex && h.text === selectedText && h.occurrence === occurrence
-          );
-          if (existing) existing.colour = colour;
-          else state.highlights.push({ partIndex: currentPartIndex, text: selectedText, occurrence, colour: colour });
-          saveProgress();
-        } catch (err) { /* ignore complex ranges that cross element boundaries */ }
+        dropOverlapping();
+        hlWrap(from, to, swatch.dataset.c);
+        state.highlights.push({
+          partIndex: currentPartIndex, start: from, end: to,
+          text: selectedText, colour: swatch.dataset.c,
+        });
+        saveProgress();
+        window.getSelection().removeAllRanges();
         removeSelectionMenu();
       });
     });
     menu.querySelector('[data-action="unhighlight"]').addEventListener("click", () => {
-      const occurrence = occurrenceIndexBeforeRange(selectedText, range);
-      state.highlights = state.highlights.filter(
-        (h) => !(h.partIndex === currentPartIndex && h.text === selectedText && h.occurrence === occurrence)
-      );
-      // Unwrap any <mark> inside the selection, keeping the text itself.
-      const marks = [];
-      const walk = document.createTreeWalker($("content-area"), NodeFilter.SHOW_ELEMENT);
-      let el;
-      while ((el = walk.nextNode())) {
-        if (el.tagName === "MARK" && el.classList.contains("hl") && range.intersectsNode(el)) marks.push(el);
-      }
-      marks.forEach((m) => m.replaceWith(document.createTextNode(m.textContent)));
-      $("content-area").normalize();
+      dropOverlapping();
       saveProgress();
+      window.getSelection().removeAllRanges();
       removeSelectionMenu();
     });
     menu.querySelector('[data-action="note"]').addEventListener("click", () => {

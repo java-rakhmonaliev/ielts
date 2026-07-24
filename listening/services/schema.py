@@ -53,6 +53,10 @@ Block types:
   "note" block per sub-section, each with its own `title`, so the
   renderer can print each sub-heading in place. Consecutive note blocks
   that share the same `instructions` text only have it printed once.
+  An optional `pool` holds a printed word list ("Complete the notes using
+  the list of words, A-I, below"). With a pool the blanks are drop targets
+  fed from a visible option box rather than free-text inputs, and the
+  answers must be pool entries. `table` takes the same optional `pool`.
 - mcq: multiple choice. Each question has its own `options` list;
   answer_key stores the option letter (a, b, c, ...) matching its index.
 - matching: a pool of items dragged onto labeled slots. Covers both

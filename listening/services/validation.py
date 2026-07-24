@@ -58,9 +58,11 @@ def validate_extracted_data(data, total_questions):
                     f"part {part_number}"
                 )
 
-            if block_type == "matching":
+            # Matching always has a pool; note/table have one only when the
+            # paper prints a word list to choose from.
+            if block_type == "matching" or (block_type in ("note", "table") and block.get("pool")):
                 errors.extend(
-                    _validate_matching_answers(part_number, block, answer_key)
+                    _validate_pool_answers(part_number, block, answer_key, nums)
                 )
             if block_type == "multi_mcq":
                 errors.extend(
@@ -115,11 +117,17 @@ def _question_numbers_in_block(block_type, block):
     return []
 
 
-def _validate_matching_answers(part_number, block, answer_key):
+def _validate_pool_answers(part_number, block, answer_key, nums):
+    """Answers for a block with an option pool must come from that pool.
+
+    Covers matching blocks and word-bank completion ("complete the notes using
+    the list of words A-I below"). In both the candidate drags a pool item in,
+    so an answer outside the pool can never be produced — it would mark every
+    candidate wrong.
+    """
     errors = []
     pool = block.get("pool") or []
-    for slot in block.get("slots") or []:
-        num = slot.get("num")
+    for num in nums:
         if num is None:
             continue
         answer = answer_key.get(str(num))
@@ -132,14 +140,20 @@ def _validate_matching_answers(part_number, block, answer_key):
             )
     return errors
 
-def canonicalize_matching_answers(data):
-    """Turn lettered matching answers into the pool entry they point at.
 
-    Real answer keys report matching questions as the printed letter — "B", "E",
-    "I" — because the paper labels the option box A, B, C… Our pool holds the
-    option text itself, so a raw letter would fail validation and, worse, score
-    every candidate wrong: the student submits the sentence they dragged, not
-    the letter.
+POOLED_BLOCK_TYPES = ("matching", "note", "table")
+
+
+def canonicalize_matching_answers(data):
+    """Turn lettered pool answers into the pool entry they point at.
+
+    Real answer keys report these as the printed letter — "B", "E", "I" —
+    because the paper labels the option box A, B, C… Our pool holds the option
+    text itself, so a raw letter would fail validation and, worse, score every
+    candidate wrong: the student submits the word they dragged, not the letter.
+
+    Applies to any block carrying a pool: matching, and note/table blocks whose
+    blanks are filled from a printed word list.
 
     A letter is only treated as an index when it isn't already a valid pool
     value, so map-labelling blocks whose options genuinely are "A"/"B"/"C" are
@@ -154,13 +168,13 @@ def canonicalize_matching_answers(data):
     fixed = 0
     for container in (data.get("parts") or []) + (data.get("sections") or []):
         for block in container.get("blocks") or []:
-            if block.get("type") != "matching":
+            block_type = block.get("type")
+            if block_type not in POOLED_BLOCK_TYPES:
                 continue
             pool = block.get("pool") or []
             if not pool:
                 continue
-            for slot in block.get("slots") or []:
-                num = slot.get("num")
+            for num in _question_numbers_in_block(block_type, block):
                 if num is None:
                     continue
                 key = str(num)

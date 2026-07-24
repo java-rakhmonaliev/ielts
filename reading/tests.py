@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from .models import ReadingTest
 from .services.html_generator import GenerationError, generate_html
-from .services.validation import validate_extracted_data
+from .services.validation import canonicalize_matching_answers, validate_extracted_data
 
 
 def _valid_fixture():
@@ -111,6 +111,35 @@ class ValidationTests(TestCase):
         errors = validate_extracted_data(data, total_questions=4)
         self.assertTrue(any("not one of this block's pool values" in e for e in errors))
 
+    def test_word_bank_answer_outside_pool_is_reported(self):
+        """A summary-completion block with a printed word list is answered by
+        dragging a pool item in, so an answer outside the pool is unreachable."""
+        data = _valid_fixture()
+        note = data["sections"][0]["blocks"][1]
+        note["pool"] = ["currency", "fuel", "stone"]
+        data["answer_key"]["2"] = "salt"
+        errors = validate_extracted_data(data, total_questions=4)
+        self.assertTrue(any("not one of this block's pool values" in e for e in errors))
+
+    def test_word_bank_answer_from_pool_is_accepted(self):
+        data = _valid_fixture()
+        note = data["sections"][0]["blocks"][1]
+        note["pool"] = ["currency", "fuel", "stone"]
+        data["answer_key"]["2"] = "currency"
+        self.assertEqual(validate_extracted_data(data, total_questions=4), [])
+
+    def test_lettered_word_bank_answer_is_resolved_to_its_word(self):
+        """Answer sheets print these as the option letter. Left as a letter it
+        would mark every candidate wrong, since they submit the word."""
+        data = _valid_fixture()
+        note = data["sections"][0]["blocks"][1]
+        note["pool"] = ["currency", "fuel", "stone"]
+        data["answer_key"]["2"] = "B"
+        data, fixed = canonicalize_matching_answers(data)
+        self.assertEqual(fixed, 1)
+        self.assertEqual(data["answer_key"]["2"], "fuel")
+        self.assertEqual(validate_extracted_data(data, total_questions=4), [])
+
     def test_duplicate_question_is_reported(self):
         data = _valid_fixture()
         data["sections"][1]["blocks"][0]["questions"].append(
@@ -172,6 +201,25 @@ class HtmlGenerationTests(TestCase):
         self.assertIn("state.highlights", html)
         self.assertIn("function reapplyHighlights(", html)
         self.assertIn("reapplyHighlights(index);", html)
+
+    def test_word_bank_pool_reaches_the_page(self):
+        """The printed option box is the only way to answer these questions —
+        if the pool doesn't reach the browser the blanks are unanswerable."""
+        data = _valid_fixture()
+        data["sections"][0]["blocks"][1]["pool"] = ["currency", "fuel", "stone"]
+        data["answer_key"]["2"] = "currency"
+        html = generate_html(self._build_test(extracted_data=data))
+        blob = re.search(r'id="wk-config"[^>]*>(.*?)</script>', html, re.S).group(1)
+        block = json.loads(blob)["testData"]["sections"][0]["blocks"][1]
+        self.assertEqual(block["pool"], ["currency", "fuel", "stone"])
+
+    def test_dragging_a_pool_item_is_not_blocked_by_the_copy_lockout(self):
+        """Matching and word-bank answers are given by dragging, so the
+        copy/paste lockout must cancel only drags that start outside a pool
+        item — blanket-cancelling dragstart makes those questions unanswerable."""
+        html = generate_html(self._build_test())
+        self.assertNotIn('"dragstart"].forEach', html)
+        self.assertIn('closest(".drag-item")', html)
 
     def test_uploaded_map_image_injected_as_absolute_url(self):
         from django.test import override_settings

@@ -21,6 +21,12 @@ of one or more "blocks", and every block is exactly one of these three types:
    "Perlwinkle Cottage"), output ONE "note" block PER sub-section, each with its own
    `title` set to that sub-section's heading and only the rows under it — do not
    merge multiple sub-sections into one block.
+   WORD LIST: when the paper prints a box of lettered options to choose from
+   ("Complete the notes using the list of words, **A-I**, below"), the blanks are
+   NOT free typing — the candidate picks from that box. Put every option from the
+   box into a `pool` array on the block, in the printed order (A first), text
+   only, without the letters. Never drop the box: without it a candidate cannot
+   answer at all. A completion block with no printed option box has no `pool` key.
 
 2. "mcq" — multiple choice. Recognize it from lettered options (A, B, C) under a
    question stem, with instructions like "Choose the correct letter, A, B or C." Each
@@ -69,7 +75,8 @@ Output this exact JSON shape and nothing else:
       "instructions": "<one short line, e.g. 'Listen and answer questions 1-10.'>",
       "blocks": [
         {{"type": "note", "instructions": "<or empty string>", "title": "<sub-section heading or empty string>",
-         "rows": ["<line with a {{{{N}}}} token for every blank in it>", "..."]}},
+         "rows": ["<line with a {{{{N}}}} token for every blank in it>", "..."],
+         "pool": ["<only when the paper prints a box of options to choose from>"]}},
         {{"type": "multi_mcq", "instructions": "Choose TWO letters, A-E.", "title": "<heading or empty string>",
          "text": "<the single question stem>", "options": ["<option A>", "<option B>", "..."],
          "nums": [11, 12]}},
@@ -77,7 +84,8 @@ Output this exact JSON shape and nothing else:
          "questions": [{{"num": 11, "text": "<question stem>", "options": ["...", "...", "..."]}}]}},
         {{"type": "table", "instructions": "<or empty string>", "title": "<table heading or empty string>",
          "headers": ["<column 1>", "<column 2>", "..."],
-         "rows": [["<cell>", "<cell with a {{{{N}}}} token>"], ["...", "..."]]}},
+         "rows": [["<cell>", "<cell with a {{{{N}}}} token>"], ["...", "..."]],
+         "pool": ["<only when the paper prints a box of options to choose from>"]}},
         {{"type": "matching", "instructions": "<or empty string>", "title": "<section heading or empty string>",
          "pool": ["...", "..."], "image_url": "",
          "slots": [{{"num": 15, "label": "<the fixed label being matched>"}}]}}
@@ -99,11 +107,12 @@ Rules that matter:
   shared stem in `text`, the shared options in `options`, and every question
   number the instruction covers in `nums` (e.g. [11, 12] for "Questions 11 and
   12"). Give one answer_key entry per number, each a distinct correct letter.
-- For "matching" answers, prefer the option text copied verbatim from that
-  block's own `pool` (same casing, same punctuation) — never a paraphrase, and
-  never text belonging to a different block's pool. If the answer key prints only
-  the option letter (A, B, C…), give that letter: it is read as an index into
-  this block's pool, so it must match the order the options are printed in.
+- For any block with a `pool` ("matching", or a completion block with a word
+  list), prefer the option text copied verbatim from that block's own `pool`
+  (same casing, same punctuation) — never a paraphrase, and never text belonging
+  to a different block's pool. If the answer key prints only the option letter
+  (A, B, C…), give that letter: it is read as an index into this block's pool,
+  so it must match the order the options are printed in.
 - MULTIPLE ACCEPTED ANSWERS: real keys often allow more than one spelling
   ("September/Sept", "colour OR color") or mark words optional ("(the) library").
   Preserve that exactly as printed — keep the "/", the " OR ", and the brackets.

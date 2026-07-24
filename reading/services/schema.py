@@ -47,6 +47,10 @@ extracted_data = {
 
 Block types (identical semantics to Listening):
 - note: summary/note completion — blanks are `{{N}}` tokens inline in `rows`.
+  An optional `pool` holds a printed word list ("Complete the summary using the
+  list of words, A-I, below"). With a pool the blanks are drop targets fed from
+  a visible option box rather than free-text inputs, and the answers must be
+  pool entries. `table` takes the same optional `pool`, for the same reason.
 - mcq: multiple choice. Also used for True/False/Not Given and Yes/No/Not
   Given questions — `options` is just `["True", "False", "Not Given"]` (or
   the Yes/No variant) for those, since structurally they're the same

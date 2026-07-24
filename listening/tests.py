@@ -120,6 +120,37 @@ class ValidationTests(TestCase):
         errors = validate_extracted_data(data, total_questions=6)
         self.assertTrue(any("not one of this block's pool values" in e for e in errors))
 
+    def test_word_bank_answer_outside_pool_is_reported(self):
+        """A note-completion block with a printed word list is answered by
+        dragging a pool item in, so an answer outside the pool is unreachable."""
+        data = _valid_fixture()
+        data["parts"][0]["blocks"][0]["pool"] = ["Monday", "Tuesday", "Friday"]
+        data["answer_key"]["1"] = "Sunday"
+        errors = validate_extracted_data(data, total_questions=6)
+        self.assertTrue(any("not one of this block's pool values" in e for e in errors))
+
+    def test_lettered_word_bank_answer_is_resolved_to_its_word(self):
+        """Answer sheets print these as the option letter. Left as a letter it
+        would mark every candidate wrong, since they submit the word."""
+        data = _valid_fixture()
+        data["parts"][0]["blocks"][0]["pool"] = ["Monday", "Tuesday", "Friday"]
+        data["answer_key"]["1"] = "C"
+        data["answer_key"]["2"] = "A"
+        data, fixed = canonicalize_matching_answers(data)
+        self.assertEqual(fixed, 2)
+        self.assertEqual(data["answer_key"]["1"], "Friday")
+        self.assertEqual(data["answer_key"]["2"], "Monday")
+        self.assertEqual(validate_extracted_data(data, total_questions=6), [])
+
+    def test_genuine_letter_pool_is_left_alone(self):
+        """A map-labelling block's options really are 'A'/'B'/'C', so its
+        answers must not be re-read as indexes into themselves."""
+        data = _valid_fixture()
+        before = data["answer_key"]["5"]
+        data, fixed = canonicalize_matching_answers(data)
+        self.assertEqual(fixed, 0)
+        self.assertEqual(data["answer_key"]["5"], before)
+
     def test_missing_answer_key_entry_is_reported(self):
         data = _valid_fixture()
         del data["answer_key"]["2"]
@@ -217,6 +248,14 @@ class HtmlGenerationTests(TestCase):
         self.assertIn("state.highlights", html)
         self.assertIn("function reapplyHighlights(", html)
         self.assertIn("reapplyHighlights(index);", html)
+
+    def test_dragging_a_pool_item_is_not_blocked_by_the_copy_lockout(self):
+        """Matching and word-bank answers are given by dragging, so the
+        copy/paste lockout must cancel only drags that start outside a pool
+        item — blanket-cancelling dragstart makes those questions unanswerable."""
+        html = generate_html(self._build_test())
+        self.assertNotIn('"dragstart"].forEach', html)
+        self.assertIn('closest(".drag-item")', html)
 
     def test_uploaded_map_image_injected_as_absolute_url(self):
         # Maps are backend uploads now (no pasted links): a ListeningMapImage
