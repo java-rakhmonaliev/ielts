@@ -269,11 +269,16 @@ class ReadingTestAdmin(admin.ModelAdmin):
         if test is None or not test.generated_html:
             raise Http404
         filename = test.generated_html.name.rsplit("/", 1)[-1]
-        return FileResponse(
+        response = FileResponse(
             test.generated_html.open("rb"),
             as_attachment=True,
             filename=filename,
         )
+        # The download URL is the same every time, but the file behind it is
+        # replaced on each Generate. Without this the browser can hand back the
+        # previously downloaded version, which looks like Generate did nothing.
+        response["Cache-Control"] = "no-store, max-age=0"
+        return response
 
     # ------------------------------------------------------------------
     # Extraction — runs synchronously in-request (same as the Listening app).
