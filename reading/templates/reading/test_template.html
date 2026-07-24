@@ -1110,13 +1110,78 @@ listening template for the rationale.
     });
   });
 
-  function letterSet(values) {
+  // Where a question is answered by picking rather than typing, the page holds
+  // the letter clicked or the pool item dragged, while the paper's key may
+  // print the other form — "TRUE" for option A, or "B" for a pool word. Both
+  // sides reduce to the option's letter before being compared, mirroring
+  // exams/services/scoring.py, or a whole question type reads as wrong for
+  // every candidate. ANSWER_OPTIONS maps a question to the list it picks from.
+  const ANSWER_OPTIONS = {};
+  (TEST_DATA.parts || TEST_DATA.sections || []).forEach((c) => {
+    (c.blocks || []).forEach((b) => {
+      if (b.type === "mcq") {
+        (b.questions || []).forEach((q) => {
+          if (q.num !== undefined && (q.options || []).length) ANSWER_OPTIONS[q.num] = q.options;
+        });
+        return;
+      }
+      const opts = b.type === "multi_mcq" ? (b.options || []) : (b.pool || []);
+      if (!opts.length) return;
+      blockQuestionNumbers(b).forEach((n) => { ANSWER_OPTIONS[n] = opts; });
+    });
+  });
+
+  function canonicalChoice(value, options) {
+    const text = normalize(value);
+    if (!text) return "";
+    if (text.length === 1 && /[a-z]/.test(text)) {
+      const index = text.charCodeAt(0) - 97;
+      if (index >= 0 && index < options.length) return text;
+    }
+    for (let i = 0; i < options.length; i++) {
+      if (normalize(options[i]) === text) return String.fromCharCode(97 + i);
+    }
+    return text;
+  }
+
+  function answerMatches(given, correct, options) {
+    if (options && options.length) {
+      const chosen = canonicalChoice(given, options);
+      if (!chosen) return false;
+      const wanted = Array.isArray(correct) ? correct : [correct];
+      return wanted.some((c) => canonicalChoice(c, options) === chosen);
+    }
+    return isCorrect(given, correct);
+  }
+
+  // For the review table: a bare "a" next to a key that reads "True" looks
+  // like a mismatch even on a question that was marked correct. Show the
+  // option itself on both sides.
+  function describeAnswer(q, value) {
+    if (value === undefined || value === null || String(value).trim() === "") return "";
+    if (Array.isArray(value)) return value.map((v) => describeAnswer(q, v)).join(" / ");
+    const options = ANSWER_OPTIONS[q] || [];
+    if (options.length) {
+      const letter = canonicalChoice(value, options);
+      const index = letter.length === 1 ? letter.charCodeAt(0) - 97 : -1;
+      if (index >= 0 && index < options.length) {
+        const option = options[index];
+        // A pool of real letters would otherwise read "A. A".
+        if (normalize(option) === letter) return String(option);
+        return letter.toUpperCase() + ". " + option;
+      }
+    }
+    return String(value);
+  }
+
+  function choiceSet(values, options) {
     const out = new Set();
-    values.forEach((v) => { const n = normalize(v); if (n) out.add(n); });
+    values.forEach((v) => { const c = canonicalChoice(v, options || []); if (c) out.add(c); });
     return out;
   }
-  const groupSelected = (nums) => letterSet(nums.map((n) => state.answers[n]));
-  const groupCorrect = (nums) => letterSet(nums.map((n) => answerKey[n]));
+  const groupOptions = (nums) => ANSWER_OPTIONS[nums[0]] || [];
+  const groupSelected = (nums) => choiceSet(nums.map((n) => state.answers[n]), groupOptions(nums));
+  const groupCorrect = (nums) => choiceSet(nums.map((n) => answerKey[n]), groupOptions(nums));
   function groupMarks(nums, inScope) {
     const want = groupCorrect(nums);
     let hit = 0;
@@ -1833,12 +1898,13 @@ listening template for the rationale.
       }
       const userAns = state.answers[q] !== undefined ? state.answers[q] : "";
       const correctAns = answerKey[q] !== undefined ? answerKey[q] : "";
-      const correct = isCorrect(userAns, correctAns);
+      const correct = answerMatches(userAns, correctAns, ANSWER_OPTIONS[q]);
       if (correct) correctCount++;
+      const shownUser = describeAnswer(q, userAns);
       rows += `<tr>
         <td>${q}</td>
-        <td>${userAns ? escapeHtml(userAns) : '<i style="color:#999;">(no answer)</i>'}</td>
-        <td>${escapeHtml(correctAns)}</td>
+        <td>${shownUser ? escapeHtml(shownUser) : '<i style="color:#999;">(no answer)</i>'}</td>
+        <td>${escapeHtml(describeAnswer(q, correctAns))}</td>
         <td>${correct ? '<span class="ok">\u2714 Correct</span>' : '<span class="no">\u2718 Incorrect</span>'}</td>
       </tr>`;
     });
@@ -1896,7 +1962,7 @@ listening template for the rationale.
     });
     allQuestionNums.forEach((q) => {
       if (grouped.has(q)) return;
-      if (isCorrect(state.answers[q], answerKey[q])) c++;
+      if (answerMatches(state.answers[q], answerKey[q], ANSWER_OPTIONS[q])) c++;
     });
     return c;
   }

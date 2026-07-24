@@ -105,9 +105,100 @@ def multi_select_groups(extracted_data):
     return groups
 
 
-def _letter_set(values):
-    """Normalised, de-duplicated, non-empty letters from an iterable."""
-    return {normalize(v) for v in values if normalize(v)}
+def block_question_numbers(block):
+    """Every question number in a block, whatever its type."""
+    kind = block.get("type")
+    if kind in ("note", "table"):
+        if kind == "note":
+            cells = block.get("rows") or []
+        else:
+            cells = [cell for row in block.get("rows") or [] for cell in row or []]
+        nums = []
+        for cell in cells:
+            nums.extend(int(m) for m in re.findall(r"\{\{\s*(\d+)\s*\}\}", str(cell)))
+        return nums
+    if kind == "mcq":
+        return [q.get("num") for q in block.get("questions") or [] if q.get("num") is not None]
+    if kind == "multi_mcq":
+        return [n for n in block.get("nums") or [] if isinstance(n, int)]
+    if kind == "matching":
+        return [s.get("num") for s in block.get("slots") or [] if s.get("num") is not None]
+    return []
+
+
+def answer_options(extracted_data):
+    """question number -> the list of options its answer is one of.
+
+    Multiple choice indexes into its own options; matching and word-bank
+    completion draw from a printed pool. In every one of those, the page
+    submits one representation — the letter clicked, or the pool item dragged —
+    while a real answer key may print the other. Scoring has to accept either,
+    or a question everyone got right is marked wrong for everyone.
+
+    Questions answered by typing have no options and are compared as text.
+    """
+    options = {}
+    for block in _iter_blocks(extracted_data or {}):
+        kind = block.get("type")
+        if kind == "mcq":
+            for question in block.get("questions") or []:
+                num = question.get("num")
+                if num is not None and question.get("options"):
+                    options[num] = question["options"]
+            continue
+        if kind == "multi_mcq":
+            block_options = block.get("options") or []
+        else:
+            block_options = block.get("pool") or []
+        if block_options:
+            for num in block_question_numbers(block):
+                options[num] = block_options
+    return options
+
+
+def canonical_choice(value, options):
+    """Reduce a multiple-choice answer to the letter of the option it means.
+
+    The page submits the letter the candidate clicked ("a"), but a real answer
+    key prints the option itself — "TRUE", "NOT GIVEN", or the wording of the
+    choice. Both have to reduce to the same thing, or every True/False/Not
+    Given question is marked wrong no matter what the candidate put.
+
+    Anything that matches neither a valid letter nor an option is returned as
+    plain normalised text, so a malformed key still compares literally instead
+    of silently becoming "no answer".
+    """
+    text = normalize(value)
+    if not text:
+        return ""
+    if len(text) == 1 and text.isalpha():
+        index = ord(text) - ord("a")
+        if 0 <= index < len(options):
+            return text
+    for index, option in enumerate(options):
+        if normalize(option) == text:
+            return chr(ord("a") + index)
+    return text
+
+
+def answer_matches(given, correct, options):
+    """True when a submitted answer earns the mark.
+
+    Multiple choice is compared by which option was meant; everything else by
+    the accepted spellings of the key.
+    """
+    if options:
+        chosen = canonical_choice(given, options)
+        if not chosen:
+            return False
+        wanted = correct if isinstance(correct, (list, tuple)) else [correct]
+        return any(chosen == canonical_choice(c, options) for c in wanted)
+    return is_correct(given, correct)
+
+
+def _choice_set(values, options):
+    """Canonical, de-duplicated, non-empty choices from an iterable."""
+    return {canonical_choice(v, options) for v in values} - {""}
 
 
 def score_answers(extracted_data, answers, include_nums=None):
@@ -127,6 +218,8 @@ def score_answers(extracted_data, answers, include_nums=None):
     nums = list(include_nums) if include_nums is not None else question_numbers(extracted_data)
     numset = set(nums)
 
+    options_by_num = answer_options(extracted_data)
+
     correct = 0
     grouped = set()
     for group in multi_select_groups(extracted_data):
@@ -134,15 +227,17 @@ def score_answers(extracted_data, answers, include_nums=None):
         if not in_scope:
             continue
         grouped.update(in_scope)
-        # The whole block's letters (marks are fungible across the group), but
+        options = options_by_num.get(group[0]) or []
+        # The whole block's choices (marks are fungible across the group), but
         # only count as many as are actually in scope for a partial drill.
-        want = _letter_set(answer_key.get(str(n)) for n in group)
-        got = _letter_set(answers.get(str(n), answers.get(n)) for n in group)
+        want = _choice_set((answer_key.get(str(n)) for n in group), options)
+        got = _choice_set((answers.get(str(n), answers.get(n)) for n in group), options)
         correct += min(len(want & got), len(in_scope))
 
     for n in nums:
         if n in grouped:
             continue
-        if is_correct(answers.get(str(n), answers.get(n)), answer_key.get(str(n))):
+        given = answers.get(str(n), answers.get(n))
+        if answer_matches(given, answer_key.get(str(n)), options_by_num.get(n)):
             correct += 1
     return correct, len(nums)

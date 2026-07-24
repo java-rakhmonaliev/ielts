@@ -1,6 +1,8 @@
 import json
 import re
+from io import StringIO
 
+from django.core.management import call_command
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -300,6 +302,154 @@ class ResultsPdfTests(TestCase):
         # Anyone without a speaking band is held out of the ranked table.
         self.assertIn("PARTIAL RESULTS", text)
         self.assertLess(text.index("PARTIAL RESULTS"), text.index("NoSpeaking"))
+
+
+class TrueFalseNotGivenScoringTests(TestCase):
+    """True/False/Not Given is modelled as a 3-option mcq, so the page submits
+    the letter the candidate clicked while the answer key prints the word. They
+    have to reduce to the same thing: when they didn't, every one of these
+    questions was marked wrong however the candidate answered — silently, and
+    for scores that had already been reported to students."""
+
+    DATA = {
+        "sections": [{
+            "section_number": 1,
+            "blocks": [{
+                "type": "mcq",
+                "questions": [
+                    {"num": n, "text": f"q{n}", "options": ["True", "False", "Not Given"]}
+                    for n in range(1, 5)
+                ],
+            }],
+        }],
+        "answer_key": {"1": "True", "2": "False", "3": "Not Given", "4": "False"},
+    }
+
+    def test_letters_are_marked_against_a_word_key(self):
+        # a=True, b=False, c=Not Given. First three right, last one wrong.
+        score, total = score_answers(self.DATA, {"1": "a", "2": "b", "3": "c", "4": "a"})
+        self.assertEqual((score, total), (3, 4))
+
+    def test_key_written_as_letters_still_works(self):
+        """Some papers' keys do print the letter — both forms must mark."""
+        data = json.loads(json.dumps(self.DATA))
+        data["answer_key"] = {"1": "a", "2": "b", "3": "c", "4": "b"}
+        score, _ = score_answers(data, {"1": "a", "2": "b", "3": "c", "4": "a"})
+        self.assertEqual(score, 3)
+
+    def test_case_and_spacing_in_the_key_do_not_matter(self):
+        data = json.loads(json.dumps(self.DATA))
+        data["answer_key"] = {"1": "TRUE", "2": "FALSE", "3": "NOT GIVEN", "4": "FALSE"}
+        score, _ = score_answers(data, {"1": "a", "2": "b", "3": "c", "4": "b"})
+        self.assertEqual(score, 4)
+
+    def test_blank_answer_earns_nothing(self):
+        score, _ = score_answers(self.DATA, {"1": "", "2": None, "3": "c", "4": "b"})
+        self.assertEqual(score, 2)
+
+    def test_answer_sheet_agrees_with_the_score(self):
+        answers = {"1": "a", "2": "b", "3": "c", "4": "a"}
+        rows = build_answer_sheet(self.DATA, answers)
+        self.assertEqual(sum(r["awarded"] for r in rows), score_answers(self.DATA, answers)[0])
+        by_num = {r["label"]: r for r in rows}
+        # Both columns read the same way, so a correct row can't look wrong.
+        self.assertEqual(by_num["1"]["given"], "A. True")
+        self.assertEqual(by_num["1"]["correct"], "A. True")
+        self.assertEqual(by_num["1"]["status"], "correct")
+
+    def test_rescore_command_repairs_scores_already_stored(self):
+        """The fix has to reach results that were already submitted — those are
+        the numbers students were given."""
+        listening = ListeningTest.objects.create(
+            title="L", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data=self.DATA
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        exam = MockExam.objects.create(
+            title="Mock", password="code", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        session = ExamSession.objects.create(
+            student=Student.objects.create(full_name="Marked Wrong"), mock_exam=exam
+        )
+        result = ReadingResult.objects.create(
+            session=session, score=0,  # what the bug recorded
+            answers={"1": "a", "2": "b", "3": "c", "4": "a"},
+        )
+
+        out = StringIO()
+        call_command("rescore_results", stdout=out)
+        self.assertIn("0 -> 3", out.getvalue())
+        result.refresh_from_db()
+        self.assertEqual(result.score, 0, "a dry run must not write")
+
+        call_command("rescore_results", "--apply", stdout=StringIO())
+        result.refresh_from_db()
+        self.assertEqual(result.score, 3)
+
+
+class AnswerRepresentationTests(TestCase):
+    """Wherever a question is answered by picking rather than typing, the page
+    submits one representation and the answer key may print the other: the page
+    sends the letter clicked or the pool item dragged, while a real key prints
+    "TRUE", the option's wording, or the option's letter. Scoring must accept
+    either side in either form — when it didn't, whole question types were
+    marked wrong for every candidate at once."""
+
+    def _check(self, data, answers, expected):
+        score, _ = score_answers(data, answers)
+        self.assertEqual(score, expected)
+        # The sheet shown to a student must never disagree with the mark.
+        self.assertEqual(sum(r["awarded"] for r in build_answer_sheet(data, answers)), score)
+
+    def test_mcq_key_written_as_the_option_text(self):
+        data = {"sections": [{"blocks": [{"type": "mcq", "questions": [
+            {"num": 1, "text": "", "options": ["food only", "a form of currency", "fuel"]}
+        ]}]}], "answer_key": {"1": "a form of currency"}}
+        self._check(data, {"1": "b"}, 1)
+
+    def test_matching_key_left_as_letters(self):
+        """Letters are rewritten to pool text when a test is extracted, but a
+        paper saved before that, or edited by hand, still has raw letters."""
+        data = {"sections": [{"blocks": [{"type": "matching",
+            "pool": ["reception", "cafe", "library"],
+            "slots": [{"num": 1}, {"num": 2}]}]}],
+            "answer_key": {"1": "A", "2": "B"}}
+        self._check(data, {"1": "reception", "2": "cafe"}, 2)
+
+    def test_word_bank_key_left_as_letters(self):
+        data = {"sections": [{"blocks": [{"type": "note",
+            "rows": ["x {{1}} y {{2}}"], "pool": ["funding", "skills"]}]}],
+            "answer_key": {"1": "B", "2": "A"}}
+        self._check(data, {"1": "skills", "2": "funding"}, 2)
+
+    def test_paragraph_matching_pool_of_real_letters_still_works(self):
+        """Here the options genuinely are "A"/"B"/"C", so a letter must not be
+        re-read as an index into itself and shifted."""
+        data = {"sections": [{"blocks": [{"type": "matching",
+            "pool": ["A", "B", "C"], "slots": [{"num": 1}, {"num": 2}]}]}],
+            "answer_key": {"1": "C", "2": "A"}}
+        self._check(data, {"1": "C", "2": "A"}, 2)
+        self._check(data, {"1": "A", "2": "A"}, 1)
+
+    def test_choose_two_key_written_as_option_text(self):
+        data = {"sections": [{"blocks": [{"type": "multi_mcq", "text": "",
+            "options": ["pool", "track", "studio", "court"], "nums": [1, 2]}]}],
+            "answer_key": {"1": "track", "2": "court"}}
+        self._check(data, {"1": "d", "2": "b"}, 2)   # picked in the other order
+
+    def test_typed_answers_keep_their_accepted_alternatives(self):
+        data = {"sections": [{"blocks": [{"type": "note", "rows": ["x {{1}}"]}]}],
+                "answer_key": {"1": "September/Sept"}}
+        self._check(data, {"1": "sept"}, 1)
+
+    def test_a_wrong_choice_is_still_wrong(self):
+        data = {"sections": [{"blocks": [{"type": "mcq", "questions": [
+            {"num": 1, "text": "", "options": ["True", "False", "Not Given"]}
+        ]}]}], "answer_key": {"1": "False"}}
+        self._check(data, {"1": "a"}, 0)
 
 
 class AnswerSheetTests(TestCase):

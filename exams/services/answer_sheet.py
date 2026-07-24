@@ -11,7 +11,10 @@ the sheet can never disagree with the mark that was actually awarded.
 
 from .scoring import (
     accepted_variants,
-    is_correct,
+    answer_matches,
+    answer_options,
+    block_question_numbers,
+    canonical_choice,
     multi_select_groups,
     normalize,
     question_numbers,
@@ -25,37 +28,11 @@ def _iter_blocks(extracted_data):
             yield block
 
 
-def _blank_nums(rows):
-    """Question numbers from `{{N}}` tokens in a list of note rows/table cells."""
-    import re
-
-    nums = []
-    for row in rows or []:
-        nums.extend(int(m) for m in re.findall(r"\{\{\s*(\d+)\s*\}\}", str(row)))
-    return nums
-
-
-def _block_nums(block):
-    kind = block.get("type")
-    if kind == "note":
-        return _blank_nums(block.get("rows"))
-    if kind == "table":
-        cells = [cell for row in block.get("rows") or [] for cell in row or []]
-        return _blank_nums(cells)
-    if kind == "mcq":
-        return [q.get("num") for q in block.get("questions") or [] if q.get("num") is not None]
-    if kind == "multi_mcq":
-        return [n for n in block.get("nums") or [] if isinstance(n, int)]
-    if kind == "matching":
-        return [s.get("num") for s in block.get("slots") or [] if s.get("num") is not None]
-    return []
-
-
 def _index_blocks(extracted_data):
     """question number -> the block it lives in."""
     index = {}
     for block in _iter_blocks(extracted_data):
-        for num in _block_nums(block):
+        for num in block_question_numbers(block):
             index[num] = block
     return index
 
@@ -69,7 +46,7 @@ def _letter_index(value):
 
 
 def _options_for(block, num):
-    """The option list a question's letters index into, if it has one."""
+    """The option list a question's answer is one of, if it has one."""
     kind = block.get("type") if block else None
     if kind == "multi_mcq":
         return block.get("options") or []
@@ -77,6 +54,8 @@ def _options_for(block, num):
         for question in block.get("questions") or []:
             if question.get("num") == num:
                 return question.get("options") or []
+    if kind in ("matching", "note", "table"):
+        return block.get("pool") or []
     return []
 
 
@@ -84,8 +63,11 @@ def describe(block, num, value):
     """One answer, written the way the paper writes it.
 
     Multiple choice is stored as a bare letter, which tells a disputing student
-    nothing — it is expanded to "B. the option text". Everything else (typed
-    words, dragged pool items) is already the answer itself.
+    nothing — it is expanded to "B. the option text". A key that prints the
+    option itself ("TRUE") is expanded the same way, so the two columns can be
+    compared at a glance instead of reading as a mismatch.
+
+    Everything else (typed words, dragged pool items) is already the answer.
     """
     if value is None or str(value).strip() == "":
         return ""
@@ -93,9 +75,16 @@ def describe(block, num, value):
         return ", ".join(describe(block, num, v) for v in value)
     text = str(value).strip()
     options = _options_for(block, num)
-    index = _letter_index(text)
-    if options and index is not None and 0 <= index < len(options):
-        return f"{text.upper()}. {options[index]}"
+    if options:
+        letter = canonical_choice(text, options)
+        index = _letter_index(letter)
+        if index is not None and 0 <= index < len(options):
+            option = options[index]
+            # Paragraph matching's pool really is "A"/"B"/"C", which would
+            # otherwise print as "A. A".
+            if normalize(option) == letter:
+                return str(option)
+            return f"{letter.upper()}. {option}"
     return text
 
 
@@ -134,6 +123,7 @@ def build_answer_sheet(extracted_data, answers, include_nums=None):
     nums = sorted(include_nums) if include_nums is not None else question_numbers(extracted_data)
     numset = set(nums)
     blocks = _index_blocks(extracted_data)
+    options_by_num = answer_options(extracted_data)
 
     def given_for(num):
         return answers.get(str(num), answers.get(num))
@@ -147,10 +137,11 @@ def build_answer_sheet(extracted_data, answers, include_nums=None):
             continue
         grouped.update(in_scope)
         block = blocks.get(group[0])
+        options = options_by_num.get(group[0]) or []
         want = [answer_key.get(str(n)) for n in group]
         got = [given_for(n) for n in group]
-        want_set = {normalize(v) for v in want if normalize(v)}
-        got_set = {normalize(v) for v in got if normalize(v)}
+        want_set = {canonical_choice(v, options) for v in want} - {""}
+        got_set = {canonical_choice(v, options) for v in got} - {""}
         awarded = min(len(want_set & got_set), len(in_scope))
         rows.append({
             "label": f"{group[0]}–{group[-1]}" if len(group) > 1 else str(group[0]),
@@ -170,12 +161,13 @@ def build_answer_sheet(extracted_data, answers, include_nums=None):
         block = blocks.get(num)
         given = given_for(num)
         correct = answer_key.get(str(num))
-        ok = is_correct(given, correct)
+        options = options_by_num.get(num)
+        ok = answer_matches(given, correct, options)
         # Every spelling the key allows, so "September/Sept" doesn't look like
         # one arbitrary answer was demanded.
         allowed = sorted(accepted_variants(correct))
         shown = describe(block, num, correct)
-        if len(allowed) > 1 and not _options_for(block, num):
+        if len(allowed) > 1 and not options:
             shown = " / ".join(str(v) for v in (correct if isinstance(correct, (list, tuple)) else [correct]))
         rows.append({
             "label": str(num),
