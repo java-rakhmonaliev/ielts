@@ -229,6 +229,20 @@ class ExamSessionAdmin(admin.ModelAdmin):
         # Out of what the paper actually asks, not a hardcoded 40 — a practice
         # paper or a single part has fewer.
         total = sum(row["possible"] for row in rows)
+        # The rows are marked live; result.score is the number that was worked
+        # out at submission time. They disagree when a marking bug has since
+        # been fixed — the stored one is what the student was told, so say so
+        # here rather than leaving a wrong total sitting next to correct rows.
+        awarded = sum(row["awarded"] for row in rows)
+        stale = ""
+        if awarded != result.score:
+            stale = format_html(
+                '<p class="wk-as-stale">⚠ The stored score is {} but these answers mark as {}. '
+                "It was worked out before a marking fix. Run "
+                "<code>python manage.py rescore_results --apply</code> to correct every "
+                "stored result.</p>",
+                result.score, awarded,
+            )
         body = []
         for row in rows:
             given = escape(row["given"]) or '<span class="wk-as-blank">no answer</span>'
@@ -243,9 +257,11 @@ class ExamSessionAdmin(admin.ModelAdmin):
             )
         # Collapsed by default: two 40-question tables would bury the bands and
         # the writing marks that this page is mainly used for.
+        flag = " ⚠" if stale else ""
         return (
             f'<details class="wk-answer-sheet"><summary>{escape(label)} — '
-            f"{result.score}/{total} · click to see every answer</summary>"
+            f"{result.score}/{total}{flag} · click to see every answer</summary>"
+            f"{stale}"
             '<table class="wk-as-table"><thead><tr>'
             "<th>Q</th><th></th><th>Their answer</th><th>Correct answer</th><th>Mark</th>"
             f"</tr></thead><tbody>{''.join(body)}</tbody></table></details>"

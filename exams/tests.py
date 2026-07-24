@@ -357,6 +357,42 @@ class TrueFalseNotGivenScoringTests(TestCase):
         self.assertEqual(by_num["1"]["correct"], "A. True")
         self.assertEqual(by_num["1"]["status"], "correct")
 
+    def test_admin_flags_a_stored_score_that_no_longer_marks_the_same(self):
+        """A stale total sitting above rows that all read 'correct' is exactly
+        what looks like a second bug. The page has to say which number is
+        which, rather than leaving it to be noticed."""
+        listening = ListeningTest.objects.create(
+            title="L", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data=self.DATA
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        exam = MockExam.objects.create(
+            title="Mock", password="code", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        session = ExamSession.objects.create(
+            student=Student.objects.create(full_name="Stale"), mock_exam=exam
+        )
+        result = ReadingResult.objects.create(
+            session=session, score=0, answers={"1": "a", "2": "b", "3": "c", "4": "a"}
+        )
+
+        User = get_user_model()
+        User.objects.create_superuser("admin2", "a@b.com", "pw123456")
+        client = Client()
+        client.login(username="admin2", password="pw123456")
+        url = reverse("admin:exams_examsession_change", args=[session.pk])
+
+        html = client.get(url).content.decode()
+        self.assertIn("The stored score is 0 but these answers mark as 3", html)
+
+        call_command("rescore_results", "--apply", stdout=StringIO())
+        result.refresh_from_db()
+        html = client.get(url).content.decode()
+        self.assertNotIn("but these answers mark as", html)
+
     def test_rescore_command_repairs_scores_already_stored(self):
         """The fix has to reach results that were already submitted — those are
         the numbers students were given."""

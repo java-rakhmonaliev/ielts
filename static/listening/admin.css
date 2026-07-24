@@ -775,6 +775,24 @@ fieldset.module, .wk-card, .wk-help {
 .wk-as-mark { width: 1%; text-align: center; font-weight: 700; }
 .wk-as-pts { width: 1%; text-align: right; color: var(--wk-sub); }
 .wk-as-blank { color: var(--wk-sub); font-style: italic; }
+/* Stored score disagrees with a live marking of the same answers. */
+.wk-as-stale {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--wk-error);
+  background: var(--wk-msg-error);
+  border: 1px solid var(--wk-border);
+  border-top: none;
+}
+.wk-as-stale code {
+  font-family: var(--font-family-monospace);
+  font-size: 12px;
+  background: var(--wk-surface);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
 
 tr.wk-as-correct .wk-as-mark { color: var(--wk-success); }
 tr.wk-as-partial .wk-as-mark { color: var(--wk-accent); }
