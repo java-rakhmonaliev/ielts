@@ -2,10 +2,12 @@ from django.contrib import admin
 from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.http import HttpResponse
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
 from .services import bands
+from .services.answer_sheet import build_answer_sheet
+from .services.answer_sheet_pdf import build_answer_sheets_pdf
 from .services.results_pdf import build_results_pdf
 
 from .models import (
@@ -90,7 +92,10 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "40 (shown in brackets). <b>Writing and Speaking you enter yourself:</b> open a session, read the "
         "two writing tasks and give each a band, and type the speaking band from the interview. The "
         "<b>overall band</b> appears once all four skills are in.<br>"
-        "Open a session to see <b>Monitoring</b>: how many times the candidate left the test screen during each section, and exactly when each one was handed in.<br>"
+        "Open a session to see the <b>Answer sheet</b> — every question, what the candidate actually put "
+        "and what the key says — which is what you show them if they query a mark. Below it, "
+        "<b>Monitoring</b>: how many times they left the test screen during each section, and exactly "
+        "when each one was handed in.<br>"
         "Use <b>Download results PDF</b> to get a ranked report for a whole class. "
         "You don't create sessions — they appear as students take exams."
     )
@@ -109,16 +114,21 @@ class ExamSessionAdmin(admin.ModelAdmin):
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
     inlines = [WritingResultInline]
-    actions = ["download_results_pdf"]
-    readonly_fields = ("student", "mock_exam", "started_at", "completed_at", "score_summary", "monitoring")
+    actions = ["download_results_pdf", "download_answer_sheets"]
+    readonly_fields = (
+        "student", "mock_exam", "started_at", "completed_at",
+        "score_summary", "answer_sheet", "monitoring",
+    )
     fields = (
         "student", "mock_exam", "status", "speaking_band",
-        "score_summary", "monitoring", "started_at", "completed_at",
+        "score_summary", "answer_sheet", "monitoring", "started_at", "completed_at",
     )
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
-            "student", "mock_exam", "listening_result", "reading_result", "writing_result"
+            "student", "mock_exam", "listening_result", "reading_result", "writing_result",
+            # The answer sheet reads both papers' keys off the mock exam.
+            "mock_exam__listening_test", "mock_exam__reading_test",
         )
 
     @admin.display(description="Listening", ordering="listening_result__score")
@@ -188,6 +198,59 @@ class ExamSessionAdmin(admin.ModelAdmin):
             mark_safe(head), mark_safe(body),
         )
 
+    @admin.display(description="Answer sheet")
+    def answer_sheet(self, obj):
+        """Every question, what the candidate put and what the key says.
+
+        This is what settles a complaint: without it the only thing anyone can
+        say about a disputed mark is the total. Marks come from the same
+        scoring code that produced the score, so the sheet cannot contradict it.
+        """
+        sections = []
+        for label, attr, test_attr in (
+            ("Listening", "listening_result", "listening_test"),
+            ("Reading", "reading_result", "reading_test"),
+        ):
+            result = getattr(obj, attr, None)
+            if not result:
+                continue
+            test = getattr(obj.mock_exam, test_attr, None)
+            rows = build_answer_sheet(getattr(test, "extracted_data", None), result.answers)
+            if not rows:
+                continue
+            sections.append(self._answer_sheet_table(label, result, rows))
+        if not sections:
+            return "—"
+        return mark_safe("".join(sections))
+
+    @staticmethod
+    def _answer_sheet_table(label, result, rows):
+        symbols = {"correct": "✔", "partial": "◑", "wrong": "✕", "blank": "–"}
+        # Out of what the paper actually asks, not a hardcoded 40 — a practice
+        # paper or a single part has fewer.
+        total = sum(row["possible"] for row in rows)
+        body = []
+        for row in rows:
+            given = escape(row["given"]) or '<span class="wk-as-blank">no answer</span>'
+            body.append(
+                f'<tr class="wk-as-{row["status"]}">'
+                f'<td class="wk-as-num">{escape(row["label"])}</td>'
+                f'<td class="wk-as-mark">{symbols[row["status"]]}</td>'
+                f'<td>{given}</td>'
+                f'<td>{escape(row["correct"])}</td>'
+                f'<td class="wk-as-pts">{row["awarded"]}/{row["possible"]}</td>'
+                "</tr>"
+            )
+        # Collapsed by default: two 40-question tables would bury the bands and
+        # the writing marks that this page is mainly used for.
+        return (
+            f'<details class="wk-answer-sheet"><summary>{escape(label)} — '
+            f"{result.score}/{total} · click to see every answer</summary>"
+            '<table class="wk-as-table"><thead><tr>'
+            "<th>Q</th><th></th><th>Their answer</th><th>Correct answer</th><th>Mark</th>"
+            f"</tr></thead><tbody>{''.join(body)}</tbody></table></details>"
+        )
+
     @admin.display(description="Exits", ordering="listening_result__tab_switches")
     def exits_display(self, obj):
         total = sum(
@@ -220,6 +283,19 @@ class ExamSessionAdmin(admin.ModelAdmin):
         pdf = build_results_pdf(sessions)
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = 'attachment; filename="mock_results.pdf"'
+        return response
+
+    @admin.action(description="Download answer sheets (one page per student)")
+    def download_answer_sheets(self, request, queryset):
+        """The printable version of the answer sheet, for handing to a student
+        who queries a mark rather than reading it off a screen."""
+        sessions = queryset.select_related(
+            "student", "mock_exam", "listening_result", "reading_result",
+            "mock_exam__listening_test", "mock_exam__reading_test",
+        )
+        pdf = build_answer_sheets_pdf(sessions)
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="answer_sheets.pdf"'
         return response
 
 

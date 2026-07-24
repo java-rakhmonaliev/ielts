@@ -21,6 +21,8 @@ from .services.scoring import score_answers, word_count
 from .services.scoring import is_correct
 from .services.bands import LISTENING, READING, overall_band, raw_to_band, writing_band
 from .services.results_pdf import build_results_pdf
+from .services.answer_sheet import build_answer_sheet
+from .services.answer_sheet_pdf import build_answer_sheets_pdf
 from decimal import Decimal
 
 import fitz
@@ -298,6 +300,95 @@ class ResultsPdfTests(TestCase):
         # Anyone without a speaking band is held out of the ranked table.
         self.assertIn("PARTIAL RESULTS", text)
         self.assertLess(text.index("PARTIAL RESULTS"), text.index("NoSpeaking"))
+
+
+class AnswerSheetTests(TestCase):
+    """The per-question record shown to a student who disputes a mark."""
+
+    DATA = {
+        "parts": [{
+            "part_number": 1,
+            "blocks": [
+                {"type": "note", "rows": ["Starts in {{1}}", "Cost $ {{2}}"]},
+                {"type": "multi_mcq", "text": "Which TWO are new?",
+                 "options": ["pool", "track", "studio", "court"], "nums": [3, 4]},
+                {"type": "mcq", "questions": [
+                    {"num": 5, "text": "Deposit due", "options": ["today", "next week", "on arrival"]}
+                ]},
+            ],
+        }],
+        "answer_key": {"1": "September/Sept", "2": "75", "3": "b", "4": "d", "5": "c"},
+    }
+
+    def _sheet(self, answers):
+        return {row["label"]: row for row in build_answer_sheet(self.DATA, answers)}
+
+    def test_marks_add_up_to_the_score_that_was_awarded(self):
+        """The sheet is the justification for the score, so a row that says
+        'wrong' next to a mark the student was given would be indefensible."""
+        answers = {"1": "Sept", "2": "57", "3": "d", "4": "a", "5": "c"}
+        rows = build_answer_sheet(self.DATA, answers)
+        awarded = sum(row["awarded"] for row in rows)
+        score, _ = score_answers(self.DATA, answers)
+        self.assertEqual(awarded, score)
+
+    def test_choose_two_is_one_row_marked_as_a_set(self):
+        """Split across two rows it looks like the candidate was penalised for
+        the order they ticked the boxes in, which is not how it is marked."""
+        sheet = self._sheet({"3": "d", "4": "b"})
+        self.assertNotIn("3", sheet)
+        row = sheet["3–4"]
+        self.assertEqual(row["awarded"], 2)
+        self.assertEqual(row["status"], "correct")
+
+    def test_choose_two_half_right_is_shown_as_partial(self):
+        row = self._sheet({"3": "d", "4": "a"})["3–4"]
+        self.assertEqual((row["awarded"], row["possible"]), (1, 2))
+        self.assertEqual(row["status"], "partial")
+
+    def test_multiple_choice_shows_the_option_not_just_the_letter(self):
+        row = self._sheet({"5": "c"})["5"]
+        self.assertEqual(row["given"], "C. on arrival")
+        self.assertEqual(row["correct"], "C. on arrival")
+
+    def test_accepted_alternatives_are_all_shown(self):
+        row = self._sheet({"1": "Sept"})["1"]
+        self.assertEqual(row["status"], "correct")
+        self.assertIn("September", row["correct"])
+        self.assertIn("Sept", row["correct"])
+
+    def test_unanswered_is_distinguished_from_wrong(self):
+        sheet = self._sheet({"1": "", "2": "57"})
+        self.assertEqual(sheet["1"]["status"], "blank")
+        self.assertEqual(sheet["2"]["status"], "wrong")
+
+    def test_pdf_renders_every_answer(self):
+        listening = ListeningTest.objects.create(
+            title="L", password="p", raw_pdf="x.pdf", extracted_data=self.DATA
+        )
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        exam = MockExam.objects.create(
+            title="Mock", password="code", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        student = Student.objects.create(full_name="Disputing Student")
+        session = ExamSession.objects.create(student=student, mock_exam=exam)
+        ListeningResult.objects.create(
+            session=session, score=3,
+            answers={"1": "Sept", "2": "57", "3": "d", "4": "a", "5": "c"},
+        )
+
+        pdf = build_answer_sheets_pdf(ExamSession.objects.filter(pk=session.pk))
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        text = "".join(page.get_text() for page in fitz.open(stream=pdf, filetype="pdf"))
+        self.assertIn("Disputing Student", text)
+        self.assertIn("57", text)          # what they put
+        self.assertIn("75", text)          # what the key says
+        self.assertIn("3–4", text)         # the choose-TWO group, not 3 and 4 apart
+        self.assertIn("C. on arrival", text)
 
 
 class AdminUiTests(TestCase):
