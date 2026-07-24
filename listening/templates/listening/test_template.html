@@ -250,6 +250,9 @@
 
   .drag-pool{display:flex;flex-direction:column;gap:8px;width:230px;}
   .drag-pool.wide{width:280px;}
+  /* Bare letters wrap into chips instead of a tall column of wide boxes. */
+  .drag-pool.compact{flex-direction:row;flex-wrap:wrap;width:auto;max-width:210px;gap:6px;}
+  .drag-pool.compact .drag-item{min-width:42px;text-align:center;padding:7px 10px;}
   .drag-item{
     border:1px solid #333;
     padding:8px 12px;
@@ -309,8 +312,28 @@
   /* A labelling map is unreadable shrunk to a thumbnail, so it fills the
      available width and opens full-screen on click. */
   .map-ref-wrap{margin-top:14px;text-align:left;}
-  .map-ref-wrap img{display:block;width:100%;border:1px solid #999;border-radius:2px;cursor:zoom-in;}
+  .map-ref-wrap img{
+    display:block;width:auto;height:auto;max-width:100%;
+    max-height:calc(100vh - 330px);
+    border:1px solid #999;border-radius:2px;cursor:zoom-in;
+  }
   .map-caption{font-size:11px;color:#777;margin-top:4px;}
+  /* Map labelling: the map and the questions it labels have to be on screen
+     together. The map takes the right-hand side and stays put while the
+     question list scrolls, so no answer needs a round trip up the page. */
+  .matching-layout{display:flex;gap:22px;align-items:flex-start;margin-top:6px;}
+  .matching-side{flex:0 1 auto;min-width:0;display:flex;gap:24px;flex-wrap:wrap;}
+  .matching-map{flex:1 1 auto;min-width:0;text-align:left;}
+  .matching-map img{
+    /* Sized to the space actually left on screen, so the questions, the option
+       letters and the whole map fit one page with no scrolling — 100vh less
+       the top/bottom bars (128px) and everything above the map in the pane.
+       width:auto keeps the map's own proportions instead of letterboxing it
+       inside a full-width box. */
+    display:block;width:auto;height:auto;
+    max-width:100%;max-height:calc(100vh - 450px);
+    border:1px solid #999;border-radius:2px;background:#fff;cursor:zoom-in;
+  }
   .map-zoom{
     position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.86);
     display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;
@@ -651,6 +674,11 @@
     /* Keep matching, blanks and pools inside the viewport — no sideways scroll */
     input.blank{width:110px;}
     .drag-pool, .drag-pool.wide{width:100%;}
+    .drag-pool.compact{width:auto;max-width:100%;}
+    /* No room to sit side by side — the map goes back under the questions. */
+    .matching-layout{flex-direction:column;}
+    .matching-map{position:static;width:100%;min-width:0;}
+    .matching-map img{max-height:none;}
     .word-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
     .drop-slot{max-width:100%;}
     .drop-slot.big{min-width:0;width:100%;}
@@ -1142,7 +1170,7 @@ editor or linter can actually parse it and surface real mistakes.
   // Maps and diagrams carry small printed labels that a candidate has to read
   // to answer. Clicking one opens it full-screen; anything dismisses it.
   document.addEventListener("click", (e) => {
-    const img = e.target.closest && e.target.closest(".map-ref-wrap img");
+    const img = e.target.closest && e.target.closest("img.zoomable");
     if (!img) return;
     const overlay = document.createElement("div");
     overlay.className = "map-zoom";
@@ -1359,8 +1387,8 @@ editor or linter can actually parse it and surface real mistakes.
     return html;
   }
 
-  function dragPoolHTML(poolId, items, big) {
-    return `<div class="drag-pool ${big ? "wide" : ""}" id="${poolId}">` + items.map((it, idx) =>
+  function dragPoolHTML(poolId, items, big, compact) {
+    return `<div class="drag-pool ${big ? "wide" : ""} ${compact ? "compact" : ""}" id="${poolId}">` + items.map((it, idx) =>
       `<div class="drag-item ${big ? "big" : ""}" draggable="true" data-value="${escapeHtml(it)}" data-poolid="${poolId}-${idx}">${escapeHtml(it)}</div>`
     ).join("") + `</div>`;
   }
@@ -1391,23 +1419,39 @@ editor or linter can actually parse it and surface real mistakes.
       `</div></div>`;
   }
 
+  // A map or diagram can be attached to any block by question range, not just
+  // a matching one. Matching lays the image out beside its own options; every
+  // other block prints it under the questions it belongs to.
+  function blockImageHTML(block) {
+    return `<div class="map-ref-wrap"><img class="zoomable" src="${escapeHtml(block.image_url)}"` +
+      ` alt="Map for these questions"><div class="map-caption">Click to enlarge</div></div>`;
+  }
+
   function renderMatchingBlock(block, poolId) {
     const pool = block.pool || [];
     const avgLen = pool.reduce((sum, item) => sum + item.length, 0) / (pool.length || 1);
     const big = avgLen > 12;
+    // A pool of bare letters (A, B, C…) doesn't need a full-width box each —
+    // stacked, ten of them push the map right off the screen.
+    const compact = avgLen <= 3;
     let html = "";
     if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
-    html += `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:6px;">`;
+    // The map has to be readable at the same time as the questions it labels,
+    // so it sits alongside them and stays put while the list scrolls. Putting
+    // it underneath meant scrolling up and down for every single answer.
+    html += `<div class="matching-layout">`;
+    html += `<div class="matching-side">`;
     html += `<div class="people-list">`;
     (block.slots || []).forEach((slot) => {
       html += `<div class="people-row ${big ? "big-row" : ""}"><span class="pname">${slot.num}. ${escapeHtml(slot.label)}</span>${dropSlotHTML(slot.num, big)}</div>`;
     });
     html += `</div><div><div style="font-weight:bold;font-size:13px;margin-bottom:8px;">Options</div>`;
-    html += dragPoolHTML(poolId, pool, big);
+    html += dragPoolHTML(poolId, pool, big, compact);
     html += `</div></div>`;
     if (block.image_url) {
-      html += `<div class="map-ref-wrap"><img src="${escapeHtml(block.image_url)}" alt="Reference image"><div class="map-caption">Reference image — click to enlarge</div></div>`;
+      html += `<div class="matching-map"><img class="zoomable" src="${escapeHtml(block.image_url)}" alt="Map for these questions"><div class="map-caption">Click to enlarge</div></div>`;
     }
+    html += `</div>`;
     return html;
   }
 
@@ -1439,6 +1483,7 @@ editor or linter can actually parse it and surface real mistakes.
       else if (block.type === "mcq") html += renderMcqBlock(block);
       else if (block.type === "multi_mcq") html += renderMultiMcqBlock(block);
       else if (block.type === "matching") html += renderMatchingBlock(block, `pool-p${part.part_number}-b${idx}`);
+      if (block.type !== "matching" && block.image_url) html += blockImageHTML(block);
     });
     return html;
   }
