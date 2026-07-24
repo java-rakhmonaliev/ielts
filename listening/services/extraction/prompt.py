@@ -70,6 +70,9 @@ Output this exact JSON shape and nothing else:
       "blocks": [
         {{"type": "note", "instructions": "<or empty string>", "title": "<sub-section heading or empty string>",
          "rows": ["<line with a {{{{N}}}} token for every blank in it>", "..."]}},
+        {{"type": "multi_mcq", "instructions": "Choose TWO letters, A-E.", "title": "<heading or empty string>",
+         "text": "<the single question stem>", "options": ["<option A>", "<option B>", "..."],
+         "nums": [11, 12]}},
         {{"type": "mcq", "instructions": "<or empty string>", "title": "<section heading or empty string>",
          "questions": [{{"num": 11, "text": "<question stem>", "options": ["...", "...", "..."]}}]}},
         {{"type": "table", "instructions": "<or empty string>", "title": "<table heading or empty string>",
@@ -90,6 +93,12 @@ Rules that matter:
   as a string key.
 - For "mcq" answers, store the option letter (a, b, c, ...) as printed in reading
   order — lowercase, matching the option's zero-based position (a = first option).
+- CHOOSE TWO / THREE: when one question tells the candidate to pick more than one
+  letter ("Choose TWO letters", "Which THREE ..."), emit a SINGLE "multi_mcq"
+  block — never one "mcq" question per mark, and never repeat the stem. Put the
+  shared stem in `text`, the shared options in `options`, and every question
+  number the instruction covers in `nums` (e.g. [11, 12] for "Questions 11 and
+  12"). Give one answer_key entry per number, each a distinct correct letter.
 - For "matching" answers, prefer the option text copied verbatim from that
   block's own `pool` (same casing, same punctuation) — never a paraphrase, and
   never text belonging to a different block's pool. If the answer key prints only

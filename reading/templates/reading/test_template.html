@@ -241,6 +241,12 @@
   ul.notes-bullets li{margin:2px 0;}
   ul.notes-bullets li::marker{color:var(--accent);}
 
+
+  /* Choose TWO/THREE (checkbox) */
+  .mc-choose{font-size:13px;color:var(--muted);margin:4px 0 8px;}
+  .mc-question.multi .mc-opts label{display:flex;align-items:flex-start;gap:8px;}
+  .mc-question.multi .mc-opts input[type=checkbox]{margin-top:3px;flex-shrink:0;}
+
   /* ---------------- TABLE-COMPLETION ---------------- */
   .table-wrap{overflow-x:auto;margin:10px 0 18px;}
   table.q-table{
@@ -981,6 +987,7 @@ listening template for the rationale.
       return nums;
     }
     if (block.type === "mcq") return (block.questions || []).map((q) => q.num);
+    if (block.type === "multi_mcq") return (block.nums || []).filter((n) => typeof n === "number");
     if (block.type === "matching") return (block.slots || []).map((s) => s.num);
     return [];
   }
@@ -999,6 +1006,35 @@ listening template for the rationale.
     testSections.flatMap((s) => s.blocks.flatMap(blockQuestionNumbers))
   )].sort((a, b) => a - b);
   const isFullLength = allQuestionNums.length === TOTAL_QUESTIONS;
+
+  // ---- Choose TWO/THREE (multi_mcq) grouping ----
+  // A choose-N question awards one mark per number but is answered as a single
+  // set of letters, so it is scored by set membership — order never matters.
+  const MULTI_GROUPS = [];
+  const MULTI_NUM_TO_GROUP = {};
+  (TEST_DATA.parts || TEST_DATA.sections || []).forEach((c) => {
+    (c.blocks || []).forEach((b) => {
+      if (b.type !== "multi_mcq") return;
+      const nums = (b.nums || []).filter((n) => typeof n === "number");
+      if (!nums.length) return;
+      MULTI_GROUPS.push(nums);
+      nums.forEach((n) => { MULTI_NUM_TO_GROUP[n] = nums; });
+    });
+  });
+
+  function letterSet(values) {
+    const out = new Set();
+    values.forEach((v) => { const n = normalize(v); if (n) out.add(n); });
+    return out;
+  }
+  const groupSelected = (nums) => letterSet(nums.map((n) => state.answers[n]));
+  const groupCorrect = (nums) => letterSet(nums.map((n) => answerKey[n]));
+  function groupMarks(nums, inScope) {
+    const want = groupCorrect(nums);
+    let hit = 0;
+    groupSelected(nums).forEach((l) => { if (want.has(l)) hit += 1; });
+    return Math.min(hit, inScope.length);
+  }
 
   // ---------------- GENERIC RENDERERS (note / mcq / matching) ----------------
   // The extractor marks the paper's own emphasis with Markdown (**bold**,
@@ -1081,6 +1117,26 @@ listening template for the rationale.
     return `<div class="mc-question"><span class="qnum">${qnum}</span> ${inlineFmt(text)}<div class="mc-opts">${optsHtml}</div></div>`;
   }
 
+  function renderMultiMcqBlock(block) {
+    const nums = (block.nums || []).filter((n) => typeof n === "number");
+    const limit = nums.length;
+    const chosen = groupSelected(nums);
+    const word = limit === 2 ? "TWO" : limit === 3 ? "THREE" : String(limit);
+    let html = "";
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
+    const label = nums.length ? `${nums[0]}\u2013${nums[nums.length - 1]}` : "";
+    html += `<div class="mc-question multi" data-mmnums="${nums.join(",")}">`;
+    html += `<span class="qnum">${label}</span> ${inlineFmt(block.text || "")}`;
+    html += `<div class="mc-choose">Choose <b>${word}</b> answers.</div>`;
+    html += `<div class="mc-opts">`;
+    (block.options || []).forEach((opt, i) => {
+      const letter = String.fromCharCode(97 + i);
+      html += `<label><input type="checkbox" value="${letter}" ${chosen.has(letter) ? "checked" : ""}> ${inlineFmt(opt)}</label>`;
+    });
+    html += `</div></div>`;
+    return html;
+  }
+
   function renderMcqBlock(block) {
     let html = "";
     if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
@@ -1152,6 +1208,7 @@ listening template for the rationale.
       if (block.type === "note") html += renderNoteBlock(block);
       else if (block.type === "table") html += renderTableBlock(block);
       else if (block.type === "mcq") html += renderMcqBlock(block);
+      else if (block.type === "multi_mcq") html += renderMultiMcqBlock(block);
       else if (block.type === "matching") html += renderMatchingBlock(block, `pool-s${section.section_number}-b${idx}`);
     });
     return html;
@@ -1183,6 +1240,23 @@ listening template for the rationale.
       r.addEventListener("change", (e) => {
         state.answers[e.target.name.replace("q", "")] = e.target.value;
         renderBottomBar();
+      });
+    });
+    // Choose TWO/THREE: one widget writes the selected letters (sorted) across
+    // the group's numbers, and blocks selecting more than allowed.
+    document.querySelectorAll("#content-area .mc-question.multi").forEach((wrap) => {
+      const nums = (wrap.dataset.mmnums || "").split(",").filter(Boolean).map(Number);
+      wrap.querySelectorAll('input[type=checkbox]').forEach((cb) => {
+        cb.addEventListener("change", (e) => {
+          let checked = [...wrap.querySelectorAll("input[type=checkbox]")].filter((b) => b.checked);
+          if (checked.length > nums.length) {
+            e.target.checked = false;
+            checked = checked.filter((b) => b !== e.target);
+          }
+          const letters = checked.map((b) => b.value).sort();
+          nums.forEach((n, i) => { state.answers[n] = letters[i] || ""; });
+          renderBottomBar();
+        });
       });
     });
     // --- Matching: drag-and-drop (desktop) + tap-to-place (touch) ---
@@ -1530,7 +1604,27 @@ listening template for the rationale.
     if (timerInterval) clearInterval(timerInterval);
     let correctCount = 0;
     let rows = "";
+    const emitted = new Set();
+    const upper = (set) => [...set].map((x) => x.toUpperCase()).sort().join(", ");
     allQuestionNums.forEach((q) => {
+      const group = MULTI_NUM_TO_GROUP[q];
+      if (group) {
+        const gid = group.join(",");
+        if (emitted.has(gid)) return;
+        emitted.add(gid);
+        const inScope = group.filter((n) => allQuestionNums.includes(n));
+        const marks = groupMarks(group, inScope);
+        correctCount += marks;
+        const chosen = groupSelected(group);
+        const label = `${group[0]}\u2013${group[group.length - 1]}`;
+        rows += `<tr>
+          <td>${label}</td>
+          <td>${chosen.size ? escapeHtml(upper(chosen)) : '<i style="color:#999;">(no answer)</i>'}</td>
+          <td>${escapeHtml(upper(groupCorrect(group)))}</td>
+          <td>${marks === inScope.length ? '<span class="ok">\u2714</span>' : '<span class="no">\u2718</span>'} ${marks}/${inScope.length} correct</td>
+        </tr>`;
+        return;
+      }
       const userAns = state.answers[q] !== undefined ? state.answers[q] : "";
       const correctAns = answerKey[q] !== undefined ? answerKey[q] : "";
       const correct = isCorrect(userAns, correctAns);
@@ -1539,7 +1633,7 @@ listening template for the rationale.
         <td>${q}</td>
         <td>${userAns ? escapeHtml(userAns) : '<i style="color:#999;">(no answer)</i>'}</td>
         <td>${escapeHtml(correctAns)}</td>
-        <td>${correct ? '<span class="ok">✔ Correct</span>' : '<span class="no">✘ Incorrect</span>'}</td>
+        <td>${correct ? '<span class="ok">\u2714 Correct</span>' : '<span class="no">\u2718 Incorrect</span>'}</td>
       </tr>`;
     });
     $("score-correct").textContent = correctCount;
@@ -1587,7 +1681,15 @@ listening template for the rationale.
   }
   function clientScore() {
     let c = 0;
+    const grouped = new Set();
+    MULTI_GROUPS.forEach((nums) => {
+      const inScope = nums.filter((n) => allQuestionNums.includes(n));
+      if (!inScope.length) return;
+      inScope.forEach((n) => grouped.add(n));
+      c += groupMarks(nums, inScope);
+    });
     allQuestionNums.forEach((q) => {
+      if (grouped.has(q)) return;
       if (isCorrect(state.answers[q], answerKey[q])) c++;
     });
     return c;

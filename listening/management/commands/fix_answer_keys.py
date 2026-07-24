@@ -19,20 +19,28 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from listening.models import ListeningTest
-from listening.services.validation import canonicalize_matching_answers as fix_listening
-from listening.services.validation import validate_extracted_data as validate_listening
+from listening.services.validation import (
+    canonicalize_matching_answers as reletter_listening,
+    canonicalize_multi_select as merge_listening,
+    validate_extracted_data as validate_listening,
+)
 from reading.models import ReadingTest
-from reading.services.validation import canonicalize_matching_answers as fix_reading
-from reading.services.validation import validate_extracted_data as validate_reading
+from reading.services.validation import (
+    canonicalize_matching_answers as reletter_reading,
+    canonicalize_multi_select as merge_reading,
+    validate_extracted_data as validate_reading,
+)
 
 TARGETS = (
-    (ListeningTest, fix_listening, validate_listening, "LISTENING_TOTAL_QUESTIONS", "Listening"),
-    (ReadingTest, fix_reading, validate_reading, "READING_TOTAL_QUESTIONS", "Reading"),
+    (ListeningTest, merge_listening, reletter_listening, validate_listening,
+     "LISTENING_TOTAL_QUESTIONS", "Listening"),
+    (ReadingTest, merge_reading, reletter_reading, validate_reading,
+     "READING_TOTAL_QUESTIONS", "Reading"),
 )
 
 
 class Command(BaseCommand):
-    help = "Convert lettered matching answers to their option text on existing tests."
+    help = "Repair existing tests: merge split choose-N blocks and reletter matching answers."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -50,20 +58,28 @@ class Command(BaseCommand):
         apply_changes = options["apply"]
         revalidate = options["revalidate"]
         rewritten = 0
+        merged = 0
         refreshed = 0
 
-        for model, fixer, validator, total_setting, label in TARGETS:
+        for model, merger, reletter, validator, total_setting, label in TARGETS:
             total = getattr(settings, total_setting)
             for test in model.objects.exclude(extracted_data=None):
-                data, fixed = fixer(test.extracted_data)
+                # Merge split choose-N first, then reletter matching answers —
+                # both feed the fresh validation below.
+                data, blocks_merged = merger(test.extracted_data)
+                data, fixed = reletter(data)
 
                 fresh_errors = validator(data, total)
                 stored_errors = test.validation_errors or []
                 stale = revalidate and fresh_errors != stored_errors
+                changed = fixed or blocks_merged
 
-                if not fixed and not stale:
+                if not changed and not stale:
                     continue
 
+                if blocks_merged:
+                    merged += blocks_merged
+                    self.stdout.write(f"  {label} '{test.title}': {blocks_merged} choose-N block(s) merged")
                 if fixed:
                     rewritten += fixed
                     self.stdout.write(f"  {label} '{test.title}': {fixed} answer(s) relettered")
@@ -82,8 +98,8 @@ class Command(BaseCommand):
                 # stale one behind keeps blocking Generate.
                 test.validation_errors = fresh_errors
                 fields = ["extracted_data", "validation_errors"]
-                if fixed and test.generated_html:
-                    # The stored file still has the old key baked in.
+                if changed and test.generated_html:
+                    # The stored file still has the old structure baked in.
                     test.generated_html = None
                     fields.append("generated_html")
                     if test.status == model.Status.GENERATED:
@@ -91,11 +107,14 @@ class Command(BaseCommand):
                         fields.append("status")
                 test.save(update_fields=fields)
 
-        if not rewritten and not refreshed:
-            self.stdout.write(self.style.SUCCESS("Nothing to do — no lettered answers or stale errors."))
+        if not rewritten and not merged and not refreshed:
+            self.stdout.write(self.style.SUCCESS("Nothing to do — no changes needed."))
             return
 
-        summary = f"{rewritten} answer(s) relettered, {refreshed} test(s) re-validated"
+        summary = (
+            f"{merged} choose-N block(s) merged, {rewritten} answer(s) relettered, "
+            f"{refreshed} test(s) re-validated"
+        )
         if apply_changes:
             self.stdout.write(self.style.SUCCESS(f"{summary}. Re-generate the affected tests."))
         else:

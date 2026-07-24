@@ -406,3 +406,36 @@ class ExamFlowGuardTests(TestCase):
         back/forward cache and the redirect above never runs."""
         r = self.client.get(reverse("exams:listening", args=[self.session.id]))
         self.assertIn("no-store", r["Cache-Control"])
+
+
+class ChooseTwoScoringTests(TestCase):
+    """'Choose TWO/THREE' questions are scored as a set — the right letters in
+    any order earn full marks. Previously a swap scored zero."""
+
+    def _data(self):
+        return {
+            "parts": [{"part_number": 3, "blocks": [{
+                "type": "multi_mcq", "text": "In which TWO areas...",
+                "options": ["a", "b", "c", "d", "e"], "nums": [11, 12],
+            }]}],
+            "answer_key": {"11": "c", "12": "e"},
+        }
+
+    def test_right_letters_in_wrong_slots_still_full_marks(self):
+        data = self._data()
+        self.assertEqual(score_answers(data, {"11": "c", "12": "e"}), (2, 2))
+        self.assertEqual(score_answers(data, {"11": "e", "12": "c"}), (2, 2))  # the old bug
+
+    def test_one_correct_one_wrong_is_one_mark(self):
+        self.assertEqual(score_answers(self._data(), {"11": "c", "12": "x"}), (1, 2))
+        # A wrong letter that sorts before a correct one must still credit the correct.
+        self.assertEqual(score_answers(self._data(), {"11": "e", "12": "x"}), (1, 2))
+
+    def test_only_one_selected(self):
+        self.assertEqual(score_answers(self._data(), {"11": "e"}), (1, 2))
+
+    def test_both_wrong(self):
+        self.assertEqual(score_answers(self._data(), {"11": "a", "12": "b"}), (0, 2))
+
+    def test_partial_drill_scope(self):
+        self.assertEqual(score_answers(self._data(), {"11": "e", "12": "c"}, include_nums=[11, 12]), (2, 2))

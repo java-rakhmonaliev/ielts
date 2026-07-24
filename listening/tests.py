@@ -12,7 +12,11 @@ from django.utils import timezone
 from django.urls import reverse
 
 from .services.html_generator import GenerationError, generate_html
-from .services.validation import canonicalize_matching_answers, validate_extracted_data
+from .services.validation import (
+    canonicalize_matching_answers,
+    canonicalize_multi_select,
+    validate_extracted_data,
+)
 from exams.services.scoring import is_correct
 from .models import ListeningMapImage, ListeningTest
 
@@ -705,3 +709,52 @@ class FixAnswerKeysCommandTests(TestCase):
         call_command("fix_answer_keys", stdout=StringIO())
         test.refresh_from_db()
         self.assertEqual(test.extracted_data["answer_key"]["1"], "B")
+
+
+class MultiSelectConversionTests(TestCase):
+    """A split choose-N (repeated stem, one mcq question per mark) must collapse
+    into a single multi_mcq block that scores as a set."""
+
+    def _split_block_test(self):
+        data = {
+            "parts": [{"part_number": 1, "blocks": [
+                {"type": "mcq", "instructions": "Choose TWO letters, A-E.", "title": "Q1 and 2",
+                 "questions": [
+                    {"num": 1, "text": "In which TWO areas?", "options": ["a", "b", "c", "d", "e"]},
+                    {"num": 2, "text": "In which TWO areas?", "options": ["a", "b", "c", "d", "e"]},
+                 ]},
+                {"type": "mcq", "instructions": "Choose A, B or C.", "questions": [
+                    {"num": 3, "text": "Distinct stem", "options": ["a", "b", "c"]},
+                ]},
+            ]}],
+            "answer_key": {"1": "c", "2": "e", "3": "a"},
+        }
+        return data
+
+    def test_repeated_stem_block_becomes_multi_mcq(self):
+        data, merged = canonicalize_multi_select(self._split_block_test())
+        self.assertEqual(merged, 1)
+        block = data["parts"][0]["blocks"][0]
+        self.assertEqual(block["type"], "multi_mcq")
+        self.assertEqual(block["nums"], [1, 2])
+        self.assertNotIn("questions", block)
+
+    def test_genuine_single_answer_block_is_left_alone(self):
+        data, _ = canonicalize_multi_select(self._split_block_test())
+        self.assertEqual(data["parts"][0]["blocks"][1]["type"], "mcq")
+
+    def test_merged_block_validates(self):
+        data, _ = canonicalize_multi_select(self._split_block_test())
+        self.assertEqual(validate_extracted_data(data, total_questions=3), [])
+
+    def test_merged_block_renders_as_checkboxes(self):
+        data, _ = canonicalize_multi_select(self._split_block_test())
+        test = ListeningTest(
+            title="MM", password="p",
+            audio_file=SimpleUploadedFile("a.mp3", b"x", content_type="audio/mpeg"),
+            extracted_data=data,
+        )
+        test.slug = test._unique_slug()
+        html = generate_html(test)
+        self.assertIn('"type": "multi_mcq"', html.replace('"type":"multi_mcq"', '"type": "multi_mcq"'))
+        self.assertIn("renderMultiMcqBlock", html)

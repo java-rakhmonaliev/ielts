@@ -68,4 +68,4 @@ every block in a same-instruction run (like several note sub-sections)
 is harmless but unnecessary.
 """
 
-BLOCK_TYPES = ("note", "mcq", "matching", "table")
+BLOCK_TYPES = ("note", "mcq", "matching", "table", "multi_mcq")

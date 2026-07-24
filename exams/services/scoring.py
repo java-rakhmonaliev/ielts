@@ -82,19 +82,67 @@ def question_numbers(extracted_data):
     return sorted(nums)
 
 
+def _iter_blocks(extracted_data):
+    for container in (extracted_data.get("parts") or []) + (extracted_data.get("sections") or []):
+        for block in container.get("blocks") or []:
+            yield block
+
+
+def multi_select_groups(extracted_data):
+    """Question numbers that belong to one 'choose TWO/THREE' block.
+
+    Returns a list of number-lists, one per multi_mcq block. These are scored as
+    a set — a candidate earns a mark for each correct letter they picked,
+    regardless of which slot it landed in — so the order they were chosen in
+    never matters.
+    """
+    groups = []
+    for block in _iter_blocks(extracted_data or {}):
+        if block.get("type") == "multi_mcq":
+            nums = [n for n in (block.get("nums") or []) if isinstance(n, int)]
+            if nums:
+                groups.append(nums)
+    return groups
+
+
+def _letter_set(values):
+    """Normalised, de-duplicated, non-empty letters from an iterable."""
+    return {normalize(v) for v in values if normalize(v)}
+
+
 def score_answers(extracted_data, answers, include_nums=None):
     """Return (correct_count, total) for `answers` against the stored key.
 
     answers: dict of {question_number(str or int): student_answer}.
     include_nums: optional iterable limiting which questions count (for a
         partial practice drill). Defaults to every question in the answer_key.
+
+    'Choose TWO/THREE' questions (multi_mcq) are scored as a set: one mark per
+    correct letter selected, so identifying the right options in any order earns
+    full marks. Every other question is scored individually.
     """
-    answer_key = (extracted_data or {}).get("answer_key") or {}
+    extracted_data = extracted_data or {}
+    answer_key = extracted_data.get("answer_key") or {}
     answers = answers or {}
     nums = list(include_nums) if include_nums is not None else question_numbers(extracted_data)
+    numset = set(nums)
+
     correct = 0
+    grouped = set()
+    for group in multi_select_groups(extracted_data):
+        in_scope = [n for n in group if n in numset]
+        if not in_scope:
+            continue
+        grouped.update(in_scope)
+        # The whole block's letters (marks are fungible across the group), but
+        # only count as many as are actually in scope for a partial drill.
+        want = _letter_set(answer_key.get(str(n)) for n in group)
+        got = _letter_set(answers.get(str(n), answers.get(n)) for n in group)
+        correct += min(len(want & got), len(in_scope))
+
     for n in nums:
-        key = str(n)
-        if is_correct(answers.get(key, answers.get(n)), answer_key.get(key)):
+        if n in grouped:
+            continue
+        if is_correct(answers.get(str(n), answers.get(n)), answer_key.get(str(n))):
             correct += 1
     return correct, len(nums)

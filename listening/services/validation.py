@@ -62,6 +62,10 @@ def validate_extracted_data(data, total_questions):
                 errors.extend(
                     _validate_matching_answers(part_number, block, answer_key)
                 )
+            if block_type == "multi_mcq":
+                errors.extend(
+                    _validate_multi_mcq(part_number, block, answer_key, "Part")
+                )
 
     for num, locations in question_locations.items():
         if len(locations) > 1:
@@ -97,6 +101,8 @@ def _question_numbers_in_block(block_type, block):
         return nums
     if block_type == "mcq":
         return [q.get("num") for q in block.get("questions") or [] if "num" in q]
+    if block_type == "multi_mcq":
+        return [n for n in block.get("nums") or [] if isinstance(n, int)]
     if block_type == "matching":
         return [s.get("num") for s in block.get("slots") or [] if "num" in s]
     if block_type == "table":
@@ -169,3 +175,71 @@ def canonicalize_matching_answers(data):
                     answer_key[key] = pool[index]
                     fixed += 1
     return data, fixed
+
+
+def _validate_multi_mcq(container_number, block, answer_key, label):
+    """Each 'choose TWO/THREE' number needs a key letter that indexes a real
+    option, and the correct letters must be distinct — two identical letters
+    would silently mean the block only has one right answer."""
+    errors = []
+    nums = [n for n in block.get("nums") or [] if isinstance(n, int)]
+    options = block.get("options") or []
+    seen = {}
+    for num in nums:
+        answer = answer_key.get(str(num))
+        if answer is None:
+            continue  # missing-key already reported generically
+        letter = str(answer).strip().lower()
+        index = ord(letter) - ord("a") if len(letter) == 1 and letter.isalpha() else -1
+        if not (0 <= index < len(options)):
+            errors.append(
+                f"{label} {container_number}, question {num}: answer_key value "
+                f"'{answer}' is not one of this block's {len(options)} options (A-{chr(ord('A') + len(options) - 1)})."
+            )
+        elif letter in seen:
+            errors.append(
+                f"{label} {container_number}, question {num}: answer_key letter '{answer}' "
+                f"is repeated (also question {seen[letter]}) — the correct answers must differ."
+            )
+        else:
+            seen[letter] = num
+    return errors
+
+
+def canonicalize_multi_select(data):
+    """Merge a split 'choose TWO/THREE' block into one multi_mcq block.
+
+    A choose-N question was extracted as N separate mcq questions that repeat the
+    same stem and options — one per mark. Scored as independent single-answer
+    questions, order matters: a candidate who picks the right letters in the
+    'wrong' slots is marked wrong. Collapsing them into a multi_mcq block (scored
+    as a set) fixes that.
+
+    Only a block whose every question shares the identical stem and options is
+    converted — that is the unmistakable signature of a choose-N. A normal
+    single-answer block has a distinct stem per question and is left alone.
+
+    Returns (data, number_of_blocks_converted).
+    """
+    converted = 0
+    for container in (data.get("parts") or []) + (data.get("sections") or []):
+        for block in container.get("blocks") or []:
+            if block.get("type") != "mcq":
+                continue
+            questions = block.get("questions") or []
+            if len(questions) < 2:
+                continue
+            first = questions[0]
+            same = all(
+                q.get("text") == first.get("text") and q.get("options") == first.get("options")
+                for q in questions
+            )
+            if not same:
+                continue
+            block["type"] = "multi_mcq"
+            block["text"] = first.get("text", "")
+            block["options"] = first.get("options") or []
+            block["nums"] = [q.get("num") for q in questions if isinstance(q.get("num"), int)]
+            block.pop("questions", None)
+            converted += 1
+    return data, converted
