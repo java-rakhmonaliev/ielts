@@ -8,6 +8,11 @@ Caddy (HTTPS)  →  gunicorn (Django)  →  Postgres (container)
 ```
 
 - **Cost:** ~$0 for the first year (free-tier `t3.micro`), then ~$10–15/mo.
+  Running `t3.small` (~$15/mo) instead: `t3.micro`'s 1 GB swaps at idle, and an
+  out-of-memory worker kill is what a mid-exam 500 looks like. Throughput is not
+  the reason — a measured exam page renders in 4–6 ms, and even `t3.micro`
+  served 100 concurrent requests without an error. Memory headroom is.
+  `GUNICORN_WORKERS=3` in `/opt/app/.env` uses that headroom.
 - **Scale:** comfortable for one class (≤ ~40 concurrent students).
 - **Infra:** Terraform. **Deploys:** GitHub Actions on push to `main`.
 
@@ -76,15 +81,39 @@ it outside exam windows).
 
 ## Backups
 
-The database lives in a container volume. Add a nightly dump to S3 (cron on the box):
+The database lives in a container volume — the one thing on the box that isn't
+reproducible. Everything else (media, images, audio) is already in S3.
+
+`deploy/backup-db.sh` dumps Postgres, checks the archive is intact and complete
+before trusting it, uploads it to `s3://<media bucket>/backups/`, and keeps the
+last 14 days on disk as a fast restore path. Install it once:
 
 ```bash
-# crontab -e
-0 3 * * * cd /opt/app && docker compose exec -T db pg_dump -U ielts ielts | gzip | \
-  aws s3 cp - s3://YOUR_BUCKET/backups/db-$(date +\%F).sql.gz
+scp deploy/backup-db.sh ubuntu@<ip>:/tmp/ && ssh ubuntu@<ip> '
+  sudo mv /tmp/backup-db.sh /opt/app/backup-db.sh
+  sudo chmod +x /opt/app/backup-db.sh && sudo chown ubuntu:ubuntu /opt/app/backup-db.sh
+  sudo mkdir -p /var/backups/ielts && sudo chown ubuntu:ubuntu /var/backups/ielts
+  (crontab -l 2>/dev/null | grep -v backup-db.sh
+   echo "0 3 * * * /opt/app/backup-db.sh >> /var/log/ielts-backup.log 2>&1") | crontab -
+  /opt/app/backup-db.sh   # run once now, so you know it works
+'
 ```
 
-Media already lives in S3 (durable). Consider enabling EBS snapshots too.
+It uploads through the `web` container's boto3 and the instance role rather than
+the AWS CLI, which has no installation candidate on this Ubuntu release.
+
+Restore:
+
+```bash
+gzcat db-YYYY-MM-DD-HHMM.sql.gz | \
+  docker compose exec -T db psql -U "$POSTGRES_USER" "$POSTGRES_DB"
+```
+
+The `backups/` prefix is **not** in the bucket's public-read policy and must
+stay that way — a dump contains every answer key and every student's results.
+Verify with `curl -o /dev/null -w '%{http_code}' <url>`: it must return 403.
+
+Consider EBS snapshots as a second line.
 
 ## Point a real domain at it (removes the cert warning)
 
