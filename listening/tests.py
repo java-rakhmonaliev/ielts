@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from unittest.mock import patch
 from io import StringIO
@@ -197,10 +198,28 @@ class HtmlGenerationTests(TestCase):
         html = generate_html(test, session=session)
 
         self.assertNotIn('"answer_key"', html)
+        # Search the page's own data (the wk-config JSON), not the whole file:
+        # the embedded webfont blobs are ~225 KB of base64 that will contain any
+        # short digit string by chance, so a raw substring check false-positives.
+        # A leaked key would be in this data block, which is what matters.
+        config = re.search(
+            r'<script id="wk-config"[^>]*>(.*?)</script>', html, re.S
+        ).group(1)
         # The gap-fill answers exist only in the key (unlike an MCQ option,
-        # which is legitimately visible), so none may survive in the page.
+        # which is legitimately visible), so none may survive in the page data.
         for answer in ("September", "835", "river"):
-            self.assertNotIn(answer, html)
+            self.assertNotIn(answer, config)
+
+    def test_fonts_are_embedded_not_fetched_from_google(self):
+        """A generated paper must not depend on a third-party font host — a
+        blocked or slow request there stalls the styled render at exam start,
+        and a downloaded file wouldn't render offline. The fonts ship inside
+        the page as data URIs instead."""
+        html = generate_html(self._build_test())
+        self.assertNotIn("fonts.googleapis.com", html)
+        self.assertNotIn("fonts.gstatic.com", html)
+        self.assertIn("@font-face", html)
+        self.assertIn("data:font/woff2;base64,", html)
 
     def test_answer_key_kept_for_standalone_and_instant_feedback_modes(self):
         test = self._build_test()
