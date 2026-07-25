@@ -1896,6 +1896,31 @@ listening template for the rationale.
     return [start, end];
   }
 
+  // A highlight stays inside the block it began in — the paragraph, matching
+  // row, list item or table cell — so dragging a little past the end of a line
+  // can't spill the highlight onto the next line's first word or question
+  // number. Inline spans (bold, the "18." label) aren't boundaries, so
+  // highlighting across bold within one line still works.
+  function hlBlockOf(node) {
+    let el = node && node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    const root = $("content-area");
+    while (el && el !== root) {
+      const disp = getComputedStyle(el).display;
+      if (disp && !disp.startsWith("inline")) return el;
+      el = el.parentElement;
+    }
+    return root;
+  }
+  function hlBlockRange(block) {
+    let pos = 0, start = -1, end = -1;
+    for (const node of hlTextNodes()) {
+      const len = node.nodeValue.length;
+      if (block.contains(node)) { if (start < 0) start = pos; end = pos + len; }
+      pos += len;
+    }
+    return [start, end];
+  }
+
   // Every text node the span touches, with the slice of it that is covered.
   function hlSlices(start, end) {
     const slices = [];
@@ -1975,6 +2000,10 @@ listening template for the rationale.
     if (from === null || to === null) return;
     if (from > to) { const swap = from; from = to; to = swap; }
     [from, to] = hlSnapToWords(flat, from, to);
+    // Keep the highlight inside the block the selection started in.
+    const [bStart, bEnd] = hlBlockRange(hlBlockOf(range.startContainer));
+    if (bStart >= 0) { from = Math.max(from, bStart); to = Math.min(to, bEnd); }
+    while (to > from && !HL_WORD_CHAR.test(flat[to - 1])) to--;
     if (!(to > from)) return;
     const selectedText = flat.slice(from, to);
 
