@@ -221,6 +221,20 @@ class HtmlGenerationTests(TestCase):
         self.assertNotIn('"dragstart"].forEach', html)
         self.assertIn('closest(".drag-item")', html)
 
+    def test_pooled_questions_answered_by_typing_a_letter_not_dragging(self):
+        """Matching / word-list questions used to be answered by dragging, which
+        fought with text-highlighting. They're now answered by typing the option
+        letter into a gap-fill box (case-insensitive; scoring already reduces any
+        answer to its letter), so nothing is draggable and highlighting is free."""
+        html = generate_html(self._build_test())
+        # pooled blanks render a letter box, and the matching block builds a
+        # non-draggable lettered legend instead of a drag pool.
+        self.assertIn("blank blank-letter", html)
+        self.assertIn("pooled ? letterBlank(qnum)", html)
+        self.assertIn("Write the correct letter in each box.", html)
+        # the matching slots no longer render drop targets
+        self.assertNotIn("dropSlotHTML(slot.num", html)
+
     def test_theme_toggle_replaces_old_three_way_contrast(self):
         """The old bw/wb/yb contrast switch was replaced by a clean Light/Dark
         theme. The page must expose the two-way toggle and carry none of the

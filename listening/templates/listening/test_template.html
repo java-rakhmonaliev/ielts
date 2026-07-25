@@ -362,9 +362,23 @@
     font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
     color:var(--muted);margin-bottom:10px;
   }
-  .word-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .word-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;}
   .word-bank-grid .drag-item{display:flex;align-items:center;gap:8px;}
   .wb-letter{font-weight:700;font-size:12px;color:var(--accent);min-width:14px;}
+  /* Non-draggable lettered legend: options are answered by typing the letter,
+     so the pool is a reference list, not a set of chips. */
+  .wb-option{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.45;}
+  .wb-option .wb-letter{min-width:16px;}
+  /* Single-column legend used beside a matching diagram, where width is tight. */
+  .word-bank.column{margin-top:0;min-width:180px;}
+  .word-bank.column .word-bank-grid{grid-template-columns:1fr;}
+  /* Letter box: a gap-fill blank sized for a single option letter, typed in
+     any case. Replaces the old drag-and-drop slot so highlighting never has to
+     compete with a drag gesture. */
+  input.blank.blank-letter{
+    width:48px;text-align:center;text-transform:uppercase;
+    font-weight:600;letter-spacing:0.04em;
+  }
   .people-list{display:flex;flex-direction:column;gap:16px;}
   .people-row{display:flex;align-items:center;gap:10px;}
   .people-row .pname{width:220px;font-size:13px;}
@@ -1565,14 +1579,45 @@ editor or linter can actually parse it and surface real mistakes.
     return `<input class="blank" data-q="${qnum}" value="${escapeHtml(val)}" placeholder="${qnum}">`;
   }
 
-  // `pooled` blocks answer their blanks by dragging a word out of a printed
-  // option box rather than by typing, so their blanks are drop targets.
+  // A blank that takes the option's letter (A, B, C…). Any case is accepted —
+  // scoring reduces it to the letter — and the full word works too. This is how
+  // matching / classification / word-list questions are answered now: by typing
+  // the letter, not dragging, so text can always be highlighted freely.
+  function letterBlank(qnum) {
+    const val = state.answers[qnum] || "";
+    return `<input class="blank blank-letter" data-q="${qnum}" value="${escapeHtml(val)}"` +
+      ` placeholder="${qnum}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="18">`;
+  }
+
+  // The paper's lettered option box, shown as a reference list. The candidate
+  // reads the letter and types it into the matching blank.
+  function optionLegendHTML(items, heading, column) {
+    const rows = items.map((item, idx) => {
+      const letter = String.fromCharCode(65 + idx);
+      const text = String(item === null || item === undefined ? "" : item);
+      // A pool of bare letters (map labels A–H) would otherwise read "A  A".
+      const same = text.trim().toUpperCase() === letter;
+      return `<div class="wb-option"><span class="wb-letter">${letter}</span>` +
+        (same ? "" : `<span class="wb-text">${inlineFmt(text)}</span>`) + `</div>`;
+    }).join("");
+    return `<div class="word-bank${column ? " column" : ""}"><div class="word-bank-title">${heading}</div>` +
+      `<div class="word-bank-grid">${rows}</div></div>`;
+  }
+
+  // "Write the letter (A–I) of the correct word in each blank."
+  function poolHeading(pool) {
+    const last = String.fromCharCode(64 + pool.length);
+    return `Write the letter (A–${last}) of the correct word in each blank.`;
+  }
+
+  // `pooled` blocks pick from a lettered option list, so their blanks take the
+  // option's letter (typed); plain blanks take free text.
   function renderRowWithBlanks(row, pooled) {
     return row.split(/(\{\{\s*\d+\s*\}\})/g).map((segment) => {
       const m = segment.match(/^\{\{\s*(\d+)\s*\}\}$/);
       if (!m) return inlineFmt(segment);
       const qnum = parseInt(m[1], 10);
-      return pooled ? dropSlotHTML(qnum, false, true) : inputBlank(qnum);
+      return pooled ? letterBlank(qnum) : inputBlank(qnum);
     }).join("");
   }
 
@@ -1599,7 +1644,7 @@ editor or linter can actually parse it and surface real mistakes.
       }).join("") + `</tr>`;
     });
     html += `</tbody></table></div>`;
-    if (pool.length) html += wordBankHTML(poolId, pool);
+    if (pool.length) html += optionLegendHTML(pool, poolHeading(pool));
     return html;
   }
 
@@ -1625,7 +1670,7 @@ editor or linter can actually parse it and surface real mistakes.
     });
     if (inList) html += `</ul>`;
     html += `</div>`;
-    if (pool.length) html += wordBankHTML(poolId, pool);
+    if (pool.length) html += optionLegendHTML(pool, poolHeading(pool));
     return html;
   }
 
@@ -1721,10 +1766,10 @@ editor or linter can actually parse it and surface real mistakes.
     html += `<div class="matching-side">`;
     html += `<div class="people-list">`;
     (block.slots || []).forEach((slot) => {
-      html += `<div class="people-row ${big ? "big-row" : ""}"><span class="pname">${slot.num}. ${escapeHtml(slot.label)}</span>${dropSlotHTML(slot.num, big)}</div>`;
+      html += `<div class="people-row ${big ? "big-row" : ""}"><span class="pname">${slot.num}. ${escapeHtml(slot.label)}</span>${letterBlank(slot.num)}</div>`;
     });
-    html += `</div><div><div style="font-weight:bold;font-size:13px;margin-bottom:8px;">Options</div>`;
-    html += dragPoolHTML(poolId, pool, big, compact);
+    html += `</div><div style="min-width:0;">`;
+    html += optionLegendHTML(pool, "Write the correct letter in each box.", true);
     html += `</div></div>`;
     if (block.image_url) {
       html += `<div class="matching-map"><img class="zoomable" src="${escapeHtml(block.image_url)}" alt="Map for these questions"><div class="map-caption">Click to enlarge</div></div>`;
