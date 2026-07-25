@@ -726,6 +726,161 @@
      open a part whose audio hasn't been started. */
   body.audio-gate-open .bottombar, body.audio-gate-open .nav-arrows{pointer-events:none;opacity:0.5;}
 
+
+  /* ============================================================
+     CRAFT & MOTION — a small design system layered on top of the
+     base styles: one radius scale, soft layered elevation, custom
+     form controls, and restrained, elegant motion. The light look
+     is preserved; this only tightens corners, weights and timing.
+     ============================================================ */
+  :root{
+    --r-xs:6px; --r-sm:8px; --r-md:11px; --r-lg:16px; --r-pill:999px;
+    --ease:cubic-bezier(.4,0,.2,1);
+    --ease-out:cubic-bezier(.16,1,.3,1);
+    --dur:.15s; --dur-md:.22s; --dur-lg:.34s;
+    --shadow-1:0 1px 2px rgba(26,22,16,.05), 0 1px 1px rgba(26,22,16,.04);
+    --shadow-2:0 6px 18px rgba(26,22,16,.10), 0 2px 6px rgba(26,22,16,.06);
+    --shadow-3:0 20px 50px rgba(26,22,16,.20), 0 8px 16px rgba(26,22,16,.10);
+    --ring:rgba(200,54,10,.30);
+  }
+  body.theme-dark{
+    --shadow-1:0 1px 2px rgba(0,0,0,.45);
+    --shadow-2:0 6px 20px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.45);
+    --shadow-3:0 24px 56px rgba(0,0,0,.65), 0 10px 20px rgba(0,0,0,.5);
+    --ring:rgba(240,112,63,.40);
+  }
+
+  /* Icons: one optical weight everywhere. */
+  .ico{stroke-width:1.7;}
+
+  /* Theme crossfade — only after first paint (body.ready), so returning
+     dark-theme users don't see the initial light→dark flip animate. */
+  body.ready{transition: background-color var(--dur-md) var(--ease), color var(--dur-md) var(--ease);}
+  body.ready :is(.topbar,.bottombar,.part-banner,.passage-pane,.questions-pane,
+    .content,.drag-item,.drop-slot,input.blank,.mc-opts input,.menu-item,
+    .option-row,.score-box,.notes-panel,.gate-card,.selection-menu,
+    .final-action-btn,.nav-arrows button,.submit-check,.icon-btn,table.q-table){
+    transition: background-color var(--dur-md) var(--ease),
+                border-color var(--dur-md) var(--ease),
+                color var(--dur-md) var(--ease),
+                box-shadow var(--dur) var(--ease);
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+
+  /* --- Radius scale, applied consistently --- */
+  .gate-card{border-radius:var(--r-lg); box-shadow:var(--shadow-2);}
+  .gate-card input[type=text], .gate-card input[type=password]{border-radius:var(--r-sm);}
+  .gate-btn, .final-action-btn, .final-action-btn.primary, .restart-btn, .play-btn{border-radius:var(--r-sm);}
+  .part-banner{border-radius:var(--r-md); box-shadow:var(--shadow-1);}
+  input.blank{border-radius:var(--r-sm);}
+  .drag-item{border-radius:var(--r-sm);}
+  .drop-slot{border-radius:var(--r-sm);}
+  .word-bank{border-radius:var(--r-md);}
+  .score-box{border-radius:var(--r-md);}
+  .note-entry{border-radius:var(--r-sm);}
+  table.q-table{border-radius:var(--r-sm); overflow:hidden;}
+  .tab-warning-card{border-radius:var(--r-lg); box-shadow:var(--shadow-3);}
+
+  /* --- Buttons: hover lift, active press, honest focus ring --- */
+  .gate-btn, .final-action-btn, .restart-btn, .play-btn, .submit-check, .nav-arrows button{
+    transition: background-color var(--dur) var(--ease),
+                box-shadow var(--dur) var(--ease),
+                transform var(--dur) var(--ease-out),
+                color var(--dur) var(--ease);
+  }
+  .gate-btn:hover, .restart-btn:hover, .final-action-btn.primary:hover{box-shadow:var(--shadow-2);}
+  .gate-btn:active, .final-action-btn:active, .restart-btn:active,
+  .play-btn:active, .submit-check:active, .nav-arrows button:active:not(:disabled){
+    transform:translateY(1px) scale(.985);
+  }
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--r-xs);}
+  button:focus:not(:focus-visible){outline:none;}
+
+  /* --- Top-bar icon buttons: circular hover pad, centred glyph --- */
+  .icon-btn{width:38px; height:38px; justify-content:center; border-radius:var(--r-pill); padding:0;}
+  .icon-btn:hover{background:var(--surface-hover);}
+  .topbar-right > span[title]{display:inline-flex; align-items:center; color:var(--muted-2);}
+
+  /* --- Nav arrows: cohesive rounded, elevated, animated --- */
+  .nav-arrows{gap:8px;}
+  .nav-arrows button{
+    width:42px; height:38px; border-radius:var(--r-sm);
+    background:var(--surface); color:var(--text); border:1px solid var(--border);
+    box-shadow:var(--shadow-1);
+  }
+  .nav-arrows button:hover:not(:disabled){background:var(--surface-hover); color:var(--text-strong); box-shadow:var(--shadow-2);}
+  .nav-arrows button:disabled{background:var(--surface); color:var(--muted-2); opacity:.5; box-shadow:none;}
+
+  .submit-check{border-radius:var(--r-sm);}
+  .submit-check:hover{background:var(--surface-hover);}
+
+  /* --- Menu / option rows: separated rounded cards --- */
+  .menu-item{border-radius:var(--r-sm); box-shadow:var(--shadow-1);}
+  .option-row{border-radius:var(--r-sm);}
+  .menu-item + .menu-item{border-top:1px solid var(--border); margin-top:8px;}
+  .option-row + .option-row{border-top:1px solid var(--border); margin-top:8px;}
+  .menu-item:hover, .option-row:hover{background:var(--surface-hover);}
+  .menu-item.danger:hover{background:var(--ielts-red); filter:brightness(1.06);}
+
+  /* --- Drag chips: tactile hover, smooth arm --- */
+  .drag-item{
+    box-shadow:var(--shadow-1);
+    transition: background-color var(--dur) var(--ease),
+                box-shadow var(--dur) var(--ease),
+                transform var(--dur) var(--ease-out),
+                border-color var(--dur) var(--ease);
+  }
+  .drag-item:hover:not(.used){box-shadow:var(--shadow-2); transform:translateY(-1px);}
+  .drag-item.armed{transform:translateY(-1px) scale(1.02); box-shadow:var(--shadow-2), 0 0 0 2px var(--accent);}
+  .drag-item.used{box-shadow:none; transform:none;}
+  .drop-slot{transition:background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease-out);}
+  .drop-slot.awaiting{animation:wk-breathe 1.6s var(--ease) infinite;}
+  .drop-slot.filled{animation:wk-pop var(--dur-md) var(--ease-out);}
+
+  /* --- Text field focus: soft accent ring --- */
+  input.blank:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--ring);}
+
+  /* --- Custom radios & checkboxes: the on-screen IELTS controls, done right --- */
+  .mc-opts input[type=radio], .mc-opts input[type=checkbox]{
+    appearance:none; -webkit-appearance:none;
+    width:18px; height:18px; margin:0 8px 0 0; flex-shrink:0;
+    border:1.5px solid var(--muted-2); background:var(--surface);
+    position:relative; cursor:pointer; vertical-align:-4px;
+    transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .mc-opts input[type=radio]{border-radius:var(--r-pill);}
+  .mc-opts input[type=checkbox]{border-radius:var(--r-xs);}
+  .mc-opts input:hover{border-color:var(--accent);}
+  .mc-opts input[type=radio]:checked{border-color:var(--accent);}
+  .mc-opts input[type=radio]:checked::after{
+    content:""; position:absolute; inset:3px; border-radius:var(--r-pill);
+    background:var(--accent); animation:wk-pop var(--dur-md) var(--ease-out);
+  }
+  .mc-opts input[type=checkbox]:checked{border-color:var(--accent); background:var(--accent);}
+  .mc-opts input[type=checkbox]:checked::after{
+    content:""; position:absolute; left:5px; top:2px; width:4px; height:8px;
+    border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+  .mc-opts input:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring);}
+  .mc-question.multi .mc-opts input[type=checkbox]{margin:2px 0 0 0;}
+  .mc-opts label{transition:color var(--dur) var(--ease);}
+  .mc-opts label:hover{color:var(--text-strong);}
+
+  /* --- Overlays & popovers: fade / rise in --- */
+  .selection-menu{border-radius:var(--r-md); box-shadow:var(--shadow-2); overflow:hidden; animation:wk-rise var(--dur-md) var(--ease-out);}
+  .menu-overlay.open{animation:wk-fade var(--dur-md) var(--ease);}
+  .map-zoom{animation:wk-fade var(--dur-md) var(--ease);}
+  .map-zoom img{animation:wk-rise var(--dur-lg) var(--ease-out);}
+  .tab-warning{animation:wk-fade var(--dur-md) var(--ease);}
+  .tab-warning-card{animation:wk-rise var(--dur-lg) var(--ease-out);}
+
+  @keyframes wk-fade{from{opacity:0;}to{opacity:1;}}
+  @keyframes wk-rise{from{opacity:0; transform:translateY(6px) scale(.98);}to{opacity:1; transform:none;}}
+  @keyframes wk-pop{0%{transform:scale(.6); opacity:.4;}60%{transform:scale(1.06);}100%{transform:scale(1); opacity:1;}}
+  @keyframes wk-breathe{0%,100%{background:var(--awaiting-bg);}50%{background:var(--accent-sub);}}
+
   @media (max-width:700px){
     .notes-panel{position:absolute;right:0;top:0;bottom:0;z-index:45;}
     .people-row{flex-direction:column;align-items:flex-start;}
@@ -2075,6 +2230,7 @@ editor or linter can actually parse it and surface real mistakes.
   try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; } catch (e) { /* ignore */ }
   applyTheme(savedTheme);
   applyTextsize(state.textsize);
+  requestAnimationFrame(() => document.body.classList.add("ready"));
 
   // ---------------- FINISH (session POST-back vs standalone results) --------
   // Submitting ends the Listening paper and moves straight on to Reading, so
