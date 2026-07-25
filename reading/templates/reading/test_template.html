@@ -887,6 +887,24 @@
     .drop-slot.big{min-width:0;width:100%;}
     .people-row .pname{width:100%;}
     .passage-pane, .questions-pane{padding:16px 14px 90px;}
+    /* 16px fields stop iOS from zooming the page in when one is focused. */
+    input.blank, .gate-card input{font-size:16px;}
+    input.blank.blank-letter{font-size:16px;width:52px;}
+    /* Tighter top bar so brand + timer + tools fit one row on a phone. */
+    .topbar{padding:10px 12px;min-height:0;gap:8px;}
+    .topbar-left{gap:8px;min-width:0;}
+    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .topbar-right{gap:10px;}
+    .ielts-logo{font-size:18px;}
+    /* Results screen: comfortable padding, scrollable review, even score tiles. */
+    .results-wrap{padding:18px 14px;}
+    .results-wrap h1{font-size:26px;}
+    .score-summary{gap:10px;margin:14px 0 20px;}
+    .score-box{flex:1 1 90px;min-width:0;padding:12px 8px;}
+    .score-box .num{font-size:26px;}
+    table.review-table{font-size:12.5px;min-width:420px;}
+    table.review-table th, table.review-table td{padding:7px 8px;}
+    .restart-btn{width:100%;padding:13px;}
   }
 </style>
 </head>
@@ -1006,10 +1024,12 @@
       <div class="score-box"><div class="num" id="score-total">{{ total_questions }}</div><div class="lbl">Total Questions</div></div>
       <div class="score-box" id="band-box"><div class="num" id="score-band">0.0</div><div class="lbl">Estimated Band</div></div>
     </div>
-    <table class="review-table">
-      <thead><tr><th style="width:60px;">Q#</th><th>Your Answer</th><th>Correct Answer</th><th style="width:70px;">Result</th></tr></thead>
-      <tbody id="review-body"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table class="review-table">
+        <thead><tr><th style="width:60px;">Q#</th><th>Your Answer</th><th>Correct Answer</th><th style="width:70px;">Result</th></tr></thead>
+        <tbody id="review-body"></tbody>
+      </table>
+    </div>
     <button class="restart-btn" id="restart-btn">Restart Test</button>
   </div>
 
@@ -2257,6 +2277,10 @@ listening template for the rationale.
 
     hide($("screen-test"));
     show($("screen-results"));
+    // Land on the score, not wherever the test was scrolled — otherwise the
+    // results look like they "opened halfway down", especially on a phone.
+    $("screen-results").scrollTop = 0;
+    window.scrollTo(0, 0);
   }
 
   // ---------------- FINISH (session POST-back vs standalone results) --------
