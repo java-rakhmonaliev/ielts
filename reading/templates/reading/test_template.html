@@ -866,44 +866,85 @@
   @keyframes wk-pop{0%{transform:scale(.6); opacity:.4;}60%{transform:scale(1.06);}100%{transform:scale(1); opacity:1;}}
   @keyframes wk-breathe{0%,100%{background:var(--awaiting-bg);}50%{background:var(--accent-sub);}}
 
+  /* Passage/questions tabs and the compact status are phone-only; hidden here. */
+  .pane-tabs{display:none;}
+  .submit-label{display:none;}
+  .part-nav-group .active-count{display:none;}
+  /* A section with no reading passage shouldn't leave an empty pane (desktop). */
+  #content-area.no-passage .passage-pane{display:none;}
+  #content-area.no-passage .questions-pane{width:100%;}
+
   @media (max-width:900px){
-    #content-area{flex-direction:column;overflow-y:auto;}
-    .passage-pane, .questions-pane{width:100%;border-right:none;}
-    .passage-pane{border-bottom:1px solid var(--border);}
+    /* The two panes don't fit side by side on a phone, so they become tabs:
+       one shows at a time and scrolls on its own. This is also what removes the
+       big blank a passage-less section used to leave at the top. */
+    #content-area{flex-direction:column; overflow:hidden;}
+    .pane-tabs{
+      display:flex; flex-shrink:0;
+      background:var(--surface); border-bottom:1px solid var(--border);
+    }
+    #content-area.no-passage .pane-tabs{display:none;}
+    .pane-tab{
+      flex:1; padding:12px 8px; border:none; background:none; cursor:pointer;
+      font-family:var(--font-body); font-size:14px; font-weight:600;
+      color:var(--muted); border-bottom:2px solid transparent;
+      transition:color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .pane-tab.active{color:var(--accent); border-bottom-color:var(--accent);}
+    .passage-pane, .questions-pane{
+      width:100%; border-right:none; flex:1 1 auto; min-height:0; overflow-y:auto;
+    }
+    #content-area.mobtab-passage .questions-pane{display:none;}
+    #content-area.mobtab-questions .passage-pane{display:none;}
+    #content-area.no-passage .passage-pane{display:none;}
+    /* The floating section arrows overlap the questions on a narrow screen. */
+    .nav-arrows{display:none;}
   }
   @media (max-width:700px){
     .notes-panel{position:absolute;right:0;top:0;bottom:0;z-index:45;}
     .people-row{flex-direction:column;align-items:flex-start;}
-    /* Keep matching, blanks and pools inside the viewport — no sideways scroll */
     input.blank{width:110px;}
-    .drag-pool, .drag-pool.wide{width:100%;}
-    .drag-pool.compact{width:auto;max-width:100%;}
-    /* No room to sit side by side — the diagram goes back under the questions. */
     .matching-layout{flex-direction:column;}
     .matching-map{position:static;width:100%;min-width:0;}
     .matching-map img{max-height:none;}
     .word-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
-    .drop-slot{max-width:100%;}
-    .drop-slot.big{min-width:0;width:100%;}
     .people-row .pname{width:100%;}
-    .passage-pane, .questions-pane{padding:16px 14px 90px;}
+    /* Nav arrows are hidden on mobile, so the panes don't need to clear them. */
+    .passage-pane, .questions-pane{padding:16px 14px 28px;}
     /* 16px fields stop iOS from zooming the page in when one is focused. */
     input.blank, .gate-card input{font-size:16px;}
     input.blank.blank-letter{font-size:16px;width:52px;}
     /* Tighter top bar so brand + timer + tools fit one row on a phone. */
     .topbar{padding:10px 12px;min-height:0;gap:8px;}
     .topbar-left{gap:8px;min-width:0;}
-    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-    .topbar-right{gap:10px;}
+    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;}
+    .topbar-right{gap:12px;}
     .ielts-logo{font-size:18px;}
-    /* Results screen: comfortable padding, scrollable review, even score tiles. */
+    /* Bottom action bar: the current section + a clear "answered" count on the
+       left, and one obvious labelled Submit button on the right — no tiny dots
+       or checkmark. */
+    .bottombar{height:auto; min-height:58px; padding:9px 12px; gap:10px;}
+    .qnum-btn{display:none;}
+    .part-nav-group:not(.active){display:none;}
+    .part-nav-group.active{flex:1; min-width:0; flex-wrap:wrap; gap:2px 8px;}
+    .part-nav-group .part-label{font-size:14px;}
+    .part-nav-group .active-count{display:block; width:100%; font-size:12px; color:var(--muted);}
+    .submit-check{
+      width:auto; height:auto; flex-shrink:0;
+      padding:12px 20px; gap:8px; border-radius:var(--r-sm);
+      background:var(--btn-bg); color:var(--btn-fg); font-size:15px; font-weight:600;
+    }
+    .submit-check .ico{width:16px;height:16px;}
+    .submit-check:hover{background:var(--btn-bg-hover);}
+    .submit-label{display:inline;}
+    /* Results screen */
     .results-wrap{padding:18px 14px;}
     .results-wrap h1{font-size:26px;}
     .score-summary{gap:10px;margin:14px 0 20px;}
     .score-box{flex:1 1 90px;min-width:0;padding:12px 8px;}
     .score-box .num{font-size:26px;}
-    table.review-table{font-size:12.5px;min-width:420px;}
-    table.review-table th, table.review-table td{padding:7px 8px;}
+    table.review-table{font-size:12px;}
+    table.review-table th, table.review-table td{padding:6px 6px;word-break:break-word;}
     .restart-btn{width:100%;padding:13px;}
   }
 </style>
@@ -1695,12 +1736,35 @@ listening template for the rationale.
   }
 
   // ---------------- SECTION NAVIGATION ----------------
+  function setMobTab(pane) {
+    const ca = $("content-area");
+    ca.classList.remove("mobtab-passage", "mobtab-questions");
+    ca.classList.add("mobtab-" + pane);
+    ca.querySelectorAll(".pane-tab").forEach((t) => t.classList.toggle("active", t.dataset.pane === pane));
+    // Reveal starts at the top of whichever pane the candidate just switched to.
+    const shown = ca.querySelector(pane === "passage" ? ".passage-pane" : ".questions-pane");
+    if (shown) shown.scrollTop = 0;
+  }
+
   function renderSection(index) {
     currentSectionIndex = index;
     const section = testSections[index];
+    // On a phone the two panes don't fit side by side, so they become tabs —
+    // and a section with no reading passage (a listening-style drill) shows no
+    // empty pane at all, which is what used to leave a big blank at the top.
+    const hasPassage = !!(section.passage_title || (section.paragraphs && section.paragraphs.length));
     $("content-area").innerHTML =
+      `<div class="pane-tabs">` +
+        `<button class="pane-tab" data-pane="passage" type="button">Passage</button>` +
+        `<button class="pane-tab" data-pane="questions" type="button">Questions</button>` +
+      `</div>` +
       `<div class="passage-pane" id="passage-pane">${renderPassagePane(section)}</div>` +
       `<div class="questions-pane" id="questions-pane">${renderQuestionsPane(section)}</div>`;
+    $("content-area").classList.toggle("no-passage", !hasPassage);
+    $("content-area").querySelectorAll(".pane-tab").forEach((t) => {
+      t.addEventListener("click", () => setMobTab(t.dataset.pane));
+    });
+    setMobTab(hasPassage ? "passage" : "questions");
     attachContentListeners();
     renderBottomBar();
     reapplyHighlights(index);
@@ -2109,7 +2173,10 @@ listening template for the rationale.
     testSections.forEach((section, idx) => {
       const [start, end] = sectionQuestionRanges[section.section_number];
       if (idx === currentSectionIndex) {
-        html += `<div class="part-nav-group"><span class="part-label active-part">Section ${section.section_number}</span>`;
+        html += `<div class="part-nav-group active"><span class="part-label active-part">Section ${section.section_number}</span>`;
+        // A compact "answered / total" that reads clearly on a phone where the
+        // per-question dots are too small to tap.
+        html += `<span class="part-count active-count">${countAnswered(section.section_number)} of ${end - start + 1} answered</span>`;
         for (let q = start; q <= end; q++) {
           const answered = state.answers[q] && String(state.answers[q]).trim() !== "";
           html += `<button class="qnum-btn ${answered ? "answered" : ""}">${q}</button>`;
@@ -2119,7 +2186,7 @@ listening template for the rationale.
         html += `<div class="part-nav-group"><span class="part-label" data-partjump="${idx}" style="cursor:pointer;">Section ${section.section_number}</span><span class="part-count">${countAnswered(section.section_number)} of ${end - start + 1}</span></div>`;
       }
     });
-    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>`;
+    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><span class="submit-label">Submit</span></button>`;
     $("bottombar").innerHTML = html;
 
     document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {

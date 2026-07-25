@@ -895,39 +895,55 @@
   @keyframes wk-pop{0%{transform:scale(.6); opacity:.4;}60%{transform:scale(1.06);}100%{transform:scale(1); opacity:1;}}
   @keyframes wk-breathe{0%,100%{background:var(--awaiting-bg);}50%{background:var(--accent-sub);}}
 
+  /* The compact status and the Submit label are phone-only; hidden here. */
+  .submit-label{display:none;}
+  .part-nav-group .active-count{display:none;}
+
   @media (max-width:700px){
     .notes-panel{position:absolute;right:0;top:0;bottom:0;z-index:45;}
     .people-row{flex-direction:column;align-items:flex-start;}
-    /* Keep matching, blanks and pools inside the viewport — no sideways scroll */
     input.blank{width:110px;}
-    .drag-pool, .drag-pool.wide{width:100%;}
-    .drag-pool.compact{width:auto;max-width:100%;}
-    /* No room to sit side by side — the map goes back under the questions. */
     .matching-layout{flex-direction:column;}
     .matching-map{position:static;width:100%;min-width:0;}
     .matching-map img{max-height:none;}
     .word-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
-    .drop-slot{max-width:100%;}
-    .drop-slot.big{min-width:0;width:100%;}
     .people-row .pname{width:100%;}
-    .content{padding:16px 14px 90px;}
+    /* Nav arrows are hidden on mobile, so the content doesn't need to clear them. */
+    .nav-arrows{display:none;}
+    .content{padding:16px 14px 28px;}
     /* 16px fields stop iOS from zooming the page in when one is focused. */
     input.blank, .gate-card input{font-size:16px;}
     input.blank.blank-letter{font-size:16px;width:52px;}
     /* Tighter top bar so brand + audio state + tools fit one row on a phone. */
     .topbar{padding:10px 12px;min-height:0;gap:8px;}
     .topbar-left{gap:8px;min-width:0;}
-    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-    .topbar-right{gap:10px;}
+    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;}
+    .topbar-right{gap:12px;}
     .ielts-logo{font-size:18px;}
-    /* Results screen: comfortable padding, scrollable review, even score tiles. */
+    /* Bottom action bar: current part + a clear "answered" count on the left,
+       one obvious labelled Submit button on the right — no tiny dots. */
+    .bottombar{height:auto; min-height:58px; padding:9px 12px; gap:10px;}
+    .qnum-btn{display:none;}
+    .part-nav-group:not(.active){display:none;}
+    .part-nav-group.active{flex:1; min-width:0; flex-wrap:wrap; gap:2px 8px;}
+    .part-nav-group .part-label{font-size:14px;}
+    .part-nav-group .active-count{display:block; width:100%; font-size:12px; color:var(--muted);}
+    .submit-check{
+      width:auto; height:auto; flex-shrink:0;
+      padding:12px 20px; gap:8px; border-radius:var(--r-sm);
+      background:var(--btn-bg); color:var(--btn-fg); font-size:15px; font-weight:600;
+    }
+    .submit-check .ico{width:16px;height:16px;}
+    .submit-check:hover{background:var(--btn-bg-hover);}
+    .submit-label{display:inline;}
+    /* Results screen */
     .results-wrap{padding:18px 14px;}
     .results-wrap h1{font-size:26px;}
     .score-summary{gap:10px;margin:14px 0 20px;}
     .score-box{flex:1 1 90px;min-width:0;padding:12px 8px;}
     .score-box .num{font-size:26px;}
-    table.review-table{font-size:12.5px;min-width:420px;}
-    table.review-table th, table.review-table td{padding:7px 8px;}
+    table.review-table{font-size:12px;}
+    table.review-table th, table.review-table td{padding:6px 6px;word-break:break-word;}
     .restart-btn{width:100%;padding:13px;}
   }
 </style>
@@ -2243,7 +2259,10 @@ editor or linter can actually parse it and surface real mistakes.
     testParts.forEach((part, idx) => {
       const [start, end] = partQuestionRanges[part.part_number];
       if (idx === currentPartIndex) {
-        html += `<div class="part-nav-group"><span class="part-label active-part">Part ${part.part_number}</span>`;
+        html += `<div class="part-nav-group active"><span class="part-label active-part">Part ${part.part_number}</span>`;
+        // A compact "answered / total" that reads clearly on a phone where the
+        // per-question dots are too small to tap.
+        html += `<span class="part-count active-count">${countAnswered(part.part_number)} of ${end - start + 1} answered</span>`;
         for (let q = start; q <= end; q++) {
           const answered = state.answers[q] && String(state.answers[q]).trim() !== "";
           html += `<button class="qnum-btn ${answered ? "answered" : ""}">${q}</button>`;
@@ -2253,7 +2272,7 @@ editor or linter can actually parse it and surface real mistakes.
         html += `<div class="part-nav-group"><span class="part-label" data-partjump="${idx}" style="cursor:pointer;">Part ${part.part_number}</span><span class="part-count">${countAnswered(part.part_number)} of ${end - start + 1}</span></div>`;
       }
     });
-    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>`;
+    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><span class="submit-label">Submit</span></button>`;
     $("bottombar").innerHTML = html;
 
     document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {
