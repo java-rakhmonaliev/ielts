@@ -617,7 +617,16 @@
   .final-action-btn.primary{background:var(--btn-bg);color:var(--btn-fg);}
   .final-action-btn.primary:hover{background:var(--btn-bg-hover);}
 
-  /* results screen */
+  /* results screen — always rendered in light mode (the score sheet reads
+     cleanest on paper-white regardless of the test's theme), so it pins the
+     light token values even under body.theme-dark. */
+  #screen-results{
+    --paper:#F7F6F2; --surface:#FFFFFF; --surface-2:#EFEDE7; --surface-3:#F0F0F0;
+    --bg-panel:#EFEDE7; --text:#1A1917; --text-strong:#111111; --muted:#6B6760;
+    --muted-2:#8F8B83; --border:#D9D6CE; --accent:#C8360A; --ielts-red:#C8360A;
+    --ok:#1A8A3D; --btn-bg:#111111; --btn-fg:#FFFFFF; --btn-bg-hover:#000000;
+    color-scheme:light; background:var(--paper); color:var(--text);
+  }
   .results-wrap{padding:30px 40px;overflow-y:auto;height:100%;}
   .results-wrap h1{font-family:var(--font-display);font-weight:400;color:var(--text);font-size:32px;margin-bottom:4px;}
   .score-summary{
@@ -866,10 +875,21 @@
   @keyframes wk-pop{0%{transform:scale(.6); opacity:.4;}60%{transform:scale(1.06);}100%{transform:scale(1); opacity:1;}}
   @keyframes wk-breathe{0%,100%{background:var(--awaiting-bg);}50%{background:var(--accent-sub);}}
 
-  /* Passage/questions tabs and the compact status are phone-only; hidden here. */
+  /* Passage/questions tabs, the phone section-nav and the Submit label are
+     phone-only; hidden on desktop. */
   .pane-tabs{display:none;}
   .submit-label{display:none;}
-  .part-nav-group .active-count{display:none;}
+  .mob-nav{display:none;}
+  .mob-arrow{
+    flex-shrink:0; width:40px; height:40px; display:inline-flex;
+    align-items:center; justify-content:center; cursor:pointer;
+    background:var(--surface); color:var(--text);
+    border:1px solid var(--border); border-radius:var(--r-sm);
+  }
+  .mob-arrow:disabled{opacity:.4; cursor:not-allowed;}
+  .mob-status{flex:1; min-width:0; line-height:1.25; overflow:hidden;}
+  .mob-status b{display:block; font-size:14px; color:var(--ielts-red);}
+  .mob-status span{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   /* A section with no reading passage shouldn't leave an empty pane (desktop). */
   #content-area.no-passage .passage-pane{display:none;}
   #content-area.no-passage .questions-pane{width:100%;}
@@ -924,11 +944,9 @@
        left, and one obvious labelled Submit button on the right — no tiny dots
        or checkmark. */
     .bottombar{height:auto; min-height:58px; padding:9px 12px; gap:10px;}
-    .qnum-btn{display:none;}
-    .part-nav-group:not(.active){display:none;}
-    .part-nav-group.active{flex:1; min-width:0; flex-wrap:wrap; gap:2px 8px;}
-    .part-nav-group .part-label{font-size:14px;}
-    .part-nav-group .active-count{display:block; width:100%; font-size:12px; color:var(--muted);}
+    /* The desktop per-section strip is replaced by the compact prev/next nav. */
+    .part-nav-group{display:none;}
+    .mob-nav{display:flex; align-items:center; gap:8px; flex:1; min-width:0;}
     .submit-check{
       width:auto; height:auto; flex-shrink:0;
       padding:12px 20px; gap:8px; border-radius:var(--r-sm);
@@ -2186,12 +2204,24 @@ listening template for the rationale.
         html += `<div class="part-nav-group"><span class="part-label" data-partjump="${idx}" style="cursor:pointer;">Section ${section.section_number}</span><span class="part-count">${countAnswered(section.section_number)} of ${end - start + 1}</span></div>`;
       }
     });
+    // Phone-only section navigation. On a phone the per-section labels are
+    // hidden (no room), so this prev / status / next control is the only way to
+    // move between sections — without it a candidate is stranded on Section 1.
+    const cur = testSections[currentSectionIndex];
+    const [cs, ce] = sectionQuestionRanges[cur.section_number];
+    html += `<div class="mob-nav">` +
+      `<button class="mob-arrow" id="mob-prev" ${currentSectionIndex === 0 ? "disabled" : ""} aria-label="Previous section"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` +
+      `<div class="mob-status"><b>Section ${cur.section_number}</b><span>${countAnswered(cur.section_number)} of ${ce - cs + 1} answered</span></div>` +
+      `<button class="mob-arrow" id="mob-next" ${currentSectionIndex === testSections.length - 1 ? "disabled" : ""} aria-label="Next section"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` +
+      `</div>`;
     html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><span class="submit-label">Submit</span></button>`;
     $("bottombar").innerHTML = html;
 
     document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {
       el.addEventListener("click", () => renderSection(parseInt(el.dataset.partjump, 10)));
     });
+    $("mob-prev").addEventListener("click", () => { if (currentSectionIndex > 0) renderSection(currentSectionIndex - 1); });
+    $("mob-next").addEventListener("click", () => { if (currentSectionIndex < testSections.length - 1) renderSection(currentSectionIndex + 1); });
     $("submit-check-btn").addEventListener("click", confirmFinish);
   }
 
