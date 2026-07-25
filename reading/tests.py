@@ -221,6 +221,18 @@ class HtmlGenerationTests(TestCase):
         self.assertNotIn('"dragstart"].forEach', html)
         self.assertIn('closest(".drag-item")', html)
 
+    def test_theme_toggle_replaces_old_three_way_contrast(self):
+        """The old bw/wb/yb contrast switch was replaced by a clean Light/Dark
+        theme. The page must expose the two-way toggle and carry none of the
+        old contrast plumbing (which only restyled a handful of elements)."""
+        html = generate_html(self._build_test())
+        self.assertIn('data-theme="dark"', html)
+        self.assertIn('data-theme="light"', html)
+        self.assertIn("theme-toggle-btn", html)
+        self.assertIn("body.theme-dark", html)
+        for stale in ("contrast-wb", "contrast-yb", "data-contrast", "Yellow on black"):
+            self.assertNotIn(stale, html)
+
     def test_uploaded_map_image_injected_as_absolute_url(self):
         from django.test import override_settings
 

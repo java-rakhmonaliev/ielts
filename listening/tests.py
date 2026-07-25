@@ -221,6 +221,18 @@ class HtmlGenerationTests(TestCase):
         self.assertIn("@font-face", html)
         self.assertIn("data:font/woff2;base64,", html)
 
+    def test_theme_toggle_replaces_old_three_way_contrast(self):
+        """The old bw/wb/yb contrast switch was replaced by a clean Light/Dark
+        theme. The page must expose the two-way toggle and carry none of the
+        old contrast plumbing (which only restyled a handful of elements)."""
+        html = generate_html(self._build_test())
+        self.assertIn('data-theme="dark"', html)
+        self.assertIn('data-theme="light"', html)
+        self.assertIn("theme-toggle-btn", html)
+        self.assertIn("body.theme-dark", html)
+        for stale in ("contrast-wb", "contrast-yb", "data-contrast", "Yellow on black"):
+            self.assertNotIn(stale, html)
+
     def test_answer_key_kept_for_standalone_and_instant_feedback_modes(self):
         test = self._build_test()
         # Downloaded/standalone file self-scores, so it keeps its key.

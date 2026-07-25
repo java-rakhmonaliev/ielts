@@ -22,17 +22,72 @@
     --hl-pink:#F7A8C4;
     --timer-warn:#92400E;
     --paper:#F7F6F2;
+    /* Semantic surface / text / border tokens. The dark theme redefines only
+       these, so every element flips together instead of a handful of them. */
+    --surface:#FFFFFF;         /* cards, panels, inputs, tables */
+    --surface-2:#EFEDE7;       /* banners, table headers (== bg-panel) */
+    --surface-3:#F0F0F0;       /* notes panel, submit button, hovers */
+    --surface-hover:#E7E4DC;
+    --text-strong:#111111;
+    --muted-2:#8F8B83;
+    --border-strong:#333333;   /* the printed black-boxed option/word-bank look */
+    --field-bg:#FAFCFF;        /* empty drop slot */
+    --btn-bg:#111111;
+    --btn-bg-hover:#000000;
+    --btn-fg:#FFFFFF;
+    --on-accent:#FFFFFF;       /* text on the red accent — white in both themes */
+    --selected-bg:#EEF4FF;
+    --awaiting-bg:#FFF5F5;
+    --ok:#1A8A3D;
+    --map-bg:#FFFFFF;          /* scanned diagrams sit on white in both themes */
+    --overlay:rgba(20,20,20,0.6);
     --font-display:'Instrument Serif', Georgia, serif;
     --font-body:'IBM Plex Sans', system-ui, sans-serif;
     --font-mono:'IBM Plex Mono', ui-monospace, monospace;
   }
+  /* Dark theme: only the semantic tokens change. A warm near-black keeps the
+     paper feel; highlight marks force dark ink so text stays readable on the
+     bright highlighter colours. */
+  body.theme-dark{
+    --accent:#F0703F;
+    --ielts-red:#F0703F;
+    --accent-sub:#3A2A22;
+    --border:#3A382F;
+    --text:#ECEAE3;
+    --muted:#A8A49B;
+    --bg-panel:#2C2B26;
+    --focus-blue:#CFE6FF;
+    --paper:#1B1A16;
+    --surface:#242320;
+    --surface-2:#2C2B26;
+    --surface-3:#2C2B26;
+    --surface-hover:#333127;
+    --text-strong:#FFFFFF;
+    --muted-2:#8B877E;
+    --border-strong:#57544A;
+    --field-bg:#1F1E1A;
+    --btn-bg:#ECEAE3;
+    --btn-bg-hover:#FFFFFF;
+    --btn-fg:#1B1A16;
+    --selected-bg:#2A3340;
+    --awaiting-bg:#3A2622;
+    --ok:#6DD48A;
+    --timer-warn:#F6B26B;
+  }
+  body.theme-dark mark.hl{color:#1B1A16;}
+  body.theme-dark{color-scheme:dark;}
   *{box-sizing:border-box;}
   html,body{
     margin:0;padding:0;height:100%;
     font-family:var(--font-body);
     color:var(--text);
     background:var(--paper);
+    color-scheme:light;
   }
+  /* Text fields must carry their own colours so typed answers stay legible in
+     the dark theme (a bare input would default to black-on-dark). */
+  input, textarea, select{color:var(--text);}
+  input.blank, .gate-card input{background:var(--field-bg);}
   #app{
     height:100vh;
     height:100dvh; /* dvh excludes mobile browser chrome so the bottom bar isn't cut off */
@@ -80,10 +135,10 @@
     display:flex;
     align-items:center;
     justify-content:center;
-    background:#f5f5f5;
+    background:var(--paper);
   }
   .gate-card{
-    background:#fff;
+    background:var(--surface);
     border:1px solid var(--border);
     border-radius:4px;
     padding:40px 44px;
@@ -132,14 +187,14 @@
   .gate-btn{
     width:100%;
     padding:11px;
-    background:#111;
-    color:#fff;
+    background:var(--btn-bg);
+    color:var(--btn-fg);
     border:none;
     border-radius:3px;
     font-size:15px;
     cursor:pointer;
   }
-  .gate-btn:hover{background:#000;}
+  .gate-btn:hover{background:var(--btn-bg-hover);}
   .gate-error{
     color:var(--ielts-red);
     font-size:13px;
@@ -150,7 +205,7 @@
   .gate-footer{
     margin-top:18px;
     font-size:11px;
-    color:#999;
+    color:var(--muted-2);
   }
   .gate-footer a{color:var(--focus-blue);text-decoration:none;}
 
@@ -162,7 +217,7 @@
     padding:10px 20px;
     border-bottom:1px solid var(--border);
     flex-shrink:0;
-    background:#fff;
+    background:var(--surface);
     min-height:76px;
   }
   .topbar-left{display:flex;align-items:center;gap:14px;}
@@ -175,16 +230,16 @@
   .taker-id-block{font-size:12px;line-height:1.3;}
   .taker-id-block .label{font-weight:bold;font-size:12px;}
   .audio-status{
-    color:#333;
+    color:var(--text);
     font-size:11px;
     display:flex;
     align-items:center;
     gap:4px;
   }
-  .audio-status .dot{color:#333;}
-  .topbar-right{display:flex;align-items:center;gap:18px;font-size:18px;color:#222;}
+  .audio-status .dot{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:18px;font-size:18px;color:var(--text);}
   .topbar-right .icon-btn{
-    cursor:pointer;background:none;border:none;font-size:18px;color:#222;
+    cursor:pointer;background:none;border:none;font-size:18px;color:var(--text);
     padding:4px;
     display:flex;align-items:center;
   }
@@ -205,17 +260,21 @@
   }
   .part-banner{
     background:var(--bg-panel);
-    border:1px solid #ddd;
+    border:1px solid var(--border);
     border-radius:2px;
     padding:12px 16px;
     margin-bottom:18px;
   }
-  .part-banner b{font-family:var(--font-display);font-weight:400;font-size:22px;}
-  .part-banner div.instr{font-size:13px;margin-top:2px;color:var(--muted);}
+  /* Type scale: serif display for titles, muted sans for subtitles/instructions,
+     comfortable sans for running text — three clearly distinct tiers. */
+  .part-banner b{font-family:var(--font-display);font-weight:400;font-size:23px;line-height:1.2;letter-spacing:-0.01em;color:var(--text-strong);}
+  .part-banner div.instr{font-size:13.5px;margin-top:5px;line-height:1.55;color:var(--muted);}
+  .part-banner div.instr strong, .part-banner div.instr b{color:var(--text-strong);font-weight:600;}
 
-  .q-instructions{font-size:13px;margin-bottom:4px;}
-  .q-title{font-weight:600;font-size:13px;}
-  .section-title{font-family:var(--font-display);font-weight:400;margin:20px 0 10px;font-size:19px;}
+  .q-instructions{font-size:13.5px;margin-bottom:6px;line-height:1.55;color:var(--muted);}
+  .q-instructions strong, .q-instructions b{color:var(--text-strong);font-weight:600;}
+  .q-title{font-weight:600;font-size:14px;line-height:1.4;color:var(--text-strong);}
+  .section-title{font-family:var(--font-display);font-weight:400;margin:22px 0 10px;font-size:20px;line-height:1.25;letter-spacing:-0.01em;color:var(--text-strong);}
 
   .notes-block{font-size:14px;line-height:2.1;margin-bottom:6px;}
   .notes-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;margin:2px 0;}
@@ -254,14 +313,17 @@
   .drag-pool.compact{flex-direction:row;flex-wrap:wrap;width:auto;max-width:210px;gap:6px;}
   .drag-pool.compact .drag-item{min-width:42px;text-align:center;padding:7px 10px;}
   .drag-item{
-    border:1px solid #333;
+    border:1px solid var(--border-strong);
     padding:8px 12px;
     font-size:13px;
-    background:#fff;
+    background:var(--surface);
     border-radius:2px;
     cursor:grab;
-    user-select:none;
+    /* Text stays selectable so the word can be highlighted with a quick drag;
+       a brief hold arms the chip for dragging (see the pointer wiring). */
+    user-select:text;
   }
+  .drag-item.armed{cursor:grabbing;box-shadow:0 0 0 2px var(--accent);}
   .drag-item.big{
     padding:14px 16px;
     font-size:14px;
@@ -278,7 +340,7 @@
     padding:5px 8px;
     font-size:13px;
     min-height:16px;
-    background:#fafcff;
+    background:var(--field-bg);
   }
   .drop-slot.big{
     min-width:260px;
@@ -291,14 +353,14 @@
      below"): the blanks sit inline in the notes and take a dragged word, and
      the paper's lettered option box is printed underneath. */
   .drop-slot.inline{min-width:104px;vertical-align:middle;margin:0 3px;}
-  .drop-slot.inline:empty::before{content:attr(data-ph);color:#aaa;}
+  .drop-slot.inline:empty::before{content:attr(data-ph);color:var(--muted-2);}
   .word-bank{
-    margin-top:16px;border:1px solid #333;border-radius:3px;
-    padding:14px 16px;background:#fff;
+    margin-top:16px;border:1px solid var(--border-strong);border-radius:3px;
+    padding:14px 16px;background:var(--surface);
   }
   .word-bank-title{
     font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
-    color:#777;margin-bottom:10px;
+    color:var(--muted);margin-bottom:10px;
   }
   .word-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
   .word-bank-grid .drag-item{display:flex;align-items:center;gap:8px;}
@@ -315,9 +377,9 @@
   .map-ref-wrap img{
     display:block;width:auto;height:auto;max-width:100%;
     max-height:calc(100vh - 330px);
-    border:1px solid #999;border-radius:2px;cursor:zoom-in;
+    border:1px solid var(--border);border-radius:2px;cursor:zoom-in;
   }
-  .map-caption{font-size:11px;color:#777;margin-top:4px;}
+  .map-caption{font-size:11px;color:var(--muted);margin-top:4px;}
   /* Map labelling: the map and the questions it labels have to be on screen
      together. The map takes the right-hand side and stays put while the
      question list scrolls, so no answer needs a round trip up the page. */
@@ -332,23 +394,23 @@
        inside a full-width box. */
     display:block;width:auto;height:auto;
     max-width:100%;max-height:calc(100vh - 450px);
-    border:1px solid #999;border-radius:2px;background:#fff;cursor:zoom-in;
+    border:1px solid var(--border);border-radius:2px;background:var(--map-bg);cursor:zoom-in;
   }
   .map-zoom{
     position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.86);
     display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;
   }
-  .map-zoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:4px;}
+  .map-zoom img{max-width:100%;max-height:100%;object-fit:contain;background:var(--map-bg);border-radius:4px;}
   .map-zoom .zoom-hint{
     position:absolute;left:0;right:0;bottom:14px;text-align:center;
-    color:#fff;font-size:12px;letter-spacing:0.04em;
+    color:#FFFFFF;font-size:12px;letter-spacing:0.04em;
   }
 
   /* Highlight/note popover */
   .selection-menu{
     position:absolute;
-    background:#fff;
-    border:1px solid #999;
+    background:var(--surface);
+    border:1px solid var(--border);
     box-shadow:0 2px 8px rgba(0,0,0,0.2);
     display:flex;
     z-index:50;
@@ -358,8 +420,8 @@
     border:none;background:none;padding:8px 12px;font-size:11px;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;gap:2px;
   }
-  .selection-menu button:hover{background:#f0f0f0;}
-  .selection-menu button + button{border-left:1px solid #ddd;}
+  .selection-menu button:hover{background:var(--surface-3);}
+  .selection-menu button + button{border-left:1px solid var(--border);}
   /* IELTS on-computer offers four highlighter colours plus a clear option. */
   mark.hl{background:var(--hl-yellow);border-radius:2px;}
   mark.hl[data-c="yellow"]{background:var(--hl-yellow);}
@@ -383,7 +445,7 @@
   .notes-panel{
     width:260px;
     border-left:1px solid var(--border);
-    background:#f0f0f0;
+    background:var(--surface-3);
     padding:16px;
     flex-shrink:0;
     display:none;
@@ -392,12 +454,12 @@
   .notes-panel.open{display:block;}
   .notes-panel-title{font-weight:bold;font-size:13px;margin-bottom:14px;color:var(--ielts-red);}
   .notes-panel-empty{
-    color:#555;font-size:13px;text-align:center;margin-top:40px;line-height:1.6;
+    color:var(--muted);font-size:13px;text-align:center;margin-top:40px;line-height:1.6;
   }
   .note-entry{
-    background:#fff;border:1px solid #ccc;border-radius:3px;padding:8px 10px;margin-bottom:10px;font-size:12px;
+    background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:8px 10px;margin-bottom:10px;font-size:12px;
   }
-  .note-entry .quoted{font-style:italic;color:#333;margin-bottom:4px;}
+  .note-entry .quoted{font-style:italic;color:var(--text);margin-bottom:4px;}
 
   /* nav arrows */
   .nav-arrows{
@@ -409,12 +471,12 @@
   }
   .nav-arrows button{
     width:44px;height:36px;
-    background:#111;color:#fff;border:none;cursor:pointer;
+    background:var(--btn-bg);color:var(--btn-fg);border:none;cursor:pointer;
     font-size:16px;
     display:flex;align-items:center;justify-content:center;
   }
-  .nav-arrows button:disabled{background:#ccc;cursor:not-allowed;color:#888;}
-  .nav-arrows button:hover:not(:disabled){background:#000;}
+  .nav-arrows button:disabled{background:var(--surface-3);cursor:not-allowed;color:var(--muted-2);}
+  .nav-arrows button:hover:not(:disabled){background:var(--btn-bg-hover);}
 
   /* bottom bar */
   .bottombar{
@@ -424,37 +486,37 @@
     padding:0 20px;
     height:52px;
     flex-shrink:0;
-    background:#fff;
+    background:var(--surface);
     font-size:13px;
     justify-content:space-between;
     overflow-x:auto;
   }
   .part-nav-group{display:flex;align-items:center;gap:6px;flex-shrink:0;}
-  .part-nav-group .part-label{font-weight:bold;color:#333;white-space:nowrap;}
+  .part-nav-group .part-label{font-weight:bold;color:var(--text);white-space:nowrap;}
   .part-nav-group .part-label.active-part{color:var(--ielts-red);}
   .qnum-btn{
     width:22px;height:22px;
     display:flex;align-items:center;justify-content:center;
     font-size:12px;
     border:1px solid transparent;
-    color:#333;
+    color:var(--text);
     cursor:default;
     background:none;
     border-radius:2px;
   }
   .qnum-btn.answered{color:var(--focus-blue);}
-  .part-count{color:#999;font-size:12px;white-space:nowrap;}
+  .part-count{color:var(--muted-2);font-size:12px;white-space:nowrap;}
   .submit-check{
     width:36px;height:36px;
-    background:#f0f0f0;
+    background:var(--surface-3);
     border:none;
     display:flex;align-items:center;justify-content:center;
     font-size:16px;
     cursor:pointer;
-    color:#333;
+    color:var(--text);
     flex-shrink:0;
   }
-  .submit-check:hover{background:#e2e2e2;}
+  .submit-check:hover{background:var(--surface-hover);}
 
   ul.notes-bullets{
     margin:4px 0 10px;
@@ -477,7 +539,7 @@
     border-collapse:collapse;
     width:100%;
     font-size:14px;
-    background:#fff;
+    background:var(--surface);
   }
   table.q-table th, table.q-table td{
     border:1px solid var(--border);
@@ -504,15 +566,15 @@
     align-items:center;
     justify-content:center;
     z-index:30;
-    color:#fff;
+    color:var(--btn-fg);
     text-align:center;
   }
   .headphone-icon{font-size:70px;margin-bottom:10px;}
   .audio-gate-overlay p{max-width:600px;font-size:14px;margin:6px 0 4px;}
   .play-btn{
     margin-top:16px;
-    background:#111;
-    color:#fff;
+    background:var(--btn-bg);
+    color:var(--btn-fg);
     border:none;
     padding:10px 24px;
     font-size:15px;
@@ -520,8 +582,8 @@
     cursor:pointer;
     display:flex;align-items:center;gap:8px;
   }
-  .play-btn:hover{background:#000;}
-  .play-btn:disabled{background:#555;cursor:wait;}
+  .play-btn:hover{background:var(--btn-bg-hover);}
+  .play-btn:disabled{background:var(--muted-2);cursor:wait;}
   .audio-gate-error{
     color:#ffcccc;
     font-size:13px;
@@ -531,7 +593,7 @@
 
   /* Options / hamburger menu overlay */
   .menu-overlay{
-    position:absolute;inset:0;background:#fff;z-index:40;
+    position:absolute;inset:0;background:var(--surface);z-index:40;
     display:none;
     flex-direction:column;
   }
@@ -540,13 +602,13 @@
     display:grid;
     grid-template-columns:96px 1fr 40px;
     align-items:center;
-    padding:14px 16px;border-bottom:1px solid #eee;
+    padding:14px 16px;border-bottom:1px solid var(--border);
     font-size:15px;font-weight:600;
   }
   .menu-header .back-btn{
     grid-column:1;justify-self:start;
     background:none;border:none;cursor:pointer;
-    font-size:14px;color:#111;display:none;align-items:center;gap:2px;
+    font-size:14px;color:var(--text-strong);display:none;align-items:center;gap:2px;
     padding:4px 0;white-space:nowrap;
   }
   .menu-header .back-btn.show{display:flex;}
@@ -561,28 +623,26 @@
   .menu-body{padding:20px;max-width:440px;margin:0 auto;width:100%;}
   .menu-item{
     display:flex;align-items:center;justify-content:space-between;
-    padding:14px 16px;border:1px solid #ddd;cursor:pointer;font-size:14px;
+    padding:14px 16px;border:1px solid var(--border);cursor:pointer;font-size:14px;
   }
   .menu-item + .menu-item{border-top:none;}
-  .menu-item.danger{background:var(--ielts-red);color:#fff;border-color:var(--ielts-red);font-weight:600;}
+  .menu-item.danger{background:var(--ielts-red);color:var(--on-accent);border-color:var(--ielts-red);font-weight:600;}
   .menu-item .chev{font-size:15px;}
   .option-row{
     display:flex;align-items:center;justify-content:space-between;
-    padding:12px 14px;border:1px solid #ddd;font-size:13px;cursor:pointer;
+    padding:12px 14px;border:1px solid var(--border);font-size:13px;cursor:pointer;
   }
   .option-row + .option-row{border-top:none;}
-  .option-row .check{width:16px;color:#111;display:inline-block;}
+  .option-row .check{width:16px;color:var(--text-strong);display:inline-block;}
   .swatch{
-    width:60px;height:22px;border:1px solid #999;
+    width:60px;height:22px;border:1px solid var(--border);
     display:flex;align-items:center;justify-content:center;gap:2px;
   }
   .swatch .bar{width:3px;height:12px;}
-  .sw-bw .bar{background:#333;}
-  .sw-bw{background:#eee;}
-  .sw-wb{background:#111;}
-  .sw-wb .bar{background:#eee;}
-  .sw-yb{background:#111;}
-  .sw-yb .bar{background:#e8c400;}
+  .sw-light{background:#f4f2ec;}
+  .sw-light .bar{background:#3a3a3a;}
+  .sw-dark{background:#242320;}
+  .sw-dark .bar{background:#ece9e2;}
   .textsize-regular{font-size:13px;}
   .textsize-large{font-size:16px;}
   .textsize-extralarge{font-size:19px;}
@@ -596,13 +656,13 @@
     padding-top:10px;
   }
   .final-action-btn{
-    background:#fff;color:#111;border:1px solid #111;
+    background:var(--surface);color:var(--text-strong);border:1px solid var(--border-strong);
     padding:7px 16px;border-radius:3px;font-size:12px;cursor:pointer;
     display:flex;align-items:center;gap:6px;white-space:nowrap;
   }
-  .final-action-btn:hover{background:#f2f2f2;}
-  .final-action-btn.primary{background:#111;color:#fff;}
-  .final-action-btn.primary:hover{background:#000;}
+  .final-action-btn:hover{background:var(--surface-hover);}
+  .final-action-btn.primary{background:var(--btn-bg);color:var(--btn-fg);}
+  .final-action-btn.primary:hover{background:var(--btn-bg-hover);}
 
   /* results screen */
   .results-wrap{padding:30px 40px;overflow-y:auto;height:100%;}
@@ -614,33 +674,31 @@
     border:1px solid var(--border);border-radius:6px;padding:16px 24px;text-align:center;min-width:120px;background:var(--surface,#fff);
   }
   .score-box .num{font-family:var(--font-mono);font-size:30px;font-weight:500;color:var(--accent);}
-  .score-box .lbl{font-size:12px;color:#666;margin-top:4px;}
+  .score-box .lbl{font-size:12px;color:var(--muted);margin-top:4px;}
   table.review-table{width:100%;border-collapse:collapse;font-size:13px;}
-  table.review-table th, table.review-table td{border:1px solid #ddd;padding:8px 10px;text-align:left;}
+  table.review-table th, table.review-table td{border:1px solid var(--border);padding:8px 10px;text-align:left;}
   table.review-table th{background:var(--bg-panel);}
-  .ok{color:#1a8a3d;font-weight:bold;}
+  .ok{color:var(--ok);font-weight:bold;}
   .no{color:var(--ielts-red);font-weight:bold;}
   .restart-btn{
-    margin-top:24px;background:#111;color:#fff;border:none;padding:10px 22px;border-radius:3px;cursor:pointer;font-size:14px;
+    margin-top:24px;background:var(--btn-bg);color:var(--btn-fg);border:none;padding:10px 22px;border-radius:3px;cursor:pointer;font-size:14px;
   }
 
-  /* Contrast: white on black */
-  body.contrast-wb .content, body.contrast-wb .main-wrap, body.contrast-wb .topbar, body.contrast-wb .bottombar{
-    background:#000 !important; color:#fff !important;
-  }
-  body.contrast-wb .part-banner{background:#1a1a1a;border-color:#444;}
-  body.contrast-wb input.blank, body.contrast-wb .drop-slot, body.contrast-wb .drag-item{
-    background:#111;color:#fff;border-color:#666;
-  }
 
-  /* Contrast: yellow on black */
-  body.contrast-yb .content, body.contrast-yb .main-wrap, body.contrast-yb .topbar, body.contrast-yb .bottombar{
-    background:#000 !important; color:#f2d70a !important;
+
+  /* Inline line-icons (replaces the old emoji). Stroke follows the text colour
+     so they recolour correctly in both themes. */
+  .ico{
+    width:18px;height:18px;flex-shrink:0;
+    display:inline-block;vertical-align:middle;
+    fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;
   }
-  body.contrast-yb .part-banner{background:#1a1a1a;border-color:#555;}
-  body.contrast-yb input.blank, body.contrast-yb .drop-slot, body.contrast-yb .drag-item{
-    background:#111;color:#f2d70a;border-color:#f2d70a;
+  .ico-sm{width:15px;height:15px;}
+  .menu-item > span:first-child, .option-row > span:first-child{
+    display:inline-flex;align-items:center;gap:10px;
   }
+  .menu-item .lead-ico{color:var(--accent);}
 
   .hidden{display:none !important;}
 
@@ -652,17 +710,17 @@
     padding:20px;
   }
   .tab-warning-card{
-    background:#fff;border:1px solid var(--border);border-radius:4px;
+    background:var(--surface);border:1px solid var(--border);border-radius:4px;
     padding:28px 30px;max-width:420px;width:100%;text-align:center;
   }
   .tab-warning-title{font-size:18px;font-weight:800;color:var(--ielts-red);margin-bottom:10px;}
-  .tab-warning-card p{font-size:14px;line-height:1.6;color:#333;margin:0 0 12px;}
-  .tab-warning-count{font-weight:700;color:#111;}
+  .tab-warning-card p{font-size:14px;line-height:1.6;color:var(--text);margin:0 0 12px;}
+  .tab-warning-count{font-weight:700;color:var(--text-strong);}
   .tab-warning-card .gate-btn{margin-top:6px;}
 
   /* Tap-to-place selection state for matching (works without drag on touch) */
-  .drag-item.selected{outline:2px solid var(--focus-blue);outline-offset:1px;background:#eef4ff;}
-  .drop-slot.awaiting{border-color:var(--ielts-red);background:#fff5f5;}
+  .drag-item.selected{outline:2px solid var(--focus-blue);outline-offset:1px;background:var(--selected-bg);}
+  .drop-slot.awaiting{border-color:var(--ielts-red);background:var(--awaiting-bg);}
 
   /* While the audio gate is up, part navigation is locked so a student can't
      open a part whose audio hasn't been started. */
@@ -731,17 +789,18 @@
         <div class="ielts-logo">IELTS</div>
         <div class="taker-id-block">
           <div><span class="label">Test taker ID</span></div>
-          <div id="taker-id-display" style="color:#333;"></div>
+          <div id="taker-id-display" style="color:var(--text);"></div>
           <div class="audio-status" id="audio-status-line" style="display:none;">
-            <span class="dot">🔊</span><span id="audio-status-text">Audio is Playing</span>
+            <span class="dot"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a3 3 0 0 1 0 6M18.5 7a6 6 0 0 1 0 10"/></svg></span><span id="audio-status-text">Audio is Playing</span>
           </div>
         </div>
       </div>
       <div class="topbar-right">
-        <span title="Connection">📶</span>
-        <span title="Notifications">🔔</span>
-        <button class="icon-btn" id="hamburger-btn" title="Menu">☰</button>
-        <button class="icon-btn" id="notes-toggle-btn" title="Notes">✏️</button>
+        <span title="Connection"><svg class="ico" viewBox="0 0 24 24"><path d="M4 15l3-2M9 12l3-2M14 9l6-4" stroke="none"/><rect x="4" y="14" width="2.5" height="5" rx="0.6" fill="currentColor" stroke="none"/><rect x="9" y="11" width="2.5" height="8" rx="0.6" fill="currentColor" stroke="none"/><rect x="14" y="8" width="2.5" height="11" rx="0.6" fill="currentColor" stroke="none"/><rect x="19" y="5" width="2.5" height="14" rx="0.6" fill="currentColor" stroke="none"/></svg></span>
+        <span title="Notifications"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.5 21a1.8 1.8 0 0 0 3 0"/></svg></span>
+        <button class="icon-btn" id="theme-toggle-btn" title="Light / dark"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="icon-btn" id="notes-toggle-btn" title="Notes"><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M4 20l1.2-4.2L15.5 5.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2L8.2 18.8 4 20z"/></svg></button>
+        <button class="icon-btn" id="hamburger-btn" title="Menu"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       </div>
     </div>
 
@@ -757,10 +816,10 @@
       </div>
 
       <div class="audio-gate-overlay" id="audio-gate-overlay">
-        <div class="headphone-icon">🎧</div>
+        <div class="headphone-icon"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg></div>
         <p>You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.</p>
         <p><b>To continue, click Play.</b></p>
-        <button class="play-btn" id="play-audio-btn">▶ Play</button>
+        <button class="play-btn" id="play-audio-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg> Play</button>
         <div class="audio-gate-error hidden" id="audio-gate-error"></div>
       </div>
 
@@ -768,27 +827,26 @@
         <div class="menu-header">
           <button class="back-btn" id="menu-back-btn">‹ Options</button>
           <span id="menu-header-title" class="title-text">Options</span>
-          <button class="close-btn" id="menu-close-btn">✕</button>
+          <button class="close-btn" id="menu-close-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
         <div class="menu-body">
           <div id="menu-root-view">
             <div class="menu-item danger" id="menu-submit-btn" style="margin-bottom:16px;">
-              <span>🚀 Go to submission page</span><span class="chev">›</span>
+              <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h13M12 6l6 6-6 6"/></svg> Go to submission page</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
             </div>
             <div class="menu-item" id="menu-contrast-btn">
-              <span>◐ Contrast</span><span class="chev">›</span>
+              <span><svg class="ico lead-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg> Theme</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
             </div>
             <div class="menu-item" id="menu-textsize-btn">
-              <span>🔍 Text size</span><span class="chev">›</span>
+              <span><svg class="ico lead-ico" viewBox="0 0 24 24"><path d="M3 18L8 6l5 12M4.6 14h6.8"/><path d="M15 18l3.2-7.5L21.4 18M16 15h4.4"/></svg> Text size</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
             </div>
           </div>
           <div id="menu-contrast-view" class="hidden">
-            <div class="option-row" data-contrast="bw"><span><span class="check">✔</span> Black on white</span><span class="swatch sw-bw"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
-            <div class="option-row" data-contrast="wb"><span><span class="check"></span> White on black</span><span class="swatch sw-wb"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
-            <div class="option-row" data-contrast="yb"><span><span class="check"></span> Yellow on black</span><span class="swatch sw-yb"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
+            <div class="option-row" data-theme="light"><span><span class="check"></span> Light</span><span class="swatch sw-light"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
+            <div class="option-row" data-theme="dark"><span><span class="check"></span> Dark</span><span class="swatch sw-dark"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
           </div>
           <div id="menu-textsize-view" class="hidden">
-            <div class="option-row" data-textsize="regular"><span><span class="check">✔</span> Regular</span></div>
+            <div class="option-row" data-textsize="regular"><span><span class="check"></span> Regular</span></div>
             <div class="option-row" data-textsize="large"><span><span class="check"></span> Large</span></div>
             <div class="option-row" data-textsize="extralarge"><span><span class="check"></span> Extra large</span></div>
           </div>
@@ -796,8 +854,8 @@
       </div>
 
       <div class="nav-arrows">
-        <button id="prev-btn">←</button>
-        <button id="next-btn">→</button>
+        <button id="prev-btn" title="Previous"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button id="next-btn" title="Next"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
     </div>
 
@@ -812,7 +870,7 @@
   <!-- ============ SCREEN 5: RESULTS ============ -->
   <div class="hidden results-wrap" id="screen-results">
     <h1>Test Results</h1>
-    <p style="color:#555;font-size:13px;">Test taker ID: <span id="results-taker-id"></span></p>
+    <p style="color:var(--muted);font-size:13px;">Test taker ID: <span id="results-taker-id"></span></p>
     <div class="score-summary">
       <div class="score-box"><div class="num" id="score-correct">0</div><div class="lbl">Correct</div></div>
       <div class="score-box"><div class="num" id="score-total">{{ total_questions }}</div><div class="lbl">Total Questions</div></div>
@@ -866,7 +924,7 @@ editor or linter can actually parse it and surface real mistakes.
     audioStarted: false,
     notes: [],
     highlights: [],
-    contrast: "bw",
+    theme: "light",
     textsize: "regular",
     takerId: "",
     testActive: false,
@@ -1633,11 +1691,40 @@ editor or linter can actually parse it and surface real mistakes.
       renderBottomBar();
     }
 
+    // A draggable chip and text-selection fight over the same press-and-drag.
+    // Split them by intent: a quick press-and-drag selects the chip's text (so
+    // it can be highlighted); holding ~180ms first arms the chip, after which
+    // dragging moves it. Touch is unaffected — it uses tap-to-place below.
     document.querySelectorAll("#content-area .drag-item").forEach((item) => {
+      item.draggable = false;
+      let holdTimer = null, startX = 0, startY = 0;
+      function disarm() {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        item.draggable = false;
+        item.classList.remove("armed");
+      }
+      item.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || item.classList.contains("used")) return;
+        startX = e.clientX; startY = e.clientY;
+        holdTimer = setTimeout(() => {
+          holdTimer = null; item.draggable = true; item.classList.add("armed");
+        }, 180);
+      });
+      item.addEventListener("pointermove", (e) => {
+        // Moved before the hold elapsed → the candidate is selecting text, not
+        // dragging. Cancel the arm and let the browser make the selection.
+        if (holdTimer && (Math.abs(e.clientX - startX) > 4 || Math.abs(e.clientY - startY) > 4)) {
+          clearTimeout(holdTimer); holdTimer = null;
+        }
+      });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => item.addEventListener(ev, disarm));
       item.addEventListener("dragstart", (e) => {
         e.dataTransfer.setData("text/plain", JSON.stringify({ value: item.dataset.value, poolid: item.dataset.poolid }));
       });
+      item.addEventListener("dragend", disarm);
       item.addEventListener("click", () => {
+        // Ignore the click that ends a text selection — that was a highlight.
+        if (window.getSelection && String(window.getSelection()).trim().length) return;
         if (selectedItem === item) { clearSelection(); return; }
         clearSelection();
         selectedItem = item;
@@ -1733,8 +1820,13 @@ editor or linter can actually parse it and surface real mistakes.
   // one grows outwards to cover the whole word.
   const HL_WORD_CHAR = /[\p{L}\p{N}'’-]/u;
   function hlSnapToWords(flat, start, end) {
-    while (start > 0 && HL_WORD_CHAR.test(flat[start - 1]) && HL_WORD_CHAR.test(flat[start])) start--;
-    while (end < flat.length && HL_WORD_CHAR.test(flat[end]) && HL_WORD_CHAR.test(flat[end - 1])) end++;
+    // Drop the whitespace/punctuation a drag overshot on either edge first, so
+    // selecting one word can't leave a highlighted gap or clip the next word.
+    while (start < end && !HL_WORD_CHAR.test(flat[start])) start++;
+    while (end > start && !HL_WORD_CHAR.test(flat[end - 1])) end--;
+    // Then grow each edge outwards to cover a word only partially caught.
+    while (start > 0 && HL_WORD_CHAR.test(flat[start - 1])) start--;
+    while (end < flat.length && HL_WORD_CHAR.test(flat[end])) end++;
     return [start, end];
   }
 
@@ -1829,8 +1921,8 @@ editor or linter can actually parse it and surface real mistakes.
       `<span class="swatches">` +
       HL_COLOURS.map((c) => `<button class="swatch" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
       `</span>` +
-      `<button data-action="unhighlight">✕<span>Clear</span></button>` +
-      `<button data-action="note">📝<span>Note</span></button>`;
+      `<button data-action="unhighlight"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Clear</span></button>` +
+      `<button data-action="note"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M4 20l1.2-4.2L15.5 5.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2L8.2 18.8 4 20z"/></svg><span>Note</span></button>`;
     document.body.appendChild(menu);
     activeSelectionMenu = menu;
 
@@ -1912,7 +2004,7 @@ editor or linter can actually parse it and surface real mistakes.
         html += `<div class="part-nav-group"><span class="part-label" data-partjump="${idx}" style="cursor:pointer;">Part ${part.part_number}</span><span class="part-count">${countAnswered(part.part_number)} of ${end - start + 1}</span></div>`;
       }
     });
-    html += `<button class="submit-check" id="submit-check-btn">✔</button>`;
+    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>`;
     $("bottombar").innerHTML = html;
 
     document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {
@@ -1939,7 +2031,7 @@ editor or linter can actually parse it and surface real mistakes.
   }
   $("menu-submit-btn").addEventListener("click", () => { $("menu-overlay").classList.remove("open"); confirmFinish(); });
   $("menu-contrast-btn").addEventListener("click", () => {
-    $("menu-header-title").textContent = "Contrast";
+    $("menu-header-title").textContent = "Theme";
     $("menu-back-btn").classList.add("show");
     $("menu-root-view").classList.add("hidden");
     $("menu-contrast-view").classList.remove("hidden");
@@ -1950,25 +2042,39 @@ editor or linter can actually parse it and surface real mistakes.
     $("menu-root-view").classList.add("hidden");
     $("menu-textsize-view").classList.remove("hidden");
   });
-  document.querySelectorAll('[data-contrast]').forEach((row) => {
-    row.addEventListener("click", () => {
-      state.contrast = row.dataset.contrast;
-      document.body.classList.remove("contrast-wb", "contrast-yb");
-      if (state.contrast === "wb") document.body.classList.add("contrast-wb");
-      if (state.contrast === "yb") document.body.classList.add("contrast-yb");
-      document.querySelectorAll('[data-contrast] .check').forEach((c) => c.textContent = "");
-      row.querySelector(".check").textContent = "✔";
-    });
+  // A tick icon marks the chosen row (SVG, so it matches the other icons).
+  const CHECK_ICON = '<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>';
+  function markChoice(selector, activeRow) {
+    document.querySelectorAll(selector + " .check").forEach((c) => (c.innerHTML = ""));
+    if (activeRow) activeRow.querySelector(".check").innerHTML = CHECK_ICON;
+  }
+  const THEME_KEY = TEST_SLUG + "-theme";
+  function applyTheme(theme) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    document.body.classList.toggle("theme-dark", state.theme === "dark");
+    markChoice("[data-theme]", document.querySelector(`[data-theme="${state.theme}"]`));
+    try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) { /* ignore */ }
+  }
+  document.querySelectorAll('[data-theme]').forEach((row) => {
+    row.addEventListener("click", () => applyTheme(row.dataset.theme));
   });
+  $("theme-toggle-btn").addEventListener("click", () => {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  });
+  function applyTextsize(size) {
+    state.textsize = size;
+    $("content-area").classList.remove("textsize-regular", "textsize-large", "textsize-extralarge");
+    $("content-area").classList.add("textsize-" + size);
+    markChoice("[data-textsize]", document.querySelector(`[data-textsize="${size}"]`));
+  }
   document.querySelectorAll('[data-textsize]').forEach((row) => {
-    row.addEventListener("click", () => {
-      state.textsize = row.dataset.textsize;
-      $("content-area").classList.remove("textsize-regular", "textsize-large", "textsize-extralarge");
-      $("content-area").classList.add("textsize-" + state.textsize);
-      document.querySelectorAll('[data-textsize] .check').forEach((c) => c.textContent = "");
-      row.querySelector(".check").textContent = "✔";
-    });
+    row.addEventListener("click", () => applyTextsize(row.dataset.textsize));
   });
+  // Restore a previously chosen theme and set the initial ticks.
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; } catch (e) { /* ignore */ }
+  applyTheme(savedTheme);
+  applyTextsize(state.textsize);
 
   // ---------------- FINISH (session POST-back vs standalone results) --------
   // Submitting ends the Listening paper and moves straight on to Reading, so
@@ -2102,7 +2208,7 @@ editor or linter can actually parse it and surface real mistakes.
         const label = `${group[0]}\u2013${group[group.length - 1]}`;
         rows += `<tr>
           <td>${label}</td>
-          <td>${chosen.size ? escapeHtml(upper(chosen)) : '<i style="color:#999;">(no answer)</i>'}</td>
+          <td>${chosen.size ? escapeHtml(upper(chosen)) : '<i style="color:var(--muted-2);">(no answer)</i>'}</td>
           <td>${escapeHtml(upper(groupCorrect(group)))}</td>
           <td>${marks === inScope.length ? '<span class="ok">\u2714</span>' : '<span class="no">\u2718</span>'} ${marks}/${inScope.length} correct</td>
         </tr>`;
@@ -2115,7 +2221,7 @@ editor or linter can actually parse it and surface real mistakes.
       const shownUser = describeAnswer(q, userAns);
       rows += `<tr>
         <td>${q}</td>
-        <td>${shownUser ? escapeHtml(shownUser) : '<i style="color:#999;">(no answer)</i>'}</td>
+        <td>${shownUser ? escapeHtml(shownUser) : '<i style="color:var(--muted-2);">(no answer)</i>'}</td>
         <td>${escapeHtml(describeAnswer(q, correctAns))}</td>
         <td>${correct ? '<span class="ok">\u2714 Correct</span>' : '<span class="no">\u2718 Incorrect</span>'}</td>
       </tr>`;
