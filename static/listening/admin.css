@@ -799,3 +799,179 @@ tr.wk-as-partial .wk-as-mark { color: var(--wk-accent); }
 tr.wk-as-wrong   .wk-as-mark { color: var(--wk-error); }
 tr.wk-as-blank   .wk-as-mark { color: var(--wk-sub); }
 tr.wk-as-wrong, tr.wk-as-partial { background: color-mix(in srgb, var(--wk-error) 6%, transparent); }
+
+
+/* ==========================================================================
+   CRAFT PASS v2 — the same design system as the student test papers, brought
+   to the admin: one radius scale, soft layered elevation, refined section
+   headers (retiring the heavy near-black caption bars), calm inputs with an
+   accent focus ring, and restrained motion. Loaded last, so it wins.
+   ========================================================================== */
+:root, html[data-theme="light"], html[data-theme="dark"] {
+  --wk-r-sm: 8px;
+  --wk-r-md: 12px;
+  --wk-r-lg: 16px;
+  --wk-r-pill: 999px;
+  --wk-ease: cubic-bezier(.4, 0, .2, 1);
+  --wk-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --wk-dur: .15s;
+  --wk-elev-1: 0 1px 2px rgba(26, 25, 23, .05), 0 1px 1px rgba(26, 25, 23, .04);
+  --wk-elev-2: 0 8px 22px rgba(26, 25, 23, .10), 0 2px 6px rgba(26, 25, 23, .06);
+  --wk-ring: rgba(200, 54, 10, .26);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wk-elev-1: 0 1px 2px rgba(0, 0, 0, .45);
+    --wk-elev-2: 0 8px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .45);
+    --wk-ring: rgba(242, 102, 47, .34);
+  }
+}
+html[data-theme="dark"] {
+  --wk-elev-1: 0 1px 2px rgba(0, 0, 0, .45);
+  --wk-elev-2: 0 8px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .45);
+  --wk-ring: rgba(242, 102, 47, .34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ---- Section headers: retire the near-black bars for a calm raised strip
+        with a small accent section-marker. Covers dashboard app captions,
+        collapsible fieldset summaries, changelist filter and inline headers. */
+.module caption,
+:not(.inline-related) .collapse summary,
+fieldset .fieldset-heading,
+#changelist-filter summary,
+#changelist-filter h2,
+.inline-group h2,
+.inline-related h3 {
+  background: var(--wk-raised);
+  color: var(--wk-ink-loud);
+  font-family: var(--font-family-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  padding: 12px 16px;
+  border: none;
+  border-bottom: 1px solid var(--wk-border);
+  border-left: 3px solid var(--wk-accent);
+}
+.module caption a.section,
+.module caption a,
+.inline-related h3 a { color: var(--wk-ink-loud); }
+.module caption a.section:hover { color: var(--wk-accent); }
+/* the collapsible header wraps its title in an inner .fieldset-heading — keep
+   it flush with the summary strip instead of a second black box */
+:not(.inline-related) .collapse summary .fieldset-heading {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+/* keep the fieldset card header consistent with the rest */
+fieldset.module h2 {
+  background: var(--wk-raised);
+  color: var(--wk-ink-loud);
+  border-left: 3px solid var(--wk-accent);
+}
+/* sidebar section labels: force ink (Django tints the current app near-white
+   with an ID-level rule, so match that weight here) */
+#nav-sidebar .module caption a.section:link,
+#nav-sidebar .module caption a.section:visited,
+#nav-sidebar .current-app .section:link,
+#nav-sidebar .current-app .section:visited { color: var(--wk-ink-loud); }
+
+/* ---- Modules as soft rounded cards ---- */
+.dashboard .module,
+#changelist-filter,
+#content-related .module,
+fieldset.module {
+  border: 1px solid var(--wk-border);
+  border-radius: var(--wk-r-md);
+  box-shadow: var(--wk-elev-1);
+  overflow: hidden;
+  background: var(--wk-surface);
+}
+.dashboard .module table { margin: 0; width: 100%; }
+.dashboard .module td, .dashboard .module th {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wk-hairline);
+  transition: background var(--wk-dur) var(--wk-ease);
+}
+.dashboard .module tbody tr:last-child td,
+.dashboard .module tbody tr:last-child th { border-bottom: none; }
+.dashboard .module tbody tr:hover td,
+.dashboard .module tbody tr:hover th { background: var(--wk-accent-sub); }
+
+/* ---- Changelist results: rounded, elevated ledger ---- */
+#changelist .results {
+  border: 1px solid var(--wk-border);
+  border-radius: var(--wk-r-md);
+  box-shadow: var(--wk-elev-1);
+  overflow: hidden;
+  background: var(--wk-surface);
+}
+#changelist .results table { border-collapse: separate; border-spacing: 0; margin: 0; }
+#changelist table thead th {
+  background: var(--wk-raised);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--wk-border);
+}
+#result_list tbody tr td, #result_list tbody tr th { transition: background var(--wk-dur) var(--wk-ease); }
+
+/* ---- Inputs: consistent radius, calm border, accent focus ring ---- */
+input[type=text], input[type=password], input[type=email], input[type=url],
+input[type=number], input[type=tel], input[type=search], textarea, select {
+  border-radius: var(--wk-r-sm);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  transition: border-color var(--wk-dur) var(--wk-ease), box-shadow var(--wk-dur) var(--wk-ease);
+}
+input[type=text]:focus, input[type=password]:focus, input[type=email]:focus,
+input[type=url]:focus, input[type=number]:focus, input[type=tel]:focus,
+input[type=search]:focus, textarea:focus, select:focus {
+  border-color: var(--wk-accent);
+  box-shadow: 0 0 0 3px var(--wk-ring);
+  outline: none;
+}
+
+/* ---- Buttons: consistent radius, tactile press, honest focus ring ---- */
+.button, input[type=submit], input[type=button], .submit-row a,
+a.button, .object-tools a:link, .object-tools a:visited {
+  border-radius: var(--wk-r-sm);
+  transition: background var(--wk-dur) var(--wk-ease),
+              transform var(--wk-dur) var(--wk-ease-out),
+              box-shadow var(--wk-dur) var(--wk-ease),
+              color var(--wk-dur) var(--wk-ease);
+}
+.button:not(.wk-primary-action):active, input[type=submit]:not(.wk-primary-action):active,
+input[type=button]:active { transform: translateY(1px); }
+a:focus-visible, button:focus-visible, input:focus-visible,
+.button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--wk-accent);
+  outline-offset: 2px;
+  border-radius: var(--wk-r-sm);
+}
+input:focus:not(:focus-visible), button:focus:not(:focus-visible) { outline: none; }
+
+/* ---- Sidebar nav: quieter section labels, hover pills ---- */
+#nav-sidebar .module caption {
+  border-left-width: 3px;
+  border-radius: 0;
+}
+#nav-sidebar tbody th a, #nav-sidebar tbody td a {
+  border-radius: var(--wk-r-sm);
+  transition: background var(--wk-dur) var(--wk-ease), color var(--wk-dur) var(--wk-ease);
+}
+
+/* ---- Messages / links: subtle motion ---- */
+a { transition: color var(--wk-dur) var(--wk-ease); }
+.messagelist li { border-radius: var(--wk-r-sm); }
+
