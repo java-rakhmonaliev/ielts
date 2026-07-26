@@ -72,15 +72,26 @@ class WritingResultInline(admin.StackedInline):
     model = WritingResult
     extra = 0
     can_delete = False
-    readonly_fields = ("task1_text", "task2_text", "task1_word_count", "task2_word_count", "submitted_at")
+    readonly_fields = (
+        "combined_band", "task1_text", "task2_text",
+        "task1_word_count", "task2_word_count", "submitted_at",
+    )
     fields = (
-        ("task1_band", "task2_band"),
+        ("task1_band", "task2_band", "combined_band"),
         ("task1_word_count", "task2_word_count"),
         "task1_text",
         "task2_text",
         "submitted_at",
     )
     verbose_name_plural = "Writing — read the two tasks and enter a band for each"
+
+    @admin.display(description="Overall writing band")
+    def combined_band(self, obj):
+        """The writing band worked out from the two tasks (Task 2 counts double).
+        Fills in automatically once both tasks are marked and saved."""
+        if obj is None or obj.band is None:
+            return "—"
+        return bands.fmt(obj.band)
 
 
 @admin.register(ExamSession)

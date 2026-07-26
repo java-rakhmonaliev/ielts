@@ -37,3 +37,4 @@ deploy/.env
 # Terraform plan artifacts
 tfplan
 *.tfplan
+results-issue.pdf
