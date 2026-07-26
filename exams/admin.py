@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.db.models import Count
+from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.http import HttpResponse
@@ -36,9 +38,26 @@ class MockExamAdmin(admin.ModelAdmin):
         "with students — they enter it on the site to begin. Students never see their score; you "
         "review every attempt under <b>Exam sessions</b>."
     )
-    list_display = ("title", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
+    list_display = ("title", "results_link", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
     list_filter = ("is_active", "created_at")
     prepopulated_fields = {"slug": ("title",)}
+
+    def get_queryset(self, request):
+        # Count each mock's sittings once so the results column costs no extra
+        # query per row.
+        return super().get_queryset(request).annotate(_session_count=Count("sessions"))
+
+    @admin.display(description="Results")
+    def results_link(self, obj):
+        """Turns this row into a 'folder': click through to the exam-sessions
+        list already filtered to just this mock's students."""
+        url = reverse("admin:exams_examsession_changelist")
+        count = obj._session_count
+        label = "1 student" if count == 1 else f"{count} students"
+        return format_html(
+            '<a href="{}?mock_exam__id__exact={}">📂 View results ({})</a>',
+            url, obj.pk, label,
+        )
 
 
 @admin.register(WritingPrompt)
@@ -124,11 +143,9 @@ class ExamSessionAdmin(admin.ModelAdmin):
     list_filter = ("mock_exam", "status", "started_at")
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
-    # Two mock sittings interleaved by time read as noise. Cluster the list by
-    # mock exam (each sitting together), students A–Z within each, so the page
-    # is already organised before any filtering. The date bar at the top lets
-    # you drill straight to one test day.
-    date_hierarchy = "started_at"
+    # You normally reach this list already filtered to one mock (via the
+    # "View results" link on the Mock exams page). Cluster by mock then student
+    # so it stays organised even when opened unfiltered.
     ordering = ("mock_exam", "student__full_name")
     inlines = [WritingResultInline]
     actions = ["download_results_pdf", "download_answer_sheets"]
