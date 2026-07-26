@@ -7,8 +7,11 @@ one place per model.
 {% endcomment %}
 
 {% block content %}
-  {% if cl.model_admin.help_intro %}
-    <div class="wk-help">{{ cl.model_admin.help_intro|safe }}</div>
+  {% if cl.model_admin.help_intro and not suppress_global_help %}
+    <details class="wk-help">
+      <summary><span class="wk-chev" aria-hidden="true"></span>About this page</summary>
+      <div class="wk-help-body">{{ cl.model_admin.help_intro|safe }}</div>
+    </details>
   {% endif %}
   {{ block.super }}
 {% endblock %}

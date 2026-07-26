@@ -8,10 +8,13 @@ table and a band-distribution diagram, then the normal filtered changelist
 {% endcomment %}
 
 {% block content %}
+  {% if cl.model_admin.help_intro %}
+    <details class="wk-help">
+      <summary><span class="wk-chev" aria-hidden="true"></span>About this page</summary>
+      <div class="wk-help-body">{{ cl.model_admin.help_intro|safe }}</div>
+    </details>
+  {% endif %}
   {% if session_folders %}
-    {% if cl.model_admin.help_intro %}
-      <div class="wk-help">{{ cl.model_admin.help_intro|safe }}</div>
-    {% endif %}
     <style>
       .wk-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:18px 0;}
       .wk-folder{display:flex;align-items:center;gap:14px;padding:18px 20px;border:1px solid var(--hairline,#e0ddd4);border-radius:14px;background:var(--body-bg,#fff);text-decoration:none;color:inherit;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;}
@@ -32,7 +35,11 @@ table and a band-distribution diagram, then the normal filtered changelist
           </span>
         </a>
       {% empty %}
-        <p class="wk-folder-empty">No mock tests yet.</p>
+        <div class="wk-empty">
+          <div class="wk-empty-ico">📂</div>
+          <h3>No mock tests yet</h3>
+          <p>Create a mock exam and share its code — sessions appear here as students sit it.</p>
+        </div>
       {% endfor %}
     </div>
   {% else %}
@@ -52,9 +59,9 @@ table and a band-distribution diagram, then the normal filtered changelist
         margin-bottom:12px;padding:4px 2px;border-radius:8px;user-select:none;}
       .wk-section>summary::-webkit-details-marker{display:none;}
       .wk-section>summary:hover{background:rgba(127,127,127,.07);}
-      .wk-chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
-        transform:rotate(45deg);transition:transform .18s var(--ease,ease);margin-left:2px;}
-      .wk-section[open]>summary .wk-chev{transform:rotate(-135deg);}
+      .wk-section>summary .wk-chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+        transform:rotate(-45deg);transition:transform .18s var(--ease,ease);margin-left:2px;}
+      .wk-section[open]>summary .wk-chev{transform:rotate(45deg);}
       /* distribution diagram */
       .wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
       .wk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;

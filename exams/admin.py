@@ -149,6 +149,9 @@ class ExamSessionAdmin(admin.ModelAdmin):
         mock_id = request.GET.get("mock_exam__id__exact")
         folder_open = mock_id is not None
         extra_context["folder_open"] = folder_open
+        # This template renders the instruction panel itself, at the very top;
+        # tell the shared changelist template not to render it a second time.
+        extra_context["suppress_global_help"] = True
         if not folder_open:
             folders = MockExam.objects.annotate(
                 n_sessions=Count("sessions")
