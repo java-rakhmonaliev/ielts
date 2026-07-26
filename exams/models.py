@@ -153,6 +153,26 @@ class ExamSession(models.Model):
             self.listening_band, self.reading_band, self.writing_band, self.speaking_band
         )
 
+    @property
+    def bands_by_skill(self):
+        """Every skill's band keyed by name; a value is None until that skill is
+        marked. Speaking is a Decimal, the rest floats — callers coerce."""
+        return {
+            "Listening": self.listening_band,
+            "Reading": self.reading_band,
+            "Writing": self.writing_band,
+            "Speaking": None if self.speaking_band is None else float(self.speaking_band),
+        }
+
+    @property
+    def provisional_average(self):
+        """Mean of whatever skills are marked so far — the number to rank by
+        before all four are in. None only when nothing is marked at all."""
+        got = [b for b in self.bands_by_skill.values() if b is not None]
+        if not got:
+            return None
+        return sum(got) / len(got)
+
 
 class ListeningResult(models.Model):
     session = models.OneToOneField(

@@ -286,6 +286,20 @@ class ResultsPdfTests(TestCase):
         session = self._session("B", 36, 30, None, Decimal("6.0"), Decimal("5.5"))
         self.assertIsNone(session.overall_band)
 
+    def test_provisional_average_uses_only_the_marked_skills(self):
+        # Listening 8.0, Reading 7.0 only — writing/speaking not in yet.
+        student = Student.objects.create(full_name="Partial")
+        s = ExamSession.objects.create(student=student, mock_exam=self.exam)
+        ListeningResult.objects.create(session=s, score=36, answers={})
+        ReadingResult.objects.create(session=s, score=30, answers={})
+        self.assertIsNone(s.overall_band)          # incomplete -> no official overall
+        self.assertAlmostEqual(s.provisional_average, 7.5)  # (8.0 + 7.0) / 2
+
+    def test_provisional_average_is_none_when_nothing_is_marked(self):
+        student = Student.objects.create(full_name="Unmarked")
+        s = ExamSession.objects.create(student=student, mock_exam=self.exam)
+        self.assertIsNone(s.provisional_average)
+
     def test_pdf_renders_and_ranks_full_results_first(self):
         self._session("Top", 36, 31, Decimal("7.5"), Decimal("7.0"), Decimal("7.5"))
         self._session("Lower", 22, 19, Decimal("5.0"), Decimal("5.0"), Decimal("5.0"))
@@ -665,6 +679,45 @@ class AdminUiTests(TestCase):
         self.assertIn("Bek", obody)
         self.assertNotIn("wk-folder", obody)      # not the folder grid
         self.assertIn("All mock tests", obody)    # a link back to the folders
+
+    def test_open_folder_ranks_students_and_shows_a_distribution(self):
+        listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        mock = MockExam.objects.create(
+            title="Ranked Mock", password="c", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+
+        def sit(name, l_raw, r_raw, speaking=None, t1=None, t2=None):
+            s = ExamSession.objects.create(
+                student=Student.objects.create(full_name=name),
+                mock_exam=mock, speaking_band=speaking,
+            )
+            ListeningResult.objects.create(session=s, score=l_raw, answers={})
+            ReadingResult.objects.create(session=s, score=r_raw, answers={})
+            if t1 is not None:
+                WritingResult.objects.create(session=s, task1_band=t1, task2_band=t2)
+            return s
+
+        sit("Top", 39, 39, Decimal("8.0"), Decimal("8.0"), Decimal("8.0"))   # avg 8.5
+        sit("Mid", 30, 30)                                                    # avg 7.0 (partial)
+        sit("Low", 16, 15, Decimal("5.0"))                                    # avg 5.0 (partial)
+
+        r = self.client.get(
+            f"/admin/exams/examsession/?mock_exam__id__exact={mock.pk}",
+            HTTP_HOST="localhost",
+        )
+        body = r.content.decode()
+        # The diagram and ranking both render.
+        self.assertIn("Band distribution", body)
+        self.assertIn("Ranking", body)
+        self.assertIn("wk-bar", body)
+        # Best average first, even though Mid and Low have no writing yet.
+        self.assertLess(body.index("Top"), body.index("Mid"))
+        self.assertLess(body.index("Mid"), body.index("Low"))
 
 
 class MultipleAcceptedAnswersTests(TestCase):

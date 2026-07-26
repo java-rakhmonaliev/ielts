@@ -133,9 +133,11 @@ class ExamSessionAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         """When no mock test is selected, offer a folder per mock test instead of
-        one long mixed list. Picking a folder just filters by mock_exam."""
+        one long mixed list. Opening a folder filters to that test and adds a
+        ranked results table and a band-distribution diagram above the list."""
         extra_context = extra_context or {}
-        folder_open = "mock_exam__id__exact" in request.GET
+        mock_id = request.GET.get("mock_exam__id__exact")
+        folder_open = mock_id is not None
         extra_context["folder_open"] = folder_open
         if not folder_open:
             folders = MockExam.objects.annotate(
@@ -145,7 +147,87 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 {"title": m.title, "count": m.n_sessions, "pk": m.pk}
                 for m in folders
             ]
+        else:
+            extra_context["folder_stats"] = self._folder_stats(mock_id)
         return super().changelist_view(request, extra_context=extra_context)
+
+    # Skills in report order; matches ExamSession.bands_by_skill keys.
+    SKILL_NAMES = ("Listening", "Reading", "Writing", "Speaking")
+
+    def _folder_stats(self, mock_id):
+        """Ranking (best average first) and per-skill band distribution for one
+        mock test. Ranks on the mean of whatever skills are marked, so a session
+        counts even before writing or speaking is in."""
+        sessions = list(
+            ExamSession.objects.filter(mock_exam__id=mock_id).select_related(
+                "student", "listening_result", "reading_result", "writing_result",
+            )
+        )
+        if not sessions:
+            return None
+
+        rows = []
+        for s in sessions:
+            by_skill = s.bands_by_skill
+            avg = s.provisional_average
+            rows.append({
+                "name": s.student.full_name,
+                "skills": by_skill,
+                "avg": avg,
+                # Sort key: has a mark? then the average; unmarked sink to the end.
+                "_sort": (avg is not None, avg if avg is not None else 0),
+            })
+        rows.sort(key=lambda r: r["_sort"], reverse=True)
+
+        ranking = []
+        for i, r in enumerate(rows, start=1):
+            ranking.append({
+                "rank": i,
+                "name": r["name"],
+                "cells": [bands.fmt(r["skills"][name]) for name in self.SKILL_NAMES],
+                "avg": f"{r['avg']:.1f}" if r["avg"] is not None else "—",
+            })
+
+        # One shared band axis so the skill charts line up. Only bands that
+        # actually occur, low to high.
+        present = sorted({
+            b for r in rows for b in r["skills"].values() if b is not None
+        })
+        axis = [bands.fmt(b) for b in present]
+
+        skills = []
+        for name in self.SKILL_NAMES:
+            vals = [r["skills"][name] for r in rows if r["skills"][name] is not None]
+            n = len(vals)
+            counts = {bands.fmt(b): 0 for b in present}
+            for v in vals:
+                counts[bands.fmt(v)] += 1
+            top = max(counts.values()) if counts else 0
+            buckets = [
+                {
+                    "band": label,
+                    "count": counts[label],
+                    # pct is the true share (the label); h scales the bar to the
+                    # tallest bucket so the chart fills its card.
+                    "pct": round(100 * counts[label] / n) if n else 0,
+                    "h": round(100 * counts[label] / top) if top else 0,
+                }
+                for label in axis
+            ]
+            skills.append({
+                "name": name,
+                "n": n,
+                "mean": f"{sum(vals) / n:.1f}" if n else "—",
+                "buckets": buckets,
+            })
+
+        return {
+            "n_students": len(rows),
+            "ranking": ranking,
+            "skill_labels": self.SKILL_NAMES,
+            "axis": axis,
+            "skills": skills,
+        }
     inlines = [WritingResultInline]
     actions = ["download_results_pdf", "download_answer_sheets"]
     readonly_fields = (

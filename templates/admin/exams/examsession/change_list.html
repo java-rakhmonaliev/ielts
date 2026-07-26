@@ -2,8 +2,9 @@
 
 {% comment %}
 Exam sessions open as a folder per mock test. With no mock selected we show the
-folders (and nothing else); once a folder is opened we fall back to the normal
-filtered changelist with a link back to the folders.
+folders (and nothing else). Once a folder is opened we show a ranked results
+table and a band-distribution diagram, then the normal filtered changelist
+(kept for marking and the download actions), with a link back to the folders.
 {% endcomment %}
 
 {% block content %}
@@ -38,6 +39,103 @@ filtered changelist with a link back to the folders.
     <p style="margin:12px 0;">
       <a href="{% url 'admin:exams_examsession_changelist' %}">&larr; All mock tests</a>
     </p>
+
+    {% if folder_stats %}
+    <style>
+      .wk-report{--ink:#1b1a16;--muted:#6b6b6b;--line:#ececec;--l:#0a84ff;--r:#30b0c7;--w:#ff9f0a;--s:#bf5af2;
+        margin:8px 0 26px;color:var(--ink);}
+      .wk-report h2{font-size:15px;font-weight:680;letter-spacing:.2px;margin:26px 0 12px;color:var(--ink);}
+      .wk-report .sub{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px;}
+      /* distribution diagram */
+      .wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
+      .wk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;
+        box-shadow:0 1px 2px rgba(0,0,0,.04);}
+      .wk-card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
+      .wk-card-title{font-size:14px;font-weight:660;}
+      .wk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
+      .wk-card-meta{font-size:12px;color:var(--muted);}
+      .wk-chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:14px;}
+      .wk-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;}
+      .wk-track{width:100%;flex:1;display:flex;align-items:flex-end;}
+      .wk-bar{width:100%;border-radius:6px 6px 3px 3px;min-height:2px;position:relative;
+        transition:height .5s cubic-bezier(.2,.7,.2,1);opacity:.92;}
+      .wk-bar .v{position:absolute;top:-15px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted);font-weight:600;}
+      .wk-xlab{font-size:10.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums;}
+      .c-L .wk-bar{background:var(--l);} .c-R .wk-bar{background:var(--r);}
+      .c-W .wk-bar{background:var(--w);} .c-S .wk-bar{background:var(--s);}
+      .c-L .wk-dot{background:var(--l);} .c-R .wk-dot{background:var(--r);}
+      .c-W .wk-dot{background:var(--w);} .c-S .wk-dot{background:var(--s);}
+      /* ranking */
+      .wk-rank{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);
+        border-radius:16px;overflow:hidden;font-variant-numeric:tabular-nums;}
+      .wk-rank th,.wk-rank td{padding:10px 14px;text-align:center;font-size:13px;border-bottom:1px solid var(--line);}
+      .wk-rank th{background:#faf9f7;font-weight:640;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;}
+      .wk-rank td:nth-child(2){text-align:left;font-weight:560;}
+      .wk-rank tr:last-child td{border-bottom:none;}
+      .wk-rank .num{color:var(--muted);width:40px;}
+      .wk-rank .avg{font-weight:720;}
+      .wk-rank tbody tr:hover td{background:#fbfbfa;}
+      .wk-rank .top td .medal{margin-right:5px;}
+      @media (prefers-color-scheme:dark){
+        .wk-report{--ink:#f2f2f2;--muted:#a0a0a0;--line:#333;}
+        .wk-card,.wk-rank{background:#1e1e1e;}
+        .wk-rank th{background:#262626;} .wk-rank tbody tr:hover td{background:#242424;}
+      }
+    </style>
+
+    <div class="wk-report">
+      <h2>Band distribution <span class="sub">share of students at each band, per skill</span></h2>
+      <div class="wk-charts">
+        {% for skill in folder_stats.skills %}
+          <div class="wk-card c-{{ skill.name|slice:':1' }}">
+            <div class="wk-card-head">
+              <span class="wk-card-title"><span class="wk-dot"></span>{{ skill.name }}</span>
+              <span class="wk-card-meta">
+                {% if skill.n %}avg {{ skill.mean }} · {{ skill.n }} marked{% else %}not marked yet{% endif %}
+              </span>
+            </div>
+            <div class="wk-chart">
+              {% for b in skill.buckets %}
+                <div class="wk-col">
+                  <div class="wk-track">
+                    <div class="wk-bar" style="height:{{ b.h }}%">
+                      {% if b.pct %}<span class="v">{{ b.pct }}%</span>{% endif %}
+                    </div>
+                  </div>
+                  <div class="wk-xlab">{{ b.band }}</div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <h2>Ranking <span class="sub">best to worst by average of marked skills — {{ folder_stats.n_students }} student{{ folder_stats.n_students|pluralize }}</span></h2>
+      <table class="wk-rank">
+        <thead>
+          <tr>
+            <th class="num">#</th>
+            <th>Student</th>
+            {% for label in folder_stats.skill_labels %}<th>{{ label }}</th>{% endfor %}
+            <th>Avg</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in folder_stats.ranking %}
+            <tr class="{% if r.rank <= 3 %}top{% endif %}">
+              <td class="num">
+                {% if r.rank == 1 %}<span class="medal">🥇</span>{% elif r.rank == 2 %}<span class="medal">🥈</span>{% elif r.rank == 3 %}<span class="medal">🥉</span>{% else %}{{ r.rank }}{% endif %}
+              </td>
+              <td>{{ r.name }}</td>
+              {% for c in r.cells %}<td>{{ c }}</td>{% endfor %}
+              <td class="avg">{{ r.avg }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
     {{ block.super }}
   {% endif %}
 {% endblock %}
