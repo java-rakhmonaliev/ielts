@@ -57,7 +57,9 @@
   --wk-shadow:     rgba(26, 25, 23, 0.06);
   --wk-btn-shadow: #000000;
 
-  --font-display: 'Instrument Serif', Georgia, serif;
+  /* Apple system faces: on a Mac these resolve to SF Pro Display / Text, the
+     real thing. Display is used big and bold; text carries body + UI. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", sans-serif;
 }
 
 /* Dark: warm near-black rather than blue-black, so it still reads as the same
@@ -222,8 +224,8 @@ html[data-theme="dark"] {
   --object-tools-bg: var(--wk-chrome);
   --object-tools-hover-bg: var(--wk-chrome-hover);
 
-  --font-family-primary: 'IBM Plex Sans', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-family-monospace: 'IBM Plex Mono', ui-monospace, "SF Mono", Menlo, monospace;
+  --font-family-primary: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-family-monospace: ui-monospace, "SF Mono", "IBM Plex Mono", Menlo, monospace;
 }
 
 body { background: var(--wk-bg); color: var(--wk-ink); }
@@ -1082,3 +1084,135 @@ fieldset.module h2 { padding: 10px 18px; letter-spacing: 0.08em; }
 /* ---- Monitoring table: calmer, aligned. ---- */
 .wk-monitor td:last-child { font-size: 12.5px; color: var(--wk-sub); }
 .wk-monitor tr:first-child th { letter-spacing: 0.05em; }
+
+/* ==========================================================================
+   APPLE PASS — SF Pro type, translucent sidebar with pill rows, big bold
+   titles, soft depth on cards, and Apple spring motion. Loaded last, wins.
+   ========================================================================== */
+:root, html[data-theme="light"], html[data-theme="dark"] {
+  --wk-r-xl: 20px;
+  --wk-smooth: cubic-bezier(.32, .72, 0, 1);     /* apple ease */
+  --wk-spring: cubic-bezier(.34, 1.26, .34, 1);  /* gentle overshoot */
+  --wk-dur2: .32s;
+}
+
+/* ---- Global: crisp system rendering, a hair of optical tracking ---- */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+}
+
+/* ---- Big, bold, tight titles — the Apple headline ---- */
+#content h1, #content-main > h1, .dashboard #content h1, #content > h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(27px, 3.4vw, 38px);
+  letter-spacing: -0.026em;
+  line-height: 1.05;
+  margin-bottom: 6px;
+}
+#branding h1 a:link, #branding h1 a:visited { font-family: var(--font-display); }
+.wk-brand__text { font-weight: 700; letter-spacing: -0.02em; font-size: 19px; }
+.wk-card h3, .wk-dash-intro h2 {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em;
+}
+.wk-login-brand { font-weight: 700; letter-spacing: -0.02em; }
+.wk-dash-lead { font-size: 15.5px; letter-spacing: -0.006em; }
+
+/* ---- Sidebar: an Apple source-list. Distinct panel, pill rows, tinted
+   selection, calm grey section labels. ---- */
+#nav-sidebar {
+  background: var(--wk-surface);
+  border-right: 1px solid var(--wk-hairline);
+  padding-top: 6px;
+}
+#nav-sidebar .module { background: none; border: none; box-shadow: none; margin: 2px 0 10px; }
+#nav-sidebar .module caption {
+  border: none; background: none;
+  color: var(--wk-sub);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 10px 14px 4px;
+  opacity: .85;
+}
+#nav-sidebar tbody th, #nav-sidebar tbody td { padding: 1px 8px; }
+#nav-sidebar tbody th a, #nav-sidebar tbody td a {
+  display: block;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--wk-ink);
+  transition: background var(--wk-dur) var(--wk-smooth),
+              color var(--wk-dur) var(--wk-smooth),
+              transform var(--wk-dur) var(--wk-smooth);
+}
+#nav-sidebar tbody th a:hover { background: var(--wk-accent-sub); }
+#nav-sidebar tbody td a { color: var(--wk-success); font-weight: 600; opacity: .9; }
+#nav-sidebar tbody td a:hover { background: color-mix(in srgb, var(--wk-success) 14%, transparent); }
+#nav-sidebar .current-model th a,
+#nav-sidebar tr.selected th a {
+  background: var(--wk-accent-sub);
+  color: var(--wk-accent);
+  font-weight: 650;
+}
+#nav-sidebar #nav-filter {
+  border-radius: 10px;
+  background: var(--wk-bg);
+  border: 1px solid var(--wk-hairline);
+  margin: 4px 10px 8px;
+  width: calc(100% - 20px);
+}
+
+/* ---- Cards: bigger radius, soft depth, a gentle lift on hover ---- */
+.wk-card, .wk-guide .wk-card {
+  border-radius: var(--wk-r-xl);
+  box-shadow: var(--wk-elev-1);
+  transition: transform var(--wk-dur2) var(--wk-smooth),
+              box-shadow var(--wk-dur2) var(--wk-smooth);
+}
+.wk-card:hover { transform: translateY(-3px); box-shadow: var(--wk-elev-2); }
+.wk-help, .wk-dash-intro, .wk-actions, .wk-workflow { border-radius: var(--wk-r-lg); }
+fieldset.module { border-radius: var(--wk-r-lg); box-shadow: var(--wk-elev-1); }
+
+/* ---- Buttons: Apple pills. Flat, rounded, spring press. ---- */
+.button, input[type=submit], input[type=button], a.button,
+.submit-row input, .submit-row a, .object-tools a:link, .object-tools a:visited,
+.wk-action-btn {
+  border-radius: 11px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+}
+.button:active, input[type=submit]:active, input[type=button]:active,
+.submit-row input:active, .wk-action-btn:active { transform: scale(.96); }
+/* The primary action drops the hard offset for a calm Apple fill + spring. */
+.wk-primary-action, a.wk-download, .login .submit-row input {
+  box-shadow: 0 1px 2px rgba(0,0,0,.12) !important;
+  border-radius: 11px;
+  transition: transform var(--wk-dur) var(--wk-spring), background var(--wk-dur) var(--wk-smooth);
+}
+.wk-primary-action:active, a.wk-download:active, .login .submit-row input:active {
+  transform: scale(.965); box-shadow: 0 1px 2px rgba(0,0,0,.12) !important;
+}
+
+/* ---- Changelist rows: quiet hover, rounded selection ---- */
+#result_list tbody tr { transition: background var(--wk-dur) var(--wk-smooth); }
+#result_list tbody tr:hover td, #result_list tbody tr:hover th { background: var(--wk-accent-sub); }
+
+/* ---- Links: accent, no underline until hover (Apple) ---- */
+a.wk-accent, .wk-report a { text-underline-offset: 3px; }
+
+/* ---- Motion: a smoother content reveal (fade + rise + hair of scale) ---- */
+@keyframes wk-appear {
+  from { opacity: 0; transform: translateY(10px) scale(.994); }
+  to   { opacity: 1; transform: none; }
+}
+.wk-reveal { animation: wk-appear 0.42s var(--wk-smooth) both; }
+
+/* ---- Focus rings: Apple's soft halo ---- */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--wk-ring);
+  border-radius: var(--wk-r-sm);
+}
