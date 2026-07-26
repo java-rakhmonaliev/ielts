@@ -113,7 +113,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
     )
     list_display = (
         "student",
-        "mock_exam",
         "status",
         "listening_display",
         "reading_display",
@@ -122,7 +121,10 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "overall_display",
         "exits_display",
     )
-    list_filter = ("mock_exam", "status", "started_at")
+    # No filter sidebar: the folders (below) already pick the mock test, and it
+    # was only crowding the results table. The mock filter still works by URL,
+    # which is how the folder links open a test — see lookup_allowed.
+    list_filter = ()
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
     # Opening "Exam sessions" shows a folder per mock test (see changelist_view
@@ -130,6 +132,13 @@ class ExamSessionAdmin(admin.ModelAdmin):
     # the rows cluster by mock then student name.
     ordering = ("mock_exam", "student__full_name")
     change_list_template = "admin/exams/examsession/change_list.html"
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        # The folder links filter by ?mock_exam__id__exact=; allow it even though
+        # it is no longer a registered list_filter.
+        if lookup == "mock_exam__id__exact":
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     def changelist_view(self, request, extra_context=None):
         """When no mock test is selected, offer a folder per mock test instead of
@@ -171,6 +180,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
             by_skill = s.bands_by_skill
             avg = s.provisional_average
             rows.append({
+                "pk": s.pk,
                 "name": s.student.full_name,
                 "skills": by_skill,
                 "avg": avg,
@@ -183,6 +193,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
         for i, r in enumerate(rows, start=1):
             ranking.append({
                 "rank": i,
+                "pk": r["pk"],
                 "name": r["name"],
                 "cells": [bands.fmt(r["skills"][name]) for name in self.SKILL_NAMES],
                 "avg": f"{r['avg']:.1f}" if r["avg"] is not None else "—",

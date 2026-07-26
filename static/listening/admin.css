@@ -975,3 +975,26 @@ input:focus:not(:focus-visible), button:focus:not(:focus-visible) { outline: non
 a { transition: color var(--wk-dur) var(--wk-ease); }
 .messagelist li { border-radius: var(--wk-r-sm); }
 
+
+/* ---- Nav sidebar toggle: make hide/show an obvious button ----
+   Django ships a thin sliver toggle; instructors kept missing it. Turn it into
+   a clearly labelled pill anchored to the sidebar edge, and give it a matching
+   "Show menu" affordance once the sidebar is collapsed. */
+#toggle-nav-sidebar {
+  width: 26px;
+  background: var(--wk-accent);
+  color: #fff;
+  border: none;
+  border-radius: 0 var(--wk-r-sm) var(--wk-r-sm) 0;
+  box-shadow: var(--wk-elev-1, 0 2px 6px rgba(0,0,0,.15));
+  opacity: 1;
+  font-size: 15px;
+  z-index: 20;
+  transition: background var(--wk-dur) var(--wk-ease), width var(--wk-dur) var(--wk-ease);
+}
+#toggle-nav-sidebar:hover { background: var(--wk-accent-d); width: 30px; }
+#toggle-nav-sidebar:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+/* When collapsed Django keeps the same button; make the reopen tab tall and
+   labelled so it reads as "click to bring the menu back". */
+[data-nav-sidebar-collapsed="true"] #toggle-nav-sidebar,
+.nav-sidebar-collapsed #toggle-nav-sidebar { background: var(--wk-accent); }

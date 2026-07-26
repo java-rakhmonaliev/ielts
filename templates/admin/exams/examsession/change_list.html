@@ -74,7 +74,10 @@ table and a band-distribution diagram, then the normal filtered changelist
       .wk-rank tr:last-child td{border-bottom:none;}
       .wk-rank .num{color:var(--muted);width:40px;}
       .wk-rank .avg{font-weight:720;}
+      .wk-rank tbody tr{cursor:pointer;}
       .wk-rank tbody tr:hover td{background:#fbfbfa;}
+      .wk-rank-name{color:inherit;text-decoration:none;font-weight:560;}
+      .wk-rank tbody tr:hover .wk-rank-name{text-decoration:underline;}
       .wk-rank .top td .medal{margin-right:5px;}
       @media (prefers-color-scheme:dark){
         .wk-report{--ink:#f2f2f2;--muted:#a0a0a0;--line:#333;}
@@ -110,7 +113,7 @@ table and a band-distribution diagram, then the normal filtered changelist
         {% endfor %}
       </div>
 
-      <h2>Ranking <span class="sub">best to worst by average of marked skills — {{ folder_stats.n_students }} student{{ folder_stats.n_students|pluralize }}</span></h2>
+      <h2>Ranking <span class="sub">best to worst by average of marked skills — {{ folder_stats.n_students }} student{{ folder_stats.n_students|pluralize }} · click a row to open a student's results</span></h2>
       <table class="wk-rank">
         <thead>
           <tr>
@@ -122,11 +125,12 @@ table and a band-distribution diagram, then the normal filtered changelist
         </thead>
         <tbody>
           {% for r in folder_stats.ranking %}
-            <tr class="{% if r.rank <= 3 %}top{% endif %}">
+            <tr class="{% if r.rank <= 3 %}top{% endif %}"
+                onclick="location.href='{% url 'admin:exams_examsession_change' r.pk %}'">
               <td class="num">
                 {% if r.rank == 1 %}<span class="medal">🥇</span>{% elif r.rank == 2 %}<span class="medal">🥈</span>{% elif r.rank == 3 %}<span class="medal">🥉</span>{% else %}{{ r.rank }}{% endif %}
               </td>
-              <td>{{ r.name }}</td>
+              <td><a class="wk-rank-name" href="{% url 'admin:exams_examsession_change' r.pk %}">{{ r.name }}</a></td>
               {% for c in r.cells %}<td>{{ c }}</td>{% endfor %}
               <td class="avg">{{ r.avg }}</td>
             </tr>
