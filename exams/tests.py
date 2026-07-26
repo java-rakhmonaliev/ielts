@@ -624,6 +624,48 @@ class AdminUiTests(TestCase):
         self.assertIn("wk-logo", body)
         self.assertIn("favicon.svg", body)
 
+    def test_exam_sessions_open_as_a_folder_per_mock_test(self):
+        """No mock selected -> a folder per mock (with a student count) and no
+        student rows. Opening a folder -> the filtered table plus a way back."""
+        listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        mock1 = MockExam.objects.create(
+            title="Mock Test 1", password="c1", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        mock2 = MockExam.objects.create(
+            title="Mock Test 2", password="c2", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        s1 = Student.objects.create(full_name="Aisha")
+        s2 = Student.objects.create(full_name="Bek")
+        ExamSession.objects.create(student=s1, mock_exam=mock1)
+        ExamSession.objects.create(student=s2, mock_exam=mock1)
+        ExamSession.objects.create(student=s1, mock_exam=mock2)
+
+        landing = self.client.get("/admin/exams/examsession/", HTTP_HOST="localhost")
+        body = landing.content.decode()
+        self.assertIn("wk-folder", body)
+        self.assertIn("Mock Test 1", body)
+        self.assertIn("Mock Test 2", body)
+        self.assertIn("2 students", body)   # Mock Test 1
+        self.assertIn("1 student", body)    # Mock Test 2 (singular)
+        # The landing is folders only, not the flat student list.
+        self.assertNotIn("Aisha", body)
+
+        opened = self.client.get(
+            f"/admin/exams/examsession/?mock_exam__id__exact={mock1.pk}",
+            HTTP_HOST="localhost",
+        )
+        obody = opened.content.decode()
+        self.assertIn("Aisha", obody)             # this mock's students show
+        self.assertIn("Bek", obody)
+        self.assertNotIn("wk-folder", obody)      # not the folder grid
+        self.assertIn("All mock tests", obody)    # a link back to the folders
+
 
 class MultipleAcceptedAnswersTests(TestCase):
     """Real answer keys allow more than one spelling; scoring must honour that

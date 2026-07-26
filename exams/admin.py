@@ -1,6 +1,5 @@
 from django.contrib import admin
 from django.db.models import Count
-from django.urls import reverse
 from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.http import HttpResponse
@@ -38,26 +37,9 @@ class MockExamAdmin(admin.ModelAdmin):
         "with students — they enter it on the site to begin. Students never see their score; you "
         "review every attempt under <b>Exam sessions</b>."
     )
-    list_display = ("title", "results_link", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
+    list_display = ("title", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
     list_filter = ("is_active", "created_at")
     prepopulated_fields = {"slug": ("title",)}
-
-    def get_queryset(self, request):
-        # Count each mock's sittings once so the results column costs no extra
-        # query per row.
-        return super().get_queryset(request).annotate(_session_count=Count("sessions"))
-
-    @admin.display(description="Results")
-    def results_link(self, obj):
-        """Turns this row into a 'folder': click through to the exam-sessions
-        list already filtered to just this mock's students."""
-        url = reverse("admin:exams_examsession_changelist")
-        count = obj._session_count
-        label = "1 student" if count == 1 else f"{count} students"
-        return format_html(
-            '<a href="{}?mock_exam__id__exact={}">📂 View results ({})</a>',
-            url, obj.pk, label,
-        )
 
 
 @admin.register(WritingPrompt)
@@ -143,10 +125,27 @@ class ExamSessionAdmin(admin.ModelAdmin):
     list_filter = ("mock_exam", "status", "started_at")
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
-    # You normally reach this list already filtered to one mock (via the
-    # "View results" link on the Mock exams page). Cluster by mock then student
-    # so it stays organised even when opened unfiltered.
+    # Opening "Exam sessions" shows a folder per mock test (see changelist_view
+    # + the custom template); clicking one filters to that test. Within a folder
+    # the rows cluster by mock then student name.
     ordering = ("mock_exam", "student__full_name")
+    change_list_template = "admin/exams/examsession/change_list.html"
+
+    def changelist_view(self, request, extra_context=None):
+        """When no mock test is selected, offer a folder per mock test instead of
+        one long mixed list. Picking a folder just filters by mock_exam."""
+        extra_context = extra_context or {}
+        folder_open = "mock_exam__id__exact" in request.GET
+        extra_context["folder_open"] = folder_open
+        if not folder_open:
+            folders = MockExam.objects.annotate(
+                n_sessions=Count("sessions")
+            ).order_by("title")
+            extra_context["session_folders"] = [
+                {"title": m.title, "count": m.n_sessions, "pk": m.pk}
+                for m in folders
+            ]
+        return super().changelist_view(request, extra_context=extra_context)
     inlines = [WritingResultInline]
     actions = ["download_results_pdf", "download_answer_sheets"]
     readonly_fields = (
