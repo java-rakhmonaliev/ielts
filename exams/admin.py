@@ -121,9 +121,15 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "overall_display",
         "exits_display",
     )
-    list_filter = ("status", "mock_exam", "started_at")
+    list_filter = ("mock_exam", "status", "started_at")
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
+    # Two mock sittings interleaved by time read as noise. Cluster the list by
+    # mock exam (each sitting together), students A–Z within each, so the page
+    # is already organised before any filtering. The date bar at the top lets
+    # you drill straight to one test day.
+    date_hierarchy = "started_at"
+    ordering = ("mock_exam", "student__full_name")
     inlines = [WritingResultInline]
     actions = ["download_results_pdf", "download_answer_sheets"]
     readonly_fields = (
