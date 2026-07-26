@@ -1320,3 +1320,49 @@ div.breadcrumbs a:hover { background: var(--wk-accent-sub); }
 #nav-sidebar a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%275%27%20y%3D%277%27%20width%3D%2714%27%20height%3D%2713%27%20rx%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M8%207V5.6A1.6%201.6%200%200%201%209.6%204h8.8A1.6%201.6%200%200%201%2020%205.6v9.8A1.6%201.6%200%200%201%2018.4%2017H17%27%2F%3E%3C%2Fsvg%3E"); }
 #nav-sidebar a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%277.8%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.4%27%2F%3E%3C%2Fsvg%3E"); }
 #nav-sidebar a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020l1.3-4.3L15.4%205.6a1.9%201.9%200%200%201%202.7%200l.3.3a1.9%201.9%200%200%201%200%202.7L8.3%2018.7%204%2020z%27%2F%3E%3Cpath%20d%3D%27M14.4%206.6l3%203%27%2F%3E%3C%2Fsvg%3E"); }
+
+/* ==========================================================================
+   APPLE PASS v4 — collapsible dashboard cards, consistent folder icon.
+   ========================================================================== */
+
+/* A collapsed guide card shrinks to just its header instead of stretching to
+   match its neighbour (they are independent disclosures). */
+.wk-guide { align-items: start; }
+details.wk-card--fold > summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  border-radius: var(--wk-r-lg);
+}
+details.wk-card--fold > summary::-webkit-details-marker { display: none; }
+details.wk-card--fold > summary h3 { margin: 0; }
+details.wk-card--fold[open] > summary { margin-bottom: 14px; }
+details.wk-card--fold[open] > summary .wk-chev { transform: rotate(45deg); }
+
+/* Empty-state icon is now an SVG, not an emoji. */
+.wk-empty-ico { color: var(--wk-sub); opacity: .55; }
+.wk-empty-ico svg { width: 46px; height: 46px; }
+
+/* ---- Dashboard app-list rows get the same icons as the sidebar ---- */
+#content-main .module tbody th a { display: inline-flex; align-items: center; gap: 10px; }
+#content-main .module tbody th a::before {
+  content: none;
+  width: 16px; height: 16px; flex: none; display: inline-block;
+  background: var(--wk-sub);
+  -webkit-mask: var(--wk-nav-icon) center / 16px 16px no-repeat;
+  mask: var(--wk-nav-icon) center / 16px 16px no-repeat;
+  opacity: .8;
+}
+#content-main .module a[href$="/auth/user/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%277.5%27%20r%3D%273.4%27%2F%3E%3Cpath%20d%3D%27M4.8%2020a7.2%207.2%200%200%201%2014.4%200%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/auth/user/"]::before { content: ""; }
+#content-main .module a[href$="/listening/listeningtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209.2h3l4-3.4v12.4L7%2014.8H4z%27%2F%3E%3Cpath%20d%3D%27M15%209.6a3.6%203.6%200%200%201%200%204.8%27%2F%3E%3Cpath%20d%3D%27M17.6%207.2a7%207%200%200%201%200%209.6%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/listening/listeningtest/"]::before { content: ""; }
+#content-main .module a[href$="/reading/readingtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206.4C10.4%205.1%208%204.4%205.5%204.6v12.6c2.5-.2%204.9.5%206.5%201.8%201.6-1.3%204-2%206.5-1.8V4.6C16%204.4%2013.6%205.1%2012%206.4z%27%2F%3E%3Cpath%20d%3D%27M12%206.4v12.6%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/reading/readingtest/"]::before { content: ""; }
+#content-main .module a[href$="/exams/examsession/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%274.2%27%20width%3D%2712%27%20height%3D%2716%27%20rx%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M9%204.2v-.6A1.4%201.4%200%200%201%2010.4%202.2h3.2A1.4%201.4%200%200%201%2015%203.6v.6%27%2F%3E%3Cpath%20d%3D%27M8.9%2012.4l1.7%201.7%203.6-3.9%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/exams/examsession/"]::before { content: ""; }
+#content-main .module a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%275%27%20y%3D%277%27%20width%3D%2714%27%20height%3D%2713%27%20rx%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M8%207V5.6A1.6%201.6%200%200%201%209.6%204h8.8A1.6%201.6%200%200%201%2020%205.6v9.8A1.6%201.6%200%200%201%2018.4%2017H17%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/exams/mockexam/"]::before { content: ""; }
+#content-main .module a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%277.8%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.4%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/exams/practicedrill/"]::before { content: ""; }
+#content-main .module a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020l1.3-4.3L15.4%205.6a1.9%201.9%200%200%201%202.7%200l.3.3a1.9%201.9%200%200%201%200%202.7L8.3%2018.7%204%2020z%27%2F%3E%3Cpath%20d%3D%27M14.4%206.6l3%203%27%2F%3E%3C%2Fsvg%3E"); }
+#content-main .module tbody th a[href$="/exams/writingprompt/"]::before { content: ""; }

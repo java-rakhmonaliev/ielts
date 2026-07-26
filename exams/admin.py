@@ -38,7 +38,6 @@ class MockExamAdmin(admin.ModelAdmin):
         "review every attempt under <b>Exam sessions</b>."
     )
     list_display = ("title", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
-    list_filter = ("is_active", "created_at")
     prepopulated_fields = {"slug": ("title",)}
 
 
@@ -62,7 +61,6 @@ class PracticeDrillAdmin(admin.ModelAdmin):
         "to include (e.g. <code>[3]</code> for Reading Section 3 only)."
     )
     list_display = ("title", "skill", "is_active", "created_at")
-    list_filter = ("skill", "is_active")
     prepopulated_fields = {"slug": ("title",)}
 
 
@@ -541,7 +539,6 @@ class WritingResultAdmin(AutoRecordAdmin):
 class PracticeAttemptAdmin(AutoRecordAdmin):
     help_intro = "Auto-saved record of a completed <b>practice drill</b>."
     list_display = ("drill", "student_name", "score", "total", "submitted_at")
-    list_filter = ("drill",)
 
 
 # A single instructor signs in; group-based permissions are noise on the

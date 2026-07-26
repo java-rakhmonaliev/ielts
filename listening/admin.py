@@ -65,7 +65,6 @@ class ListeningTestAdmin(admin.ModelAdmin):
         "audio_mode",
         "created_at",
     )
-    list_filter = ("status", "audio_mode", "created_at")
     search_fields = ("title", "slug")
     readonly_fields = (
         "slug",

@@ -19,7 +19,8 @@ table and a band-distribution diagram, then the normal filtered changelist
       .wk-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:18px 0;}
       .wk-folder{display:flex;align-items:center;gap:14px;padding:18px 20px;border:1px solid var(--hairline,#e0ddd4);border-radius:14px;background:var(--body-bg,#fff);text-decoration:none;color:inherit;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;}
       .wk-folder:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08);border-color:var(--wk-accent,#c0392b);}
-      .wk-folder-ico{font-size:30px;line-height:1;}
+      .wk-folder-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--wk-accent-sub,#f0e8e4);color:var(--wk-accent,#c8360a);}
+      .wk-folder-ico svg{width:24px;height:24px;}
       .wk-folder-body{display:flex;flex-direction:column;gap:3px;}
       .wk-folder-name{font-size:15px;font-weight:650;}
       .wk-folder-count{font-size:13px;opacity:.7;}
@@ -28,7 +29,9 @@ table and a band-distribution diagram, then the normal filtered changelist
     <div class="wk-folders">
       {% for f in session_folders %}
         <a class="wk-folder" href="?mock_exam__id__exact={{ f.pk }}">
-          <span class="wk-folder-ico">📂</span>
+          <span class="wk-folder-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.4a2 2 0 0 1 1.4.6l1 1a2 2 0 0 0 1.4.6H19a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </span>
           <span class="wk-folder-body">
             <span class="wk-folder-name">{{ f.title }}</span>
             <span class="wk-folder-count">{{ f.count }} student{{ f.count|pluralize }}</span>
@@ -36,7 +39,9 @@ table and a band-distribution diagram, then the normal filtered changelist
         </a>
       {% empty %}
         <div class="wk-empty">
-          <div class="wk-empty-ico">📂</div>
+          <div class="wk-empty-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.4a2 2 0 0 1 1.4.6l1 1a2 2 0 0 0 1.4.6H19a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
           <h3>No mock tests yet</h3>
           <p>Create a mock exam and share its code — sessions appear here as students sit it.</p>
         </div>
