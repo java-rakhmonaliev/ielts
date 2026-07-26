@@ -1,14 +1,7 @@
 {% comment %}
-Brand mark. Takes the heraldic shield from the centre's eagle badge and
-abstracts the spread wings into a W — the wing sweep and the Wunderkind initial
-are the same stroke, with the crest point above it standing in for the eagle's
-head. Flat and geometric so it stays legible at favicon size, where the original
-badge's gradients and ribbon text turn to mush.
-
-Inline rather than an <img> so the shield can pick up the active theme accent.
+Brand mark: the Wunderkind International School emblem (golden eagle-wing "W"),
+extracted from the official logo to a transparent asset so it sits cleanly on
+either theme in the header.
 {% endcomment %}
-<svg class="wk-logo" viewBox="0 0 64 64" role="img" aria-label="Wunderkind LC" focusable="false">
-  <path class="wk-logo__shield" d="M8 10H56V33C56 45.5 45.6 54.8 32 60 18.4 54.8 8 45.5 8 33Z"/>
-  <circle class="wk-logo__crest" cx="32" cy="20" r="2.6"/>
-  <path class="wk-logo__wing" d="M17 27 23.5 41.5 32 30.5 40.5 41.5 47 27"/>
-</svg>
+{% load static %}
+<img class="wk-logo" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">

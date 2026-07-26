@@ -650,7 +650,7 @@ class AdminUiTests(TestCase):
         r = self.client.get("/admin/", HTTP_HOST="localhost")
         body = r.content.decode()
         self.assertIn("wk-logo", body)
-        self.assertIn("favicon.svg", body)
+        self.assertIn("favicon.png", body)
 
     def test_exam_sessions_open_as_a_folder_per_mock_test(self):
         """No mock selected -> a folder per mock (with a student count) and no
