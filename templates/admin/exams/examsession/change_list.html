@@ -89,10 +89,15 @@ table and a band-distribution diagram, then the normal filtered changelist
       .wk-rank tbody tr:hover .wk-rank-name{text-decoration:underline;}
       .wk-rank .top td .medal{margin-right:5px;}
       @media (prefers-color-scheme:dark){
-        .wk-report{--ink:#f2f2f2;--muted:#a0a0a0;--line:#333;}
-        .wk-card,.wk-rank{background:#1e1e1e;}
-        .wk-rank th{background:#262626;} .wk-rank tbody tr:hover td{background:#242424;}
+        .wk-report{--ink:#f2f2f2;--muted:#9b9ba0;--line:#333335;}
+        .wk-card,.wk-rank{background:#262628;}
+        .wk-rank th{background:#2e2e30;} .wk-rank tbody tr:hover td{background:#2b2b2d;}
+        .wk-section>summary:hover{background:rgba(255,255,255,.05);}
       }
+      :root[data-theme="dark"] .wk-report{--ink:#f2f2f2;--muted:#9b9ba0;--line:#333335;}
+      :root[data-theme="dark"] .wk-card,:root[data-theme="dark"] .wk-rank{background:#262628;}
+      :root[data-theme="dark"] .wk-rank th{background:#2e2e30;}
+      :root[data-theme="dark"] .wk-rank tbody tr:hover td{background:#2b2b2d;}
     </style>
 
     <div class="wk-report">

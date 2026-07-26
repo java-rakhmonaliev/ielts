@@ -300,6 +300,20 @@ class ResultsPdfTests(TestCase):
         s = ExamSession.objects.create(student=student, mock_exam=self.exam)
         self.assertIsNone(s.provisional_average)
 
+    def test_writing_band_override_wins_over_the_formula(self):
+        session = self._session("Ovr", 36, 30, None, Decimal("5.0"), Decimal("6.0"))
+        wr = WritingResult.objects.get(session=session)
+        self.assertEqual(wr.auto_band, 5.5)   # (5.0 + 2*6.0) / 3
+        self.assertEqual(wr.band, 5.5)        # no override yet -> formula
+        wr.band_override = Decimal("6.5")
+        wr.save()
+        self.assertEqual(wr.auto_band, 5.5)   # formula still available for reference
+        self.assertEqual(wr.band, 6.5)        # override wins
+        # And it flows through to the session's writing band (reload: the session
+        # cached its writing_result before the override was saved).
+        session = ExamSession.objects.get(pk=session.pk)
+        self.assertEqual(session.writing_band, 6.5)
+
     def test_pdf_renders_and_ranks_full_results_first(self):
         self._session("Top", 36, 31, Decimal("7.5"), Decimal("7.0"), Decimal("7.5"))
         self._session("Lower", 22, 19, Decimal("5.0"), Decimal("5.0"), Decimal("5.0"))

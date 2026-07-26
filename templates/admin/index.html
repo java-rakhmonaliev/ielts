@@ -43,3 +43,7 @@
 
 {{ block.super }}
 {% endblock %}
+
+{# Recent actions is noise on a single-instructor console — drop the panel and
+   let the app list use the full width. #}
+{% block sidebar %}{% endblock %}

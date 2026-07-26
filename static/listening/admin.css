@@ -65,10 +65,10 @@
    kept for the pressed-button offset. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --wk-bg:         #141312;
-    --wk-surface:    #1D1B19;
-    --wk-border:     #35312C;
-    --wk-hairline:   #2A2723;
+    --wk-bg:         #1A1A1C;
+    --wk-surface:    #262628;
+    --wk-border:     #3B3B3E;
+    --wk-hairline:   #333335;
     --wk-ink:        #EDEAE3;
     --wk-ink-med:    #CFC9C0;
     --wk-ink-loud:   #FFFFFF;
@@ -79,13 +79,13 @@
     --wk-success:    #5FBE83;
     --wk-error:      #F27A72;
 
-    --wk-header:      #100F0E;
-    --wk-chrome:      #3A3630;
-    --wk-chrome-hover:#4A453E;
+    --wk-header:      #161617;
+    --wk-chrome:      #3A3A3D;
+    --wk-chrome-hover:#48484B;
     --wk-chrome-fg:   #F3F0E9;
     --wk-chrome-sub:  #9A948B;
 
-    --wk-raised:      #232120;
+    --wk-raised:      #202022;
     --wk-selected-row:#33291C;
     --wk-msg-success: #16301F;
     --wk-msg-warning: #322611;
@@ -135,10 +135,10 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --wk-bg:         #141312;
-  --wk-surface:    #1D1B19;
-  --wk-border:     #35312C;
-  --wk-hairline:   #2A2723;
+  --wk-bg:         #1A1A1C;
+  --wk-surface:    #262628;
+  --wk-border:     #3B3B3E;
+  --wk-hairline:   #333335;
   --wk-ink:        #EDEAE3;
   --wk-ink-med:    #CFC9C0;
   --wk-ink-loud:   #FFFFFF;
@@ -149,13 +149,13 @@ html[data-theme="dark"] {
   --wk-success:    #5FBE83;
   --wk-error:      #F27A72;
 
-  --wk-header:      #100F0E;
-  --wk-chrome:      #3A3630;
-  --wk-chrome-hover:#4A453E;
+  --wk-header:      #161617;
+  --wk-chrome:      #3A3A3D;
+  --wk-chrome-hover:#48484B;
   --wk-chrome-fg:   #F3F0E9;
   --wk-chrome-sub:  #9A948B;
 
-  --wk-raised:      #232120;
+  --wk-raised:      #202022;
   --wk-selected-row:#33291C;
   --wk-msg-success: #16301F;
   --wk-msg-warning: #322611;
@@ -1029,3 +1029,56 @@ body:not(.wk-nav-collapsed) #wk-sidebar-toggle .wk-sb-panel { opacity: .55; }
 #wk-sidebar-toggle:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 /* No sidebar on this page (e.g. login) → no toggle. */
 body:not(.wk-has-sidebar) #wk-sidebar-toggle { display: none; }
+
+/* ==========================================================================
+   Refinement pass — calmer typography, layered dark, tighter change form.
+   ========================================================================== */
+
+/* ---- Cut the monospace on UI chrome. Keep it only for genuine code
+   (.json-preview) and exam data; labels and badges read as the clean sans. ---- */
+div.breadcrumbs, .status-badge, .ok-text, .wk-login-sub, .wk-dash-chip,
+.wk-tag, .wk-brand__sub, .wk-actions__label,
+.wk-monitor tr:first-child th {
+  font-family: var(--font-family-primary);
+}
+/* Numbers keep their column alignment without a monospace face. */
+.field-question_progress, .field-audio_mode, .field-duration_minutes,
+.field-status, .field-score, .wk-monitor td:last-child,
+.wk-step-n, .wk-steps-list li::before {
+  font-family: var(--font-family-primary);
+  font-variant-numeric: tabular-nums;
+}
+div.breadcrumbs { letter-spacing: 0.03em; font-weight: 600; font-size: 11.5px; }
+.wk-brand__sub { letter-spacing: 0.13em; }
+.wk-tag { letter-spacing: 0.04em; font-size: 10.5px; }
+
+/* ---- Change form: quieter labels, hairline row rhythm, more air. ---- */
+.aligned label, form .form-row label {
+  font-family: var(--font-family-primary);
+  color: var(--wk-sub);
+  font-weight: 550;
+  text-transform: none;
+  letter-spacing: 0;
+}
+fieldset.module .form-row {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--wk-hairline);
+  background: none;
+}
+fieldset.module .form-row:last-child { border-bottom: none; }
+.form-row .readonly { color: var(--wk-ink); font-size: 14px; line-height: 1.5; }
+/* Django writes some field labels bold+colon via <label>; keep them calm. */
+.form-row > div > label, .aligned .form-row > label { padding-top: 2px; }
+
+/* Field help text: lighter, smaller, out of the way. */
+.help, .form-row p.help, div.help {
+  color: var(--wk-sub); font-size: 12px; line-height: 1.45;
+}
+
+/* ---- Density: tighten the module rhythm and headers. ---- */
+fieldset.module { margin-bottom: 16px; }
+fieldset.module h2 { padding: 10px 18px; letter-spacing: 0.08em; }
+
+/* ---- Monitoring table: calmer, aligned. ---- */
+.wk-monitor td:last-child { font-size: 12.5px; color: var(--wk-sub); }
+.wk-monitor tr:first-child th { letter-spacing: 0.05em; }

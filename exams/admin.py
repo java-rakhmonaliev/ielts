@@ -74,11 +74,12 @@ class WritingResultInline(admin.StackedInline):
     extra = 0
     can_delete = False
     readonly_fields = (
-        "combined_band", "task1_text", "task2_text",
+        "auto_band_display", "task1_text", "task2_text",
         "task1_word_count", "task2_word_count", "submitted_at",
     )
     fields = (
-        ("task1_band", "task2_band", "combined_band"),
+        ("task1_band", "task2_band"),
+        ("band_override", "auto_band_display"),
         ("task1_word_count", "task2_word_count"),
         "task1_text",
         "task2_text",
@@ -86,13 +87,13 @@ class WritingResultInline(admin.StackedInline):
     )
     verbose_name_plural = "Writing — read the two tasks and enter a band for each"
 
-    @admin.display(description="Overall writing band")
-    def combined_band(self, obj):
-        """The writing band worked out from the two tasks (Task 2 counts double).
-        Fills in automatically once both tasks are marked and saved."""
-        if obj is None or obj.band is None:
+    @admin.display(description="Automatic band (from tasks)")
+    def auto_band_display(self, obj):
+        """The T1/T2 formula result, shown next to the override box so the
+        examiner can see what they'd get automatically before overriding."""
+        if obj is None or obj.auto_band is None:
             return "—"
-        return bands.fmt(obj.band)
+        return bands.fmt(obj.auto_band)
 
 
 @admin.register(ExamSession)

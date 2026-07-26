@@ -231,14 +231,33 @@ class WritingResult(models.Model):
         verbose_name="Task 2 band",
         help_text="Band 0–9 in half steps. Counts double towards the writing band.",
     )
+    # Normally the writing band is the T1/T2 formula, but an examiner may want to
+    # set it by hand (rounding judgement, a re-mark). A value here wins.
+    band_override = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        verbose_name="Overall writing band",
+        help_text="Leave blank to use the automatic band (T2 counts double). "
+                  "Enter a value to set the overall writing band by hand.",
+    )
 
     def __str__(self):
         return f"Writing — {self.session}"
 
     @property
-    def band(self):
-        """Combined writing band, or None until both tasks are marked."""
+    def auto_band(self):
+        """The writing band worked out from the two tasks (Task 2 doubles)."""
         return bands.writing_band(self.task1_band, self.task2_band)
+
+    @property
+    def band(self):
+        """The overall writing band: a manual override if set, otherwise the
+        band worked out from the two tasks."""
+        if self.band_override is not None:
+            return float(self.band_override)
+        return self.auto_band
 
 
 # ---------------------------------------------------------------------------
