@@ -64,6 +64,36 @@
     });
   }
 
+  /* ---------------------------------------------------------------------
+     Sidebar toggle. Django ships a full-height sliver control that reads as a
+     distracting bar; we hide it (CSS) and drive the sidebar from a single icon
+     button in the header instead — one button up top, the way a Mac app does
+     it. Clicking our button just clicks Django's native toggle so its
+     localStorage persistence keeps working; we mirror the open/closed state
+     onto <body> so the button icon and the "no sidebar here" case can style.
+     --------------------------------------------------------------------- */
+  function initSidebarToggle() {
+    var button = document.getElementById("wk-sidebar-toggle");
+    var native = document.getElementById("toggle-nav-sidebar");
+    var sidebar = document.getElementById("nav-sidebar");
+    if (!sidebar) return;                 // pages without a sidebar (e.g. login)
+    document.body.classList.add("wk-has-sidebar");
+
+    function reflect() {
+      // Django sets aria-expanded on the sidebar as it toggles.
+      var open = sidebar.getAttribute("aria-expanded") !== "false";
+      document.body.classList.toggle("wk-nav-collapsed", !open);
+    }
+    reflect();
+    if (button && native) {
+      button.addEventListener("click", function () {
+        native.click();
+        // aria-expanded flips synchronously inside Django's handler.
+        setTimeout(reflect, 0);
+      });
+    }
+  }
+
   function ready(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
@@ -72,5 +102,6 @@
   ready(function () {
     initActions();
     initReveal();
+    initSidebarToggle();
   });
 })();

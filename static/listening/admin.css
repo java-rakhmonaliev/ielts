@@ -696,9 +696,33 @@ fieldset.module, .wk-card, .wk-help {
   .wk-reveal { animation: none; opacity: 1; transform: none; }
 }
 
-/* Result summary table on an exam session */
-.wk-score-summary { font-family: var(--font-family-monospace); font-size: 13px; }
-.wk-score-summary th { color: var(--wk-sub); font-weight: 500; }
+/* Result summary — a row of band cards on an exam session */
+.wk-bands { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0; }
+.wk-band {
+  min-width: 104px;
+  padding: 12px 16px;
+  border: 1px solid var(--wk-hairline);
+  border-radius: var(--wk-r-md);
+  background: var(--wk-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wk-band-skill {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--wk-sub); font-weight: 600;
+}
+.wk-band-val {
+  font-family: var(--font-family-primary);
+  font-size: 24px; font-weight: 700; line-height: 1.05; color: var(--wk-ink);
+  font-variant-numeric: tabular-nums;
+}
+.wk-band-sub { font-size: 11px; color: var(--wk-sub); }
+.wk-band--overall { background: var(--wk-accent); border-color: var(--wk-accent); }
+.wk-band--overall .wk-band-skill,
+.wk-band--overall .wk-band-val,
+.wk-band--overall .wk-band-sub { color: #fff; opacity: 1; }
+.wk-band--overall .wk-band-skill, .wk-band--overall .wk-band-sub { opacity: .85; }
 
 /* ==========================================================================
    Dashboard width
@@ -976,25 +1000,32 @@ a { transition: color var(--wk-dur) var(--wk-ease); }
 .messagelist li { border-radius: var(--wk-r-sm); }
 
 
-/* ---- Nav sidebar toggle: make hide/show an obvious button ----
-   Django ships a thin sliver toggle; instructors kept missing it. Turn it into
-   a clearly labelled pill anchored to the sidebar edge, and give it a matching
-   "Show menu" affordance once the sidebar is collapsed. */
-#toggle-nav-sidebar {
-  width: 26px;
-  background: var(--wk-accent);
-  color: #fff;
-  border: none;
-  border-radius: 0 var(--wk-r-sm) var(--wk-r-sm) 0;
-  box-shadow: var(--wk-elev-1, 0 2px 6px rgba(0,0,0,.15));
-  opacity: 1;
-  font-size: 15px;
-  z-index: 20;
-  transition: background var(--wk-dur) var(--wk-ease), width var(--wk-dur) var(--wk-ease);
+/* ---- Nav sidebar toggle ----
+   Hide Django's full-height sliver entirely — it reads as a distracting bar.
+   The sidebar is driven instead by a single icon button in the header
+   (#wk-sidebar-toggle, below), the way a Mac app puts one control up top. */
+#toggle-nav-sidebar { display: none !important; }
+
+#wk-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 14px;
+  border: 1px solid var(--wk-hairline, rgba(255,255,255,.16));
+  border-radius: var(--wk-r-sm);
+  background: transparent;
+  color: var(--wk-chrome-fg, #fff);
+  cursor: pointer;
+  flex: none;
+  transition: background var(--wk-dur) var(--wk-ease), border-color var(--wk-dur) var(--wk-ease);
 }
-#toggle-nav-sidebar:hover { background: var(--wk-accent-d); width: 30px; }
-#toggle-nav-sidebar:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
-/* When collapsed Django keeps the same button; make the reopen tab tall and
-   labelled so it reads as "click to bring the menu back". */
-[data-nav-sidebar-collapsed="true"] #toggle-nav-sidebar,
-.nav-sidebar-collapsed #toggle-nav-sidebar { background: var(--wk-accent); }
+#wk-sidebar-toggle:hover { background: rgba(255,255,255,.10); }
+#wk-sidebar-toggle svg { width: 18px; height: 18px; }
+#wk-sidebar-toggle .wk-sb-panel { fill: currentColor; opacity: .0; transition: opacity var(--wk-dur) var(--wk-ease); }
+/* When the sidebar is open, fill the little panel so the icon reads "on". */
+body:not(.wk-nav-collapsed) #wk-sidebar-toggle .wk-sb-panel { opacity: .55; }
+#wk-sidebar-toggle:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+/* No sidebar on this page (e.g. login) → no toggle. */
+body:not(.wk-has-sidebar) #wk-sidebar-toggle { display: none; }

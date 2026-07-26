@@ -404,18 +404,40 @@ class ExamSessionAdmin(admin.ModelAdmin):
 
     @admin.display(description="Result summary")
     def score_summary(self, obj):
-        rows = [
-            ("Listening", self.listening_display(obj)),
-            ("Reading", self.reading_display(obj)),
-            ("Writing", self.writing_display(obj)),
-            ("Speaking", bands.fmt(obj.speaking_band)),
-            ("Overall", self.overall_display(obj)),
+        """The four skills and the overall as a row of band cards — the headline
+        read on a session, kept visual rather than a plain table."""
+        lr = getattr(obj, "listening_result", None)
+        rr = getattr(obj, "reading_result", None)
+        wr = getattr(obj, "writing_result", None)
+        items = [
+            ("Listening", obj.listening_band, f"{lr.score}/40" if lr else None),
+            ("Reading", obj.reading_band, f"{rr.score}/40" if rr else None),
+            (
+                "Writing",
+                obj.writing_band,
+                f"T1 {bands.fmt(wr.task1_band)} · T2 {bands.fmt(wr.task2_band)}"
+                if wr and wr.band is not None else None,
+            ),
+            ("Speaking", None if obj.speaking_band is None else float(obj.speaking_band), None),
         ]
-        cells = "".join(
-            f"<tr><th style='text-align:left;padding:3px 14px 3px 0;'>{label}</th><td>{value}</td></tr>"
-            for label, value in rows
+        chips = []
+        for label, band, detail in items:
+            val = bands.fmt(band) if band is not None else "—"
+            sub = f'<span class="wk-band-sub">{escape(detail)}</span>' if detail else '<span class="wk-band-sub">&nbsp;</span>'
+            chips.append(
+                f'<div class="wk-band"><span class="wk-band-skill">{label}</span>'
+                f'<span class="wk-band-val">{val}</span>{sub}</div>'
+            )
+        overall = obj.overall_band
+        oval = bands.fmt(overall) if overall is not None else "—"
+        chips.append(
+            '<div class="wk-band wk-band--overall"><span class="wk-band-skill">Overall</span>'
+            f'<span class="wk-band-val">{oval}</span>'
+            '<span class="wk-band-sub">{}</span></div>'.format(
+                "all four skills in" if overall is not None else "awaiting skills"
+            )
         )
-        return format_html('<table class="wk-score-summary">{}</table>', mark_safe(cells))
+        return format_html('<div class="wk-bands">{}</div>', mark_safe("".join(chips)))
 
     @admin.action(description="Download results PDF (ranked)")
     def download_results_pdf(self, request, queryset):

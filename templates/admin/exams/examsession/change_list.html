@@ -44,8 +44,17 @@ table and a band-distribution diagram, then the normal filtered changelist
     <style>
       .wk-report{--ink:#1b1a16;--muted:#6b6b6b;--line:#ececec;--l:#0a84ff;--r:#30b0c7;--w:#ff9f0a;--s:#bf5af2;
         margin:8px 0 26px;color:var(--ink);}
-      .wk-report h2{font-size:15px;font-weight:680;letter-spacing:.2px;margin:26px 0 12px;color:var(--ink);}
+      .wk-report h2{font-size:15px;font-weight:680;letter-spacing:.2px;margin:0;color:var(--ink);display:inline;}
       .wk-report .sub{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px;}
+      /* Collapsible sections */
+      .wk-section{margin:22px 0 0;}
+      .wk-section>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:9px;
+        margin-bottom:12px;padding:4px 2px;border-radius:8px;user-select:none;}
+      .wk-section>summary::-webkit-details-marker{display:none;}
+      .wk-section>summary:hover{background:rgba(127,127,127,.07);}
+      .wk-chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+        transform:rotate(45deg);transition:transform .18s var(--ease,ease);margin-left:2px;}
+      .wk-section[open]>summary .wk-chev{transform:rotate(-135deg);}
       /* distribution diagram */
       .wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
       .wk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;
@@ -87,7 +96,8 @@ table and a band-distribution diagram, then the normal filtered changelist
     </style>
 
     <div class="wk-report">
-      <h2>Band distribution <span class="sub">share of students at each band, per skill</span></h2>
+      <details class="wk-section" open>
+      <summary><span class="wk-chev" aria-hidden="true"></span><h2>Band distribution <span class="sub">share of students at each band, per skill</span></h2></summary>
       <div class="wk-charts">
         {% for skill in folder_stats.skills %}
           <div class="wk-card c-{{ skill.name|slice:':1' }}">
@@ -112,8 +122,10 @@ table and a band-distribution diagram, then the normal filtered changelist
           </div>
         {% endfor %}
       </div>
+      </details>
 
-      <h2>Ranking <span class="sub">best to worst by average of marked skills — {{ folder_stats.n_students }} student{{ folder_stats.n_students|pluralize }} · click a row to open a student's results</span></h2>
+      <details class="wk-section" open>
+      <summary><span class="wk-chev" aria-hidden="true"></span><h2>Ranking <span class="sub">best to worst by average of marked skills — {{ folder_stats.n_students }} student{{ folder_stats.n_students|pluralize }} · click a row to open a student's results</span></h2></summary>
       <table class="wk-rank">
         <thead>
           <tr>
@@ -137,6 +149,7 @@ table and a band-distribution diagram, then the normal filtered changelist
           {% endfor %}
         </tbody>
       </table>
+      </details>
     </div>
     {% endif %}
 
