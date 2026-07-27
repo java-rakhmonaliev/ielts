@@ -11,3 +11,7 @@
 {$SITE_DOMAIN} {
     reverse_proxy web:8000
 }
+
+wunderkindlc.uz {
+    reverse_proxy web:8000
+}
