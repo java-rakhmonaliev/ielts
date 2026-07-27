@@ -1,17 +1,13 @@
 # Public site on the real domain. Caddy fetches and auto-renews a trusted
 # Let's Encrypt certificate, and redirects http -> https on its own.
-# Requirements: SITE_DOMAIN is set in deploy/.env, the domain's A record points
-# at this server, and port 80 stays open (Caddy answers the ACME challenge).
+# Requirements: the domain's A record points at this server, and port 80 stays
+# open (Caddy answers the ACME challenge).
 #
 # Deliberately no catch-all ":443" fallback for bare-IP access: a site block
 # with no hostname produces a TLS connection policy with no SNI matcher, which
 # matches every connection and shadows the real certificate — the domain then
 # serves the self-signed cert instead of the Let's Encrypt one. Reach the server
 # by name, not by IP.
-{$SITE_DOMAIN} {
-    reverse_proxy web:8000
-}
-
 wunderkindlc.uz {
     reverse_proxy web:8000
 }

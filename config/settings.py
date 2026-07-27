@@ -112,7 +112,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # ---------------------------------------------------------------------------
 USE_S3 = env.bool("USE_S3", default=False)
 
-# Absolute base URL (e.g. https://exams.wunderkind.uz) used to make embedded
+# Absolute base URL (e.g. https://wunderkindlc.uz) used to make embedded
 # media links (listening audio) absolute in generated test files, so they still
 # play when a test is downloaded or distributed rather than opened on this
 # server. When a request is available (admin "Generate", the exam flow) the

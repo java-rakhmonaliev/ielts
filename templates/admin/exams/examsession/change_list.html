@@ -153,7 +153,6 @@ table and a band-distribution diagram, then the normal filtered changelist
             <th class="num">#</th>
             <th>Student</th>
             {% for label in folder_stats.skill_labels %}<th>{{ label }}</th>{% endfor %}
-            <th>Avg</th>
           </tr>
         </thead>
         <tbody>
@@ -165,7 +164,6 @@ table and a band-distribution diagram, then the normal filtered changelist
               </td>
               <td><a class="wk-rank-name" href="{% url 'admin:exams_examsession_change' r.pk %}">{{ r.name }}</a></td>
               {% for c in r.cells %}<td>{{ c }}</td>{% endfor %}
-              <td class="avg">{{ r.avg }}</td>
             </tr>
           {% endfor %}
         </tbody>

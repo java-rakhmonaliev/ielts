@@ -198,7 +198,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 "pk": r["pk"],
                 "name": r["name"],
                 "cells": [bands.fmt(r["skills"][name]) for name in self.SKILL_NAMES],
-                "avg": f"{r['avg']:.1f}" if r["avg"] is not None else "—",
             })
 
         # One shared band axis so the skill charts line up. Only bands that
