@@ -23,6 +23,11 @@ these three types:
    text only, without the letters. Never drop the box: without it a candidate
    cannot answer at all. A completion block with no printed option box has no
    `pool` key.
+   SHORT-ANSWER QUESTIONS: when the instructions say "Answer the questions below"
+   and each row is a full question rather than a sentence with a gap, still use
+   the "note" type and append {{{{N}}}} at the very end of that row to mark the
+   answer slot, e.g. "**11** In which year did farmers stop using chemicals? {{{{11}}}}"
+   Never omit {{{{N}}}} — without it the question is invisible to the validator.
 
 2. "mcq" — multiple choice, including True/False/Not Given and Yes/No/Not Given
    questions (model these as an "mcq" question whose `options` array is exactly
@@ -110,8 +115,9 @@ Rules that matter:
   list), prefer the option text copied verbatim from that block's own `pool`
   (same casing, same punctuation) — never a paraphrase, and never text belonging
   to a different block's pool. If the answer key prints only the option letter
-  (A, B, C…), give that letter: it is read as an index into this block's pool,
-  so it must match the order the options are printed in.
+  (A, B, C…) or a Roman numeral (i, ii, iii, iv…), give that as-is: it is read
+  as an index into this block's pool, so it must match the order the options are
+  printed in.
 - MULTIPLE ACCEPTED ANSWERS: real keys often allow more than one spelling
   ("September/Sept", "colour OR color") or mark words optional ("(the) library").
   Preserve that exactly as printed — keep the "/", the " OR ", and the brackets.

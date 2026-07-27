@@ -9,6 +9,13 @@ import re
 from .schema import BLOCK_TYPES
 
 BLANK_TOKEN_RE = re.compile(r"\{\{\s*(\d+)\s*\}\}")
+_PREFIX_RE = re.compile(r"^\*{0,2}(\d+)\*{0,2}[\s.]")
+
+_ROMAN = {
+    'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5,
+    'vi': 6, 'vii': 7, 'viii': 8, 'ix': 9,
+    'x': 10, 'xi': 11, 'xii': 12,
+}
 
 
 def validate_extracted_data(data, total_questions):
@@ -84,7 +91,14 @@ def _question_numbers_in_block(block_type, block):
     if block_type == "note":
         nums = []
         for row in block.get("rows") or []:
-            nums.extend(int(m) for m in BLANK_TOKEN_RE.findall(row))
+            found = BLANK_TOKEN_RE.findall(row)
+            if found:
+                nums.extend(int(m) for m in found)
+            else:
+                # fallback: "**11** question text" with no {{}} token
+                m = _PREFIX_RE.match(str(row).strip())
+                if m:
+                    nums.append(int(m.group(1)))
         return nums
     if block_type == "mcq":
         return [q.get("num") for q in block.get("questions") or [] if "num" in q]
@@ -93,7 +107,6 @@ def _question_numbers_in_block(block_type, block):
     if block_type == "matching":
         return [s.get("num") for s in block.get("slots") or [] if "num" in s]
     if block_type == "table":
-        # Blanks live in the cells; headers are labels only and never numbered.
         nums = []
         for row in block.get("rows") or []:
             for cell in row or []:
@@ -130,19 +143,19 @@ POOLED_BLOCK_TYPES = ("matching", "note", "table")
 
 
 def canonicalize_matching_answers(data):
-    """Turn lettered pool answers into the pool entry they point at.
+    """Turn lettered or Roman-numeral pool answers into the pool entry they point at.
 
-    Real answer keys report these as the printed letter — "B", "E", "I" —
-    because the paper labels the option box A, B, C… Our pool holds the option
-    text itself, so a raw letter would fail validation and, worse, score every
-    candidate wrong: the student submits the word they dragged, not the letter.
+    Real answer keys report these as the printed letter — "B", "E", "I" — or,
+    for heading-match questions, a Roman numeral — "i", "vii", "iv". Our pool
+    holds the option text itself, so a raw letter/numeral would fail validation
+    and, worse, score every candidate wrong.
 
     Applies to any block carrying a pool: matching, and note/table blocks whose
     blanks are filled from a printed word list.
 
-    A letter is only treated as an index when it isn't already a valid pool
-    value, so map-labelling blocks whose options genuinely are "A"/"B"/"C" are
-    left untouched.
+    A letter/numeral is only treated as an index when it isn't already a valid
+    pool value, so blocks whose options genuinely are "A"/"B"/"C" are left
+    untouched.
 
     Returns (data, number_of_answers_rewritten).
     """
@@ -166,10 +179,18 @@ def canonicalize_matching_answers(data):
                 answer = answer_key.get(key)
                 if not isinstance(answer, str) or answer in pool:
                     continue
-                letter = answer.strip()
-                if len(letter) != 1 or not letter.isalpha():
+
+                stripped = answer.strip()
+
+                # Roman numeral index — i → pool[0], ii → pool[1], …
+                if stripped.lower() in _ROMAN:
+                    index = _ROMAN[stripped.lower()] - 1  # 1-based → 0-based
+                # Single letter index — A → pool[0], B → pool[1], …
+                elif len(stripped) == 1 and stripped.isalpha():
+                    index = ord(stripped.upper()) - ord("A")
+                else:
                     continue
-                index = ord(letter.upper()) - ord("A")
+
                 if 0 <= index < len(pool):
                     answer_key[key] = pool[index]
                     fixed += 1
