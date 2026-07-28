@@ -10,9 +10,11 @@ Shares the results-report styling so the two documents read as one set.
 """
 
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     PageBreak,
@@ -41,6 +43,59 @@ WRONG = colors.HexColor("#B91C1C")
 WRONG_BG = colors.HexColor("#FBE9E7")
 
 MARKS = {"correct": "✓", "partial": "~", "wrong": "✗", "blank": "–"}
+
+# Writing has no key to mark against, so its part of the sheet is a faithful
+# read-back of what the candidate wrote, under the band the examiner gave.
+_TASK_META = ParagraphStyle(
+    "wkTaskMeta", fontName=BODY_BOLD, fontSize=8.4, leading=11, textColor=INK,
+    spaceBefore=6, spaceAfter=2,
+)
+_PROMPT = ParagraphStyle(
+    "wkPrompt", fontName=BODY_FONT, fontSize=7.6, leading=10.5, textColor=SUB,
+    spaceAfter=3,
+)
+_ESSAY = ParagraphStyle(
+    "wkEssay", fontName=BODY_FONT, fontSize=9, leading=13.5, textColor=INK,
+)
+
+
+def _essay_paragraph(text):
+    """The candidate's own words, XML-escaped and with their line breaks kept."""
+    safe = escape(text or "")
+    safe = safe.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br/>")
+    return Paragraph(safe or "<i>(no response submitted)</i>", _ESSAY)
+
+
+def _writing_story(session, styles):
+    """The Writing part of a student's sheet: each task's prompt, the band given,
+    the word count, and the full text they wrote. Empty when no writing exists."""
+    writing = getattr(session, "writing_result", None)
+    if not writing:
+        return []
+    prompt = getattr(session.mock_exam, "writing_prompt", None)
+    story = [
+        Spacer(1, 10),
+        Paragraph(
+            f"WRITING — BAND {bands.fmt(session.writing_band)} (TASK 2 COUNTS DOUBLE)",
+            styles["section"],
+        ),
+    ]
+    tasks = (
+        ("Task 1", getattr(prompt, "task1_question", "") or "",
+         writing.task1_text, writing.task1_word_count, writing.task1_band),
+        ("Task 2", getattr(prompt, "task2_question", "") or "",
+         writing.task2_text, writing.task2_word_count, writing.task2_band),
+    )
+    for label, question, text, words, band in tasks:
+        story.append(Paragraph(
+            f"{label.upper()} — BAND {bands.fmt(band)} · {words} WORD{'' if words == 1 else 'S'}",
+            _TASK_META,
+        ))
+        if question:
+            story.append(Paragraph("<b>Prompt.</b> " + escape(question), _PROMPT))
+        story.append(_essay_paragraph(text))
+        story.append(Spacer(1, 4))
+    return story
 
 
 def _paper_table(rows, styles):
@@ -104,9 +159,11 @@ def _session_story(session, styles):
         if rows:
             papers.append((label, result, band, rows))
 
-    if not papers:
+    writing_story = _writing_story(session, styles)
+
+    if not papers and not writing_story:
         story.append(Paragraph(
-            "This student has no marked Listening or Reading paper on record.",
+            "This student has no marked Listening or Reading paper, and no Writing, on record.",
             styles["note"],
         ))
         return story
@@ -120,15 +177,18 @@ def _session_story(session, styles):
         ))
         story.append(_paper_table(rows, styles))
 
-    story.append(Spacer(1, 8))
-    story.append(Paragraph(
-        "<b>How to read this:</b> a tick means the mark was awarded. Where a key shows "
-        "alternatives (\"September/Sept\"), any of them was accepted. A question spanning two "
-        "numbers (e.g. 11–12) is a \"choose TWO\" question: it is marked as a set, so each correct "
-        "option earns its mark whichever box it was put in, and the Mark column shows how many of "
-        "the two were earned. Multiple-choice answers are shown as the letter and the option text.",
-        styles["note"],
-    ))
+    if papers:
+        story.append(Spacer(1, 8))
+        story.append(Paragraph(
+            "<b>How to read this:</b> a tick means the mark was awarded. Where a key shows "
+            "alternatives (\"September/Sept\"), any of them was accepted. A question spanning two "
+            "numbers (e.g. 11–12) is a \"choose TWO\" question: it is marked as a set, so each correct "
+            "option earns its mark whichever box it was put in, and the Mark column shows how many of "
+            "the two were earned. Multiple-choice answers are shown as the letter and the option text.",
+            styles["note"],
+        ))
+
+    story += writing_story
     return story
 
 

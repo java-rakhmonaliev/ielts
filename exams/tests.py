@@ -594,6 +594,13 @@ class AnswerSheetTests(TestCase):
             session=session, score=3,
             answers={"1": "Sept", "2": "57", "3": "d", "4": "a", "5": "c"},
         )
+        WritingResult.objects.create(
+            session=session,
+            task1_text="The chart shows a clear upward trend over the decade.",
+            task2_text="In my opinion, the benefits outweigh the drawbacks.",
+            task1_word_count=10, task2_word_count=9,
+            task1_band=Decimal("6.0"), task2_band=Decimal("6.5"),
+        )
 
         pdf = build_answer_sheets_pdf(ExamSession.objects.filter(pk=session.pk))
         self.assertTrue(pdf.startswith(b"%PDF"))
@@ -603,6 +610,41 @@ class AnswerSheetTests(TestCase):
         self.assertIn("75", text)          # what the key says
         self.assertIn("3–4", text)         # the choose-TWO group, not 3 and 4 apart
         self.assertIn("C. on arrival", text)
+        # Writing is now on the sheet: both tasks, their prompts and the text.
+        self.assertIn("WRITING", text)
+        self.assertIn("clear upward trend", text)      # their Task 1 words
+        self.assertIn("benefits outweigh", text)       # their Task 2 words
+        self.assertIn("q1", text)                      # the Task 1 prompt
+
+    def test_pdf_shows_writing_even_with_no_listening_or_reading(self):
+        """A student who only has Writing marked still gets a sheet with it, not
+        the 'nothing on record' fallback."""
+        listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(
+            title="W", task1_question="Describe the graph", task2_question="Discuss both views"
+        )
+        exam = MockExam.objects.create(
+            title="Mock", password="code2", listening_test=listening,
+            reading_test=reading, writing_prompt=prompt,
+        )
+        # No ListeningResult / ReadingResult — only the Writing is on record.
+        session = ExamSession.objects.create(
+            student=Student.objects.create(full_name="Writer Only"), mock_exam=exam,
+        )
+        WritingResult.objects.create(
+            session=session, task1_text="A short response.", task2_text="",
+            task1_word_count=3, task2_word_count=0, task1_band=Decimal("5.5"),
+        )
+        pdf = build_answer_sheets_pdf(ExamSession.objects.filter(pk=session.pk))
+        text = "".join(page.get_text() for page in fitz.open(stream=pdf, filetype="pdf"))
+        self.assertIn("Writer Only", text)
+        self.assertIn("WRITING", text)
+        self.assertIn("A short response.", text)
+        self.assertIn("no response submitted", text)   # empty Task 2
+        self.assertNotIn("no Writing", text)           # not the empty-sheet fallback
 
 
 class AdminUiTests(TestCase):
