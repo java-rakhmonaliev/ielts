@@ -9,7 +9,11 @@ from django.urls import reverse
 
 from .models import ReadingTest
 from .services.html_generator import GenerationError, generate_html
-from .services.validation import canonicalize_matching_answers, validate_extracted_data
+from .services.validation import (
+    canonicalize_inline_blanks,
+    canonicalize_matching_answers,
+    validate_extracted_data,
+)
 
 
 def _valid_fixture():
@@ -139,6 +143,100 @@ class ValidationTests(TestCase):
         self.assertEqual(fixed, 1)
         self.assertEqual(data["answer_key"]["2"], "fuel")
         self.assertEqual(validate_extracted_data(data, total_questions=4), [])
+
+    def test_inline_blank_marker_is_recovered_to_a_token(self):
+        """The commonest slip: a note blank comes back as the page's printed
+        "**6** ……………" instead of a {{6}} token, so it renders as dead dots and
+        validation reports it missing. The repair pass converts it."""
+        data = {
+            "sections": [{
+                "section_number": 1,
+                "passage_title": "Food",
+                "paragraphs": [{"label": "", "text": "x"}],
+                "blocks": [{
+                    "type": "note",
+                    "instructions": "Choose ONE WORD ONLY.",
+                    "title": "",
+                    "rows": [
+                        "**The changes were:**",
+                        "- the development of equipment and larger **1** ………………",
+                        "- the ability to keep **2** ………… as writing developed",
+                    ],
+                }],
+            }],
+            "answer_key": {"1": "population", "2": "records"},
+        }
+        data, fixed = canonicalize_inline_blanks(data, total_questions=2)
+        self.assertEqual(fixed, 2)
+        rows = data["sections"][0]["blocks"][0]["rows"]
+        self.assertIn("{{1}}", rows[1])
+        self.assertNotIn("………", rows[1])
+        self.assertNotIn("**1**", rows[1])
+        self.assertIn("{{2}}", rows[2])
+        self.assertEqual(validate_extracted_data(data, total_questions=2), [])
+
+    def test_multiple_inline_blanks_in_one_summary_row(self):
+        data = {
+            "sections": [{
+                "section_number": 1, "passage_title": "Arts",
+                "paragraphs": [{"label": "", "text": "x"}],
+                "blocks": [{
+                    "type": "note", "instructions": "", "title": "",
+                    "rows": ["the relationship between music and **19** ………… , or the **20** ………… business"],
+                }],
+            }],
+            "answer_key": {"19": "movie", "20": "advertising"},
+        }
+        data, fixed = canonicalize_inline_blanks(data, total_questions=20)
+        self.assertEqual(fixed, 2)
+        row = data["sections"][0]["blocks"][0]["rows"][0]
+        self.assertIn("{{19}}", row)
+        self.assertIn("{{20}}", row)
+
+    def test_underscore_leader_and_table_cell_are_recovered(self):
+        data = {
+            "sections": [{
+                "section_number": 1, "passage_title": "T",
+                "paragraphs": [{"label": "", "text": "x"}],
+                "blocks": [
+                    {"type": "note", "instructions": "", "title": "",
+                     "rows": ["cans were 11 ____ and hard to break"]},
+                    {"type": "table", "instructions": "", "title": "",
+                     "headers": ["item", "note"],
+                     "rows": [["opener", "replaced the 12 ………"]]},
+                ],
+            }],
+            "answer_key": {"11": "light", "12": "chisel"},
+        }
+        data, fixed = canonicalize_inline_blanks(data, total_questions=12)
+        self.assertEqual(fixed, 2)
+        self.assertIn("{{11}}", data["sections"][0]["blocks"][0]["rows"][0])
+        self.assertIn("{{12}}", data["sections"][0]["blocks"][1]["rows"][0][1])
+
+    def test_recovery_leaves_prose_numbers_and_existing_tokens_alone(self):
+        """A number with no leader after it (a year, a count) is not a blank, and
+        a blank already tokenised must not be double-processed."""
+        data = {
+            "sections": [{
+                "section_number": 1, "passage_title": "P",
+                "paragraphs": [{"label": "", "text": "x"}],
+                "blocks": [{
+                    "type": "note", "instructions": "", "title": "",
+                    "rows": [
+                        "in 1855 a can opener replaced the {{1}} used with a hammer",
+                        "more than 150 studies over -18 degrees",
+                    ],
+                }],
+            }],
+            "answer_key": {"1": "chisel"},
+        }
+        data, fixed = canonicalize_inline_blanks(data, total_questions=1)
+        self.assertEqual(fixed, 0)
+        rows = data["sections"][0]["blocks"][0]["rows"]
+        self.assertIn("in 1855", rows[0])
+        self.assertIn("150 studies", rows[1])
+        self.assertIn("-18 degrees", rows[1])
+        self.assertEqual(rows[0].count("{{1}}"), 1)
 
     def test_duplicate_question_is_reported(self):
         data = _valid_fixture()

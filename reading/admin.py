@@ -14,6 +14,7 @@ from .models import ReadingMapImage, ReadingTest
 from .services.extraction import ExtractionError, get_extractor
 from .services.html_generator import GenerationError, generate_html
 from .services.validation import (
+    canonicalize_inline_blanks,
     canonicalize_matching_answers,
     canonicalize_multi_select,
     validate_extracted_data,
@@ -182,6 +183,9 @@ class ReadingTestAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         if "extracted_data" in form.changed_data and obj.extracted_data:
             # Same conversions for data edited by hand in the admin.
+            obj.extracted_data, _ = canonicalize_inline_blanks(
+                obj.extracted_data, settings.READING_TOTAL_QUESTIONS
+            )
             obj.extracted_data, _ = canonicalize_multi_select(obj.extracted_data)
             obj.extracted_data, _ = canonicalize_matching_answers(obj.extracted_data)
         if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:
@@ -312,9 +316,12 @@ class ReadingTestAdmin(admin.ModelAdmin):
             self.message_user(request, f"{test}: extraction failed — {exc}", level=messages.ERROR)
             return
 
-        # Collapse a split "choose TWO/THREE" into one multi_mcq block, and
-        # convert lettered matching answers to their option text — both before
-        # validating, or those questions fail validation and would score wrong.
+        # Repair passes before validating, or these questions fail validation
+        # and would score wrong: recover blanks left as printed "**6** ……"
+        # markers into real {{6}} tokens, collapse a split "choose TWO/THREE"
+        # into one multi_mcq block, and convert lettered matching answers to
+        # their option text.
+        data, _recovered = canonicalize_inline_blanks(data, settings.READING_TOTAL_QUESTIONS)
         data, _merged = canonicalize_multi_select(data)
         data, relettered = canonicalize_matching_answers(data)
         errors = validate_extracted_data(data, settings.READING_TOTAL_QUESTIONS)

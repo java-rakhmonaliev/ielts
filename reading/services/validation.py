@@ -141,6 +141,83 @@ def _validate_pool_answers(section_number, block, answer_key, nums):
 
 POOLED_BLOCK_TYPES = ("matching", "note", "table")
 
+# A printed IELTS gap: a (often bold) question number butted against a run of
+# leader dots / an underline, e.g. "larger **6** ……………", "being 11 ____".
+# The leader is what disambiguates it from an ordinary number in the prose
+# ("in 1855", "150 studies", "-18 degrees"), so we require one.
+_LEADER = r"(?:[…⋯·․‥]+|_{2,}|\.{4,}|(?:\.[ \t]){2,}\.?)"
+_INLINE_BLANK_RE = re.compile(r"\*{0,2}(\d{1,3})\*{0,2}[ \t]*" + _LEADER)
+
+
+def _rendered_numbers(block_type, block):
+    """Question numbers a block ACTUALLY renders — for note/table that means
+    real `{{N}}` tokens only, not the loose prefix fallback the validator
+    tolerates (a prefix without a token draws no input box in the player)."""
+    if block_type in ("note", "table"):
+        nums = []
+        for row in block.get("rows") or []:
+            cells = row if block_type == "table" else [row]
+            for cell in cells or []:
+                nums.extend(int(m) for m in BLANK_TOKEN_RE.findall(str(cell)))
+        return nums
+    return [n for n in _question_numbers_in_block(block_type, block) if isinstance(n, int)]
+
+
+def canonicalize_inline_blanks(data, total_questions):
+    """Recover blanks the model left as printed markers instead of `{{N}}` tokens.
+
+    The single most common extraction slip: a note/summary/table blank comes back
+    as the page's own "**6** ……………" — the bold question number and the dotted
+    line copied verbatim — rather than the `{{6}}` token the player turns into an
+    input box. Left alone, the question renders as dead dots the candidate cannot
+    fill, and validation reports it missing.
+
+    This rewrites "<number><leader>" markers in note/table rows to `{{number}}`,
+    but only for numbers that are (a) within 1..total_questions and (b) not
+    already present as a real token or field anywhere — so it recovers genuinely
+    missing questions without ever touching correct data or a stray number in the
+    prose (which has no leader after it).
+
+    Returns (data, number_of_blanks_recovered).
+    """
+    if not isinstance(data, dict):
+        return data, 0
+
+    containers = (data.get("parts") or []) + (data.get("sections") or [])
+
+    present = set()
+    for container in containers:
+        for block in container.get("blocks") or []:
+            present.update(_rendered_numbers(block.get("type"), block))
+
+    missing = {n for n in range(1, total_questions + 1) if n not in present}
+    if not missing:
+        return data, 0
+
+    consumed = set()
+
+    def _sub(text):
+        def repl(match):
+            num = int(match.group(1))
+            if num in missing and num not in consumed:
+                consumed.add(num)
+                return "{{%d}}" % num
+            return match.group(0)
+        return _INLINE_BLANK_RE.sub(repl, str(text))
+
+    for container in containers:
+        for block in container.get("blocks") or []:
+            btype = block.get("type")
+            if btype == "note":
+                block["rows"] = [_sub(row) for row in block.get("rows") or []]
+            elif btype == "table":
+                block["rows"] = [
+                    [_sub(cell) for cell in (row or [])]
+                    for row in block.get("rows") or []
+                ]
+
+    return data, len(consumed)
+
 
 def canonicalize_matching_answers(data):
     """Turn lettered or Roman-numeral pool answers into the pool entry they point at.
