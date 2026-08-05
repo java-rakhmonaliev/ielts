@@ -1,3 +1,4 @@
+from django import forms
 from django.conf import settings
 from django.contrib import admin
 from django.db.models import Count
@@ -61,8 +62,44 @@ class WritingPromptAdmin(admin.ModelAdmin):
     list_display = ("title", "created_at")
 
 
+class PracticeDrillForm(forms.ModelForm):
+    """Turns the raw include_parts JSON box into tick-to-choose buttons.
+
+    The values are the part/section numbers stored in include_parts. Labels are
+    generic here; wk/practice_drill.js relabels them per skill ("Section N" for
+    Listening, "Passage N" for Reading) and hides the ones a skill doesn't have
+    (Reading has 3, Listening 4). Leaving all unticked means the whole test.
+    """
+
+    include_parts = forms.MultipleChoiceField(
+        required=False,
+        choices=[(str(i), f"Part {i}") for i in range(1, 5)],
+        widget=forms.CheckboxSelectMultiple,
+        label="Parts to include",
+        help_text="Tick the parts to include. Leave all unticked for the whole test.",
+    )
+
+    class Meta:
+        model = PracticeDrill
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.include_parts:
+            self.initial["include_parts"] = [str(int(p)) for p in self.instance.include_parts]
+
+    def clean_include_parts(self):
+        return sorted(int(v) for v in (self.cleaned_data.get("include_parts") or []))
+
+
 @admin.register(PracticeDrill)
 class PracticeDrillAdmin(admin.ModelAdmin):
+    form = PracticeDrillForm
+
+    class Media:
+        js = ("wk/practice_drill.js",)
+        css = {"all": ("wk/practice_drill.css",)}
+
     help_intro = (
         "<b>Practice drills (optional)</b> are a single skill — or even a single part — that a "
         "student practises with <b>instant feedback</b> (unlike a Mock exam, they see their score "

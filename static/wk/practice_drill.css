@@ -1,0 +1,46 @@
+/* Practice drill admin: render the "Parts to include" checkboxes as a row of
+   tick-to-choose buttons instead of a bare list. Pairs with wk/practice_drill.js
+   and the gold admin tokens (--wk-accent*). */
+
+.field-include_parts #id_include_parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+.field-include_parts #id_include_parts > * {
+  margin: 0;
+}
+
+.field-include_parts label {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 15px;
+  border: 1px solid var(--border-color, #d9d6ce);
+  border-radius: 10px;
+  background: var(--body-bg, #fff);
+  color: inherit;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  user-select: none;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.field-include_parts label:hover {
+  border-color: var(--wk-accent, #b08800);
+}
+.field-include_parts label.wk-on {
+  background: var(--wk-accent-sub, #f7efd0);
+  border-color: var(--wk-accent, #b08800);
+  color: var(--wk-accent, #7a5f00);
+}
+
+/* Hide the native checkbox square — the whole button is the control. */
+.field-include_parts input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}

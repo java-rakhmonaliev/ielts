@@ -902,6 +902,33 @@ class PracticeDrillFlowTests(TestCase):
         self.assertContains(ch, path)
         self.assertContains(ch, "Copy link")
 
+    def test_parts_form_saves_ticked_numbers_as_ints(self):
+        from .admin import PracticeDrillForm
+        form = PracticeDrillForm(data={
+            "title": "d2", "slug": "d2", "password": "", "skill": "listening",
+            "listening_test": self.test.pk, "include_parts": ["1", "3"], "is_active": "on",
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        obj = form.save()
+        self.assertEqual(obj.include_parts, [1, 3])
+
+    def test_parts_form_preloads_existing_selection(self):
+        from .admin import PracticeDrillForm
+        form = PracticeDrillForm(instance=self.drill)  # include_parts=[2]
+        self.assertEqual(form.initial["include_parts"], ["2"])
+
+    def test_admin_form_uses_part_buttons_not_raw_json(self):
+        User = get_user_model()
+        User.objects.create_superuser("boss3", "b3@example.com", "pw-12345-xyz")
+        self.client.force_login(User.objects.get(username="boss3"))
+        r = self.client.get(
+            f"/admin/exams/practicedrill/{self.drill.pk}/change/", HTTP_HOST="localhost"
+        )
+        body = r.content.decode()
+        self.assertContains(r, "practice_drill.js")      # the skill-aware script
+        self.assertIn('id="id_include_parts"', body)      # checkbox group, not a textarea
+        self.assertIn('name="include_parts" value="2"', body)  # part 2 ticked
+
     def test_reading_drill_full_test_runs(self):
         rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
         drill = PracticeDrill.objects.create(
