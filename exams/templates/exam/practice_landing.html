@@ -1,0 +1,41 @@
+{% extends "exam/base.html" %}
+
+{% block title %}{{ drill.title }} — Practice — Wunderkind LC{% endblock %}
+
+{% block body %}
+<div class="stack">
+  <div>
+    <div class="eyebrow">Wunderkind LC · Practice</div>
+    <h1 style="font-size:32px;margin-top:10px;">{{ drill.title }}</h1>
+    <p class="text-sm muted" style="margin-top:6px;">{{ scope_label }}</p>
+  </div>
+
+  <div class="card stack" style="gap:20px;">
+    <p class="text-sm muted">
+      This is a practice drill. You'll see your score the moment you finish, with
+      every question, your answer, and the correct one. It is not reviewed by an
+      instructor.
+    </p>
+
+    <form class="stack" method="post" style="gap:20px;">
+      {% csrf_token %}
+      <div>
+        <label class="field-label" for="full_name">Your name</label>
+        <input class="input" type="text" id="full_name" name="full_name"
+               autocomplete="name" autofocus required>
+      </div>
+
+      {% if drill.password %}
+      <div>
+        <label class="field-label" for="password">Password</label>
+        <input class="input" type="password" id="password" name="password" autocomplete="off">
+      </div>
+      {% endif %}
+
+      {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+
+      <button class="btn btn--accent btn--block" type="submit">Start practice</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

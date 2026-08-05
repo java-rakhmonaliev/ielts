@@ -9,6 +9,7 @@ session_id matches, so exam sessions can't be enumerated to read someone else's
 work.
 """
 
+import copy
 import json
 
 from django.http import Http404, HttpResponse, JsonResponse
@@ -21,11 +22,27 @@ from django.views.decorators.http import require_http_methods
 from listening.services.html_generator import generate_html as generate_listening
 from reading.services.html_generator import generate_html as generate_reading
 
-from .models import ExamSession, ListeningResult, MockExam, ReadingResult, Student, WritingResult
-from .services.scoring import score_answers, word_count
+from .models import (
+    ExamSession,
+    ListeningResult,
+    MockExam,
+    PracticeAttempt,
+    PracticeDrill,
+    ReadingResult,
+    Student,
+    WritingResult,
+)
+from .services.answer_sheet import build_answer_sheet
+from .services.scoring import block_question_numbers, score_answers, word_count
 
 SESSION_KEY = "exam_session_id"
 MOCK_EXAM_KEY = "mock_exam_id"
+
+# Practice drills keep their own browser-session keys, separate from the mock
+# exam's, so a student can have a mock and a drill in flight independently.
+PRACTICE_DRILL_KEY = "practice_drill_id"
+PRACTICE_NAME_KEY = "practice_student_name"
+PRACTICE_ATTEMPT_KEY = "practice_attempt_id"
 
 
 # ---------------------------------------------------------------------------
@@ -226,3 +243,173 @@ def _submit_writing(session, payload):
     session.completed_at = timezone.now()
     session.save(update_fields=["status", "completed_at"])
     return JsonResponse({"next": reverse("exams:done", args=[session.id])})
+
+
+# ---------------------------------------------------------------------------
+# Practice drills — a single skill (optionally one part/section) sat on its own,
+# with the score shown straight away. Unlike a mock, nothing is reviewed by an
+# instructor; each finished attempt is logged as a PracticeAttempt.
+# ---------------------------------------------------------------------------
+def _active_drill(slug):
+    try:
+        return PracticeDrill.objects.select_related(
+            "listening_test", "reading_test"
+        ).get(slug=slug, is_active=True)
+    except PracticeDrill.DoesNotExist:
+        raise Http404
+
+
+def _drill_is_listening(drill):
+    return drill.skill == PracticeDrill.Skill.LISTENING
+
+
+def _drill_included_parts(drill):
+    """The part/section numbers the drill limits itself to, as ints. Empty means
+    the whole test."""
+    out = []
+    for value in drill.include_parts or []:
+        try:
+            out.append(int(value))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _drill_page_data(drill):
+    """(extracted_data limited to the drill's parts, question numbers in scope).
+
+    The page is served only the selected parts so the student sees exactly the
+    drill, not the whole paper. Scoring is done against the test's real data
+    limited to these numbers, so a partial drill is marked out of its own total.
+    """
+    test = drill.source_test
+    data = copy.deepcopy(test.extracted_data or {})
+    container_key = "parts" if _drill_is_listening(drill) else "sections"
+    number_key = "part_number" if _drill_is_listening(drill) else "section_number"
+
+    containers = data.get(container_key) or []
+    included = _drill_included_parts(drill)
+    if included:
+        containers = [c for c in containers if int(c.get(number_key, -1)) in included]
+        data[container_key] = containers
+
+    nums = sorted({
+        n
+        for c in containers
+        for block in (c.get("blocks") or [])
+        for n in block_question_numbers(block)
+    })
+    return data, nums
+
+
+def _drill_scope_label(drill):
+    """A human label for what the drill covers, e.g. 'Listening · Part 3'."""
+    skill = drill.get_skill_display()
+    parts = _drill_included_parts(drill)
+    if not parts:
+        return f"{skill} · full test"
+    unit = "Part" if _drill_is_listening(drill) else "Section"
+    unit += "s" if len(parts) > 1 else ""
+    return f"{skill} · {unit} {', '.join(str(p) for p in parts)}"
+
+
+@require_http_methods(["GET", "POST"])
+def practice(request, slug):
+    """Landing page: the student enters their name (and the password, if the
+    drill has one), then starts the drill."""
+    drill = _active_drill(slug)
+    error = ""
+    if request.method == "POST":
+        name = (request.POST.get("full_name") or "").strip()
+        password = (request.POST.get("password") or "").strip()
+        if drill.password and password != drill.password:
+            error = "That password wasn't recognised."
+        elif not name:
+            error = "Please enter your name."
+        else:
+            request.session[PRACTICE_DRILL_KEY] = drill.id
+            request.session[PRACTICE_NAME_KEY] = name
+            request.session.pop(PRACTICE_ATTEMPT_KEY, None)
+            return redirect("exams:practice_take", slug=slug)
+    return render(request, "exam/practice_landing.html", {
+        "drill": drill,
+        "error": error,
+        "scope_label": _drill_scope_label(drill),
+    })
+
+
+def practice_take(request, slug):
+    """Serve the drill itself, in session mode with the score shown on finish."""
+    drill = _active_drill(slug)
+    if request.session.get(PRACTICE_DRILL_KEY) != drill.id:
+        return redirect("exams:practice", slug=slug)
+
+    data, nums = _drill_page_data(drill)
+    if not nums:
+        raise Http404("This drill has no questions to sit — check its parts.")
+
+    session_ctx = {
+        "sessionId": drill.id,
+        "studentName": request.session.get(PRACTICE_NAME_KEY, ""),
+        "submitUrl": reverse("exams:practice_submit", args=[slug]),
+        "csrfToken": get_token(request),
+        # Keep the key off the page: the server scores and logs the attempt,
+        # then the results page shows every answer. Same integrity as the mock.
+        "showResults": False,
+        "practice": True,
+    }
+    generate = generate_listening if _drill_is_listening(drill) else generate_reading
+    test = drill.listening_test if _drill_is_listening(drill) else drill.reading_test
+    html = generate(test, session=session_ctx, extracted_data=data, request=request)
+    return _no_store(HttpResponse(html))
+
+
+@require_http_methods(["POST"])
+def practice_submit(request, slug):
+    drill = _active_drill(slug)
+    if request.session.get(PRACTICE_DRILL_KEY) != drill.id:
+        return JsonResponse({"error": "Session not found."}, status=404)
+    try:
+        payload = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON."}, status=400)
+
+    answers = payload.get("answers") or {}
+    tab_switches = int(payload.get("tab_switches") or 0)
+    _, nums = _drill_page_data(drill)
+    score, total = score_answers(
+        drill.source_test.extracted_data, answers, include_nums=nums
+    )
+    attempt = PracticeAttempt.objects.create(
+        drill=drill,
+        student_name=request.session.get(PRACTICE_NAME_KEY, ""),
+        score=score,
+        total=total,
+        answers=answers,
+        tab_switches=tab_switches,
+    )
+    request.session[PRACTICE_ATTEMPT_KEY] = attempt.id
+    return JsonResponse({"next": reverse("exams:practice_results", args=[slug])})
+
+
+def practice_results(request, slug):
+    drill = _active_drill(slug)
+    attempt_id = request.session.get(PRACTICE_ATTEMPT_KEY)
+    attempt = (
+        PracticeAttempt.objects.filter(pk=attempt_id, drill=drill).first()
+        if attempt_id else None
+    )
+    if not attempt:
+        return redirect("exams:practice", slug=slug)
+
+    _, nums = _drill_page_data(drill)
+    rows = build_answer_sheet(drill.source_test.extracted_data, attempt.answers, include_nums=nums)
+    pct = round(100 * attempt.score / attempt.total) if attempt.total else 0
+    return _no_store(render(request, "exam/practice_results.html", {
+        "drill": drill,
+        "attempt": attempt,
+        "rows": rows,
+        "pct": pct,
+        "scope_label": _drill_scope_label(drill),
+        "retry_url": reverse("exams:practice", args=[slug]),
+    }))

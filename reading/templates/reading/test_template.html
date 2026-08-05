@@ -2391,7 +2391,10 @@ listening template for the rationale.
     const warning = answered < total
       ? `You have answered ${answered} of ${total} questions.\n\n`
       : "";
-    if (confirm(warning + "Submit your Reading answers and continue to Writing?\n\nYou cannot return to this section.")) {
+    const finishMsg = (SESSION && SESSION.practice)
+      ? "Submit your answers and see your score?"
+      : "Submit your Reading answers and continue to Writing?\n\nYou cannot return to this section.";
+    if (confirm(warning + finishMsg)) {
       finishTest();
     }
   }

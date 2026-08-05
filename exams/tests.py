@@ -14,6 +14,8 @@ from .models import (
     ExamSession,
     ListeningResult,
     MockExam,
+    PracticeAttempt,
+    PracticeDrill,
     ReadingResult,
     Student,
     WritingPrompt,
@@ -774,6 +776,136 @@ class AdminUiTests(TestCase):
         # Best average first, even though Mid and Low have no writing yet.
         self.assertLess(body.index("Top"), body.index("Mid"))
         self.assertLess(body.index("Mid"), body.index("Low"))
+
+
+class PracticeDrillFlowTests(TestCase):
+    """A practice drill: name/password gate -> sit the (optionally partial) test
+    -> scored on the spot -> a PracticeAttempt is logged and results shown."""
+
+    # A listening test with two parts, so a Part-2-only drill really is a subset.
+    TWO_PART = {
+        "parts": [
+            {"part_number": 1, "instructions": "L.", "blocks": [
+                {"type": "note", "title": "", "rows": ["A {{1}}", "B {{2}}"]},
+            ]},
+            {"part_number": 2, "instructions": "L.", "blocks": [
+                {"type": "note", "title": "", "rows": ["C {{3}}", "D {{4}}"]},
+                {"type": "mcq", "instructions": "Choose", "questions": [
+                    {"num": 5, "text": "q", "options": ["x", "y"]}]},
+            ]},
+        ],
+        "answer_key": {"1": "one", "2": "two", "3": "three", "4": "four", "5": "a"},
+    }
+
+    def setUp(self):
+        self.client = Client()
+        self.test = ListeningTest.objects.create(
+            title="Cam 21 | Listening 1", password="p", extracted_data=self.TWO_PART,
+        )
+        self.drill = PracticeDrill.objects.create(
+            title="cam 21", skill=PracticeDrill.Skill.LISTENING,
+            listening_test=self.test, include_parts=[2],
+        )
+
+    def _unlock(self, name="Aziz", password=""):
+        return self.client.post(
+            reverse("exams:practice", args=[self.drill.slug]),
+            {"full_name": name, "password": password}, HTTP_HOST="localhost",
+        )
+
+    def test_landing_shows_the_drill_and_its_scope(self):
+        r = self.client.get(reverse("exams:practice", args=[self.drill.slug]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertIn("cam 21", body)
+        self.assertIn("Listening · Part 2", body)  # scope label
+
+    def test_inactive_drill_is_404(self):
+        self.drill.is_active = False
+        self.drill.save()
+        r = self.client.get(reverse("exams:practice", args=[self.drill.slug]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 404)
+
+    def test_name_is_required_to_start(self):
+        r = self._unlock(name="")
+        self.assertEqual(r.status_code, 200)  # re-renders with an error, no redirect
+        self.assertIn("enter your name", r.content.decode())
+
+    def test_take_requires_unlocking_first(self):
+        r = self.client.get(reverse("exams:practice_take", args=[self.drill.slug]), HTTP_HOST="localhost")
+        self.assertRedirects(
+            r, reverse("exams:practice", args=[self.drill.slug]), fetch_redirect_response=False
+        )
+
+    def test_take_serves_only_the_selected_part(self):
+        self._unlock()
+        r = self.client.get(reverse("exams:practice_take", args=[self.drill.slug]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        # Part 2's questions are embedded; Part 1's are not, and the key is
+        # stripped (its answer values must not reach the page before submitting).
+        self.assertIn('"3"', body)
+        self.assertNotIn('"one"', body)      # a Part 1 answer, only ever in the key
+        self.assertNotIn('"four"', body)     # a Part 2 answer, stripped with the key
+
+    def test_submit_scores_the_subset_and_logs_an_attempt(self):
+        self._unlock(name="Dilnoza")
+        # 3 and 5 right, 4 wrong, blank — out of the four Part-2 questions (3,4,5).
+        payload = {"answers": {"3": "three", "4": "nope", "5": "a"}, "tab_switches": 1}
+        r = self.client.post(
+            reverse("exams:practice_submit", args=[self.drill.slug]),
+            data=json.dumps(payload), content_type="application/json", HTTP_HOST="localhost",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("results", r.json()["next"])
+        attempt = PracticeAttempt.objects.get()
+        self.assertEqual(attempt.student_name, "Dilnoza")
+        self.assertEqual((attempt.score, attempt.total), (2, 3))   # 3 of 3 Part-2 Qs, 2 correct
+        self.assertEqual(attempt.tab_switches, 1)
+
+    def test_submit_requires_unlocking(self):
+        r = self.client.post(
+            reverse("exams:practice_submit", args=[self.drill.slug]),
+            data=json.dumps({"answers": {}}), content_type="application/json", HTTP_HOST="localhost",
+        )
+        self.assertEqual(r.status_code, 404)
+
+    def test_results_show_score_and_every_answer(self):
+        self._unlock()
+        self.client.post(
+            reverse("exams:practice_submit", args=[self.drill.slug]),
+            data=json.dumps({"answers": {"3": "three", "4": "nope", "5": "a"}}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
+        r = self.client.get(reverse("exams:practice_results", args=[self.drill.slug]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertIn("2", body)          # score
+        self.assertIn("three", body)      # a right answer
+        self.assertIn("four", body)       # the correct answer they missed
+        # Only the three Part-2 questions are reviewed, not Part 1.
+        self.assertIn(">3<", body)
+        self.assertNotIn(">1<", body)
+
+    def test_reading_drill_full_test_runs(self):
+        rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
+        drill = PracticeDrill.objects.create(
+            title="reading drill", skill=PracticeDrill.Skill.READING,
+            reading_test=rt, include_parts=[],
+        )
+        self.client.post(
+            reverse("exams:practice", args=[drill.slug]),
+            {"full_name": "Bek"}, HTTP_HOST="localhost",
+        )
+        take = self.client.get(reverse("exams:practice_take", args=[drill.slug]), HTTP_HOST="localhost")
+        self.assertEqual(take.status_code, 200)
+        self.client.post(
+            reverse("exams:practice_submit", args=[drill.slug]),
+            data=json.dumps({"answers": {"1": "sun", "2": "moon"}}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
+        attempt = PracticeAttempt.objects.get(drill=drill)
+        self.assertEqual((attempt.score, attempt.total), (2, 2))
 
 
 class MultipleAcceptedAnswersTests(TestCase):

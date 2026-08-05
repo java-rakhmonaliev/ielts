@@ -1,0 +1,70 @@
+{% extends "exam/base.html" %}
+
+{% block title %}{{ drill.title }} — Your score — Wunderkind LC{% endblock %}
+
+{% block head_extra %}
+<style>
+  .pr-score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+  .pr-score .big{font-size:52px;font-weight:800;line-height:1;color:var(--color-text);}
+  .pr-score .pct{font-size:20px;font-weight:700;color:var(--color-accent);}
+  .pr-score .sub{font-size:14px;color:var(--color-text-sub);}
+  .pr-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;
+    border:1px solid var(--color-border);border-radius:14px;overflow:hidden;background:var(--color-surface);}
+  .pr-table th,.pr-table td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--color-border);vertical-align:top;}
+  .pr-table th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--color-text-sub);background:var(--color-bg);}
+  .pr-table tr:last-child td{border-bottom:none;}
+  .pr-num{width:44px;color:var(--color-text-sub);font-variant-numeric:tabular-nums;}
+  .pr-mark{width:26px;text-align:center;font-weight:700;}
+  .pr-correct td{background:transparent;}
+  .pr-correct .pr-mark{color:var(--color-success);}
+  .pr-wrong .pr-mark,.pr-blank .pr-mark{color:var(--color-error);}
+  .pr-wrong td,.pr-blank td{background:#FBE9E7;}
+  .pr-partial .pr-mark{color:var(--color-timer-warn);}
+  .pr-partial td{background:#FEF3E2;}
+  .pr-given{font-weight:600;}
+  .pr-legend{font-size:12px;color:var(--color-text-sub);}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="stack stack--wide">
+  <div>
+    <div class="eyebrow">Wunderkind LC · Practice</div>
+    <h1 style="font-size:30px;margin-top:10px;">{{ drill.title }}</h1>
+    <p class="text-sm muted" style="margin-top:6px;">{{ scope_label }}{% if attempt.student_name %} · {{ attempt.student_name }}{% endif %}</p>
+  </div>
+
+  <div class="card">
+    <div class="pr-score">
+      <span class="big">{{ attempt.score }}<span class="sub">/{{ attempt.total }}</span></span>
+      <span class="pct">{{ pct }}%</span>
+      <span class="sub">correct</span>
+    </div>
+  </div>
+
+  <div>
+    <table class="pr-table">
+      <thead>
+        <tr><th class="pr-num">Q</th><th></th><th>Your answer</th><th>Correct answer</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="pr-{{ row.status }}">
+          <td class="pr-num">{{ row.label }}</td>
+          <td class="pr-mark">{% if row.status == 'correct' %}✓{% elif row.status == 'partial' %}~{% elif row.status == 'blank' %}–{% else %}✗{% endif %}</td>
+          <td class="pr-given">{{ row.given|default:"—" }}</td>
+          <td>{{ row.correct }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="pr-legend" style="margin-top:10px;">
+      ✓ correct · ✗ wrong · – left blank{% if drill.skill == 'reading' %} · ~ part-marked (choose-two){% endif %}.
+    </p>
+  </div>
+
+  <div>
+    <a class="btn btn--accent" href="{{ retry_url }}">Practise again</a>
+  </div>
+</div>
+{% endblock %}
