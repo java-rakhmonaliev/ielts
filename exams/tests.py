@@ -887,6 +887,21 @@ class PracticeDrillFlowTests(TestCase):
         self.assertIn(">3<", body)
         self.assertNotIn(">1<", body)
 
+    def test_admin_offers_a_copy_link_for_the_drill(self):
+        User = get_user_model()
+        User.objects.create_superuser("boss2", "b2@example.com", "pw-12345-xyz")
+        self.client.force_login(User.objects.get(username="boss2"))
+        path = reverse("exams:practice", args=[self.drill.slug])
+        # Compact Copy button on the changelist.
+        cl = self.client.get("/admin/exams/practicedrill/", HTTP_HOST="localhost")
+        self.assertContains(cl, path)
+        # The link field + Copy link button on the drill's own page.
+        ch = self.client.get(
+            f"/admin/exams/practicedrill/{self.drill.pk}/change/", HTTP_HOST="localhost"
+        )
+        self.assertContains(ch, path)
+        self.assertContains(ch, "Copy link")
+
     def test_reading_drill_full_test_runs(self):
         rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
         drill = PracticeDrill.objects.create(

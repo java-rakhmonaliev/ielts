@@ -1,10 +1,20 @@
+from django.conf import settings
 from django.contrib import admin
 from django.db.models import Count
 from django.utils import timezone
 from django.contrib.auth.models import Group
 from django.http import HttpResponse
+from django.urls import reverse
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
+
+
+def _practice_url(slug):
+    """The absolute student link for a drill. Uses SITE_URL when set (prod), so
+    it's copy-pasteable; falls back to the bare path locally."""
+    path = reverse("exams:practice", args=[slug])
+    base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+    return base + path if base else path
 
 from .services import bands
 from .services.answer_sheet import build_answer_sheet
@@ -58,10 +68,54 @@ class PracticeDrillAdmin(admin.ModelAdmin):
         "student practises with <b>instant feedback</b> (unlike a Mock exam, they see their score "
         "right away).<br>"
         "<b>To create one:</b> pick the skill and its test, and optionally list which parts/sections "
-        "to include (e.g. <code>[3]</code> for Reading Section 3 only)."
+        "to include (e.g. <code>[3]</code> for Reading Section 3 only). Then <b>copy the student "
+        "link</b> at the top and share it — that's the page they open to sit the drill."
     )
-    list_display = ("title", "skill", "is_active", "created_at")
+    list_display = ("title", "skill", "is_active", "copy_link", "created_at")
     prepopulated_fields = {"slug": ("title",)}
+    readonly_fields = ("student_link",)
+    fields = (
+        "student_link",
+        "title", "slug", "password", "skill",
+        "listening_test", "reading_test", "include_parts", "is_active",
+    )
+
+    @admin.display(description="Student link")
+    def student_link(self, obj):
+        """The shareable link + a one-click Copy button, shown on the drill's
+        own page so it can be grabbed the moment the drill is saved."""
+        if not obj or not obj.pk or not obj.slug:
+            return "Save the drill first — its shareable link appears here."
+        url = _practice_url(obj.slug)
+        return format_html(
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+            '<input type="text" readonly value="{0}" onfocus="this.select()" '
+            'style="flex:1;min-width:240px;max-width:460px;padding:7px 10px;border-radius:8px;'
+            'border:1px solid var(--border-color,#ccc);background:var(--body-bg,#fff);'
+            'color:inherit;font:inherit;">'
+            '<button type="button" class="wk-primary-action" style="cursor:pointer;white-space:nowrap;" '
+            "onclick=\"navigator.clipboard.writeText(this.previousElementSibling.value);"
+            "this.textContent='Copied!';setTimeout(()=>this.textContent='Copy link',1500)\">"
+            "Copy link</button></div>"
+            '<p class="help" style="margin-top:6px;">Share this with students. They enter their '
+            "name{1} and sit the drill, then see their score right away.</p>",
+            url,
+            " and the password" if obj.password else "",
+        )
+
+    @admin.display(description="Student link")
+    def copy_link(self, obj):
+        """A compact Copy button for the changelist, so links can be grabbed
+        without opening each drill."""
+        if not obj.slug:
+            return "—"
+        url = _practice_url(obj.slug)
+        return format_html(
+            '<button type="button" class="button" style="cursor:pointer;" '
+            "onclick=\"navigator.clipboard.writeText('{0}');this.textContent='Copied!';"
+            "setTimeout(()=>this.textContent='Copy',1500)\">Copy</button>",
+            url,
+        )
 
 
 class WritingResultInline(admin.StackedInline):
