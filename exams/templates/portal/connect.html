@@ -1,0 +1,82 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Continue with Telegram — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-auth">
+    <div class="pf-auth-head">
+      <h1 class="pf-page-title">Continue with Telegram</h1>
+      <p class="pf-page-sub">Verify your number in one tap — no password to remember.</p>
+    </div>
+
+    <div class="pf-authcard">
+      {% if not configured %}
+        <div class="pf-error">Telegram sign-in isn't set up yet. Please try again shortly.</div>
+      {% else %}
+        <div id="tg-idle">
+          <ol style="color:var(--muted);font-size:14px;line-height:1.9;margin:0 0 22px 18px;padding:0;">
+            <li>Tap the button — our Telegram bot opens.</li>
+            <li>Tap <b style="color:var(--white);">Share my number</b> in the chat.</li>
+            <li>Come straight back here — you'll be logged in.</li>
+          </ol>
+          <button id="tg-btn" class="pf-btn pf-btn--gold pf-btn--block">
+            <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M21.9 4.3l-3.3 15.6c-.25 1.1-.9 1.37-1.83.85l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1 .5l.36-5.13L18 6.03c.4-.36-.09-.56-.62-.2L6.9 12.6l-4.98-1.56c-1.08-.34-1.1-1.08.23-1.6l19.46-7.5c.9-.33 1.69.22 1.29 2.36z"/></svg>
+          Continue with Telegram</button>
+        </div>
+
+        <div id="tg-wait" style="display:none;text-align:center;">
+          <div style="font-size:34px;margin-bottom:10px;">⏳</div>
+          <p class="pf-page-sub" style="margin-top:0;">Waiting for you to share your number in Telegram…</p>
+          <a id="tg-reopen" class="pf-btn pf-btn--ghost" href="#" target="_blank" style="margin-top:16px;">Open the bot again</a>
+        </div>
+
+        <div id="tg-err" class="pf-error" style="display:none;">Something went wrong. Tap to try again.</div>
+      {% endif %}
+    </div>
+
+    <p class="pf-switch">New or returning — this works for both.</p>
+  </div>
+</div>
+
+{% if configured %}
+<script>
+(function () {
+  var beginUrl = "{% url 'exams:tg_begin' %}";
+  var pollUrl = "{% url 'exams:tg_poll' %}";
+  var csrf = "{{ csrf_token }}";
+  var idle = document.getElementById("tg-idle");
+  var wait = document.getElementById("tg-wait");
+  var err = document.getElementById("tg-err");
+  var btn = document.getElementById("tg-btn");
+  var reopen = document.getElementById("tg-reopen");
+  var polling = false;
+
+  function show(el) { idle.style.display = "none"; wait.style.display = "none"; err.style.display = "none"; el.style.display = el === wait ? "block" : ""; }
+
+  btn.addEventListener("click", function () {
+    show(wait);
+    fetch(beginUrl, { method: "POST", headers: { "X-CSRFToken": csrf } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) {
+        reopen.href = d.deep_link;
+        var w = window.open(d.deep_link, "_blank");
+        if (!w) { window.location.href = d.deep_link; }
+        if (!polling) { polling = true; setTimeout(poll, 2000); }
+      })
+      .catch(function () { show(err); });
+  });
+
+  if (err) err.addEventListener("click", function () { show(idle); });
+
+  function poll() {
+    fetch(pollUrl).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === "ok") { window.location.href = d.redirect; }
+      else if (d.status === "expired") { polling = false; show(idle); }
+      else { setTimeout(poll, 2500); }
+    }).catch(function () { setTimeout(poll, 3500); });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

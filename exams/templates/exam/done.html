@@ -6,8 +6,16 @@
 <div class="stack" style="text-align:center;">
   <div class="eyebrow">Wunderkind LC · IELTS Mock Test</div>
   <h1 style="font-size:38px;">You have completed the test.</h1>
-  <p class="text-lead">
-    Your results will be reviewed and shared with you by your instructor.
-  </p>
+  {% if request.user.is_authenticated %}
+    <p class="text-lead">
+      Your bands will appear on your results page once your Writing is marked.
+    </p>
+    <div><a class="btn btn--accent" href="{% url 'exams:dashboard' %}">Back to your tests</a></div>
+  {% else %}
+    <p class="text-lead">
+      Your results will be reviewed and shared with you by your instructor.
+    </p>
+    <div><a class="btn btn--accent" href="{% url 'exams:landing' %}">Back to home</a></div>
+  {% endif %}
 </div>
 {% endblock %}

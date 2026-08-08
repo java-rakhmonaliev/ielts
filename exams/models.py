@@ -14,6 +14,7 @@ scope decision in docs/design-notes.md):
                   instructor.
 """
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
@@ -33,13 +34,47 @@ def _unique_slug(model, base_title, fallback, pk=None):
 
 class Student(models.Model):
     full_name = models.CharField(max_length=200)
+    # Phone or Telegram — collected at registration so the instructor can match
+    # an account to a payment before approving it.
+    contact = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # A Student is created either anonymously (the school flow: someone types
+    # their name to sit a coded mock) or as a registered account. When it's an
+    # account, `user` links to the login and `user.is_active` is the approval
+    # gate — a pending registration is an inactive user, which Django's auth
+    # already refuses to log in, so "approve" is simply activating them.
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="student",
+    )
+    # Set when the account was verified through the Telegram bot; it's the stable
+    # identity for a passwordless login (a returning user is matched by this).
+    telegram_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    # Pro unlocks every mock and drill. The free tier gets one mock. Flipped by
+    # the instructor after a (Telegram) payment, or later by a payment gateway.
+    is_pro = models.BooleanField(default=False, verbose_name="Pro member")
+    pro_since = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
         return self.full_name
+
+    @property
+    def is_registered(self):
+        return self.user_id is not None
+
+    @property
+    def is_approved(self):
+        return bool(self.user_id and self.user.is_active)
+
+    @property
+    def email(self):
+        return self.user.email if self.user_id else ""
 
 
 class WritingPrompt(models.Model):
@@ -97,6 +132,97 @@ class MockExam(models.Model):
         super().save(*args, **kwargs)
 
 
+class Enrollment(models.Model):
+    """A paid/granted right for one registered student to sit one mock.
+
+    This replaces a shareable exam code as the gate for account-based sitting:
+    the entitlement is tied to the account, so it can't be passed around. The
+    instructor creates it after confirming payment (in Telegram)."""
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="enrollments")
+    mock_exam = models.ForeignKey(MockExam, on_delete=models.CASCADE, related_name="enrollments")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("student", "mock_exam")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} → {self.mock_exam.title}"
+
+
+class SpeakingSlot(models.Model):
+    """A time an examiner is available for a Speaking test. Students book one from
+    their portal; the examiner runs it (online or in person) and records a band."""
+
+    class Mode(models.TextChoices):
+        ONLINE = "online", "Online"
+        OFFLINE = "offline", "In person"
+
+    starts_at = models.DateTimeField()
+    mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.ONLINE)
+    details = models.CharField(
+        max_length=300, blank=True,
+        help_text="Meeting link (online) or address (in person) — shown to the student who books.",
+    )
+    capacity = models.PositiveIntegerField(default=1, help_text="How many can book this time.")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+
+    def __str__(self):
+        return f"{self.starts_at:%d %b %Y %H:%M} ({self.get_mode_display()})"
+
+    @property
+    def booked_count(self):
+        return self.bookings.count()
+
+    @property
+    def is_full(self):
+        return self.booked_count >= self.capacity
+
+
+class SpeakingBooking(models.Model):
+    slot = models.ForeignKey(SpeakingSlot, on_delete=models.CASCADE, related_name="bookings")
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="speaking_bookings")
+    created_at = models.DateTimeField(auto_now_add=True)
+    # Filled by the examiner after the interview; shown to the student once set.
+    band = models.DecimalField(
+        max_digits=3, decimal_places=1, null=True, blank=True, verbose_name="Speaking band",
+        help_text="Band 0–9 in half steps.",
+    )
+    feedback = models.TextField(blank=True)
+
+    class Meta:
+        unique_together = ("slot", "student")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.slot}"
+
+
+class TelegramAuth(models.Model):
+    """One in-flight phone verification. The website creates a row with a random
+    `token` and deep-links the user to the bot with it; the bot fills in the
+    verified phone and Telegram id and flips `verified`; the website polls the
+    token and logs the person in. Rows are short-lived (a cleanup deletes old
+    ones)."""
+
+    token = models.CharField(max_length=64, unique=True)
+    telegram_id = models.BigIntegerField(null=True, blank=True)
+    phone = models.CharField(max_length=32, blank=True)
+    full_name = models.CharField(max_length=200, blank=True)
+    verified = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.token[:8]}… {'verified' if self.verified else 'pending'}"
+
+
 class ExamSession(models.Model):
     class Status(models.TextChoices):
         IN_PROGRESS = "in_progress", "In Progress"
@@ -110,6 +236,14 @@ class ExamSession(models.Model):
     )
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    # A mock result is hidden from the student until the instructor has marked
+    # Writing and Speaking and pressed "Publish". Only then does it show on the
+    # student's results page. Drills bypass this entirely (they're instant).
+    results_published = models.BooleanField(
+        default=False,
+        verbose_name="Results published",
+        help_text="When on, the student sees their bands on their results page.",
+    )
 
     # Speaking is examined face to face, so there is nothing to auto-mark — the
     # instructor types the band in and it joins the other three for the overall.
@@ -242,6 +376,20 @@ class WritingResult(models.Model):
         help_text="Leave blank to use the automatic band (T2 counts double). "
                   "Enter a value to set the overall writing band by hand.",
     )
+
+    # AI assessment — a SUGGESTION for the examiner, never shown to the student
+    # or auto-applied. The examiner reads it, then enters the real bands above
+    # (or uses the "Accept AI bands" action) and Publishes. Task 2 counts double.
+    ai_task1_band = models.DecimalField(
+        max_digits=3, decimal_places=1, null=True, blank=True,
+        verbose_name="AI Task 1 band",
+    )
+    ai_task2_band = models.DecimalField(
+        max_digits=3, decimal_places=1, null=True, blank=True,
+        verbose_name="AI Task 2 band",
+    )
+    ai_feedback = models.TextField(blank=True)
+    ai_assessed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Writing — {self.session}"

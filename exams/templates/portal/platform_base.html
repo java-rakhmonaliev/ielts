@@ -1,0 +1,41 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Wunderkind — IELTS Platform{% endblock %}</title>
+<meta name="description" content="{% block meta_desc %}Sit a full IELTS mock — Listening, Reading and Writing, scored by AI. Your first mock is free.{% endblock %}">
+<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=4">
+<link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
+{% block extra_head %}{% endblock %}
+</head>
+<body class="pf">
+
+<nav class="pf-nav">
+  <a class="pf-brand" href="{% url 'exams:landing' %}">
+    <img class="pf-brand-mark" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">
+    <span class="pf-brand-text">WUNDERKIND<span>IELTS PLATFORM</span></span>
+  </a>
+  <div class="pf-nav-right">
+    {% if request.user.is_authenticated %}
+      <a class="pf-navlink" href="{% url 'exams:dashboard' %}">My tests</a>
+      <a class="pf-navlink" href="{% url 'exams:speaking' %}">Speaking</a>
+      <a class="pf-navlink" href="{% url 'exams:profile' %}">Profile</a>
+      <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
+        <button class="pf-btn pf-btn--ghost" type="submit">Log out</button>
+      </form>
+    {% else %}
+      <a class="pf-navlink" href="{% url 'exams:login' %}">Log in</a>
+      <a class="pf-btn pf-btn--gold" href="{% url 'exams:register' %}">Get started</a>
+    {% endif %}
+  </div>
+</nav>
+
+{% block content %}{% endblock %}
+
+<footer class="pf-footer">
+  <span>© Wunderkind LC · IELTS Platform</span>
+  <span>Fergana, Uzbekistan</span>
+</footer>
+</body>
+</html>

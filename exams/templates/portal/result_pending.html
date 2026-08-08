@@ -1,0 +1,20 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Results pending — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <a class="pf-backlink" href="{% url 'exams:dashboard' %}">← Back to your tests</a>
+  <div class="pf-auth">
+    <div class="pf-authcard" style="text-align:center;">
+      <div style="font-size:40px;line-height:1;margin-bottom:10px;">⏳</div>
+      <h1 class="pf-page-title" style="font-size:30px;">Not ready yet</h1>
+      <p class="pf-page-sub" style="margin-top:12px;">
+        Your teacher is still marking <b style="color:var(--white);">{{ session.mock_exam.title }}</b> —
+        Writing is AI-scored then reviewed by hand. Your bands will appear here once they're published.
+        The results aren't ready — check back soon.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

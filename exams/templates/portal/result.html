@@ -1,0 +1,34 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Your result — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <a class="pf-backlink" href="{% url 'exams:dashboard' %}">← Back to your tests</a>
+
+  <div class="pf-trf">
+    <div class="pf-trf-head">
+      <div class="pf-trf-eyebrow">Test Report Form</div>
+      <div class="pf-trf-title">{{ session.mock_exam.title }}</div>
+      <div class="pf-trf-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
+    </div>
+    <div class="pf-skills">
+      {% for name, band in skills %}
+      <div class="pf-skill">
+        <span class="pf-skill-name">{{ name }}</span>
+        <span class="pf-skill-band">{{ band }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="pf-overall">
+      <span class="pf-overall-label">Overall Band Score</span>
+      <span class="pf-overall-band">{{ overall }}</span>
+    </div>
+  </div>
+
+  <p class="pf-page-sub" style="font-size:12.5px;margin-top:16px;">
+    Bands are on the IELTS 0–9 scale; the overall is the average of the four skills, rounded to the
+    nearest half band. This is a mock result for practice, not an official IELTS score.
+  </p>
+</div>
+{% endblock %}

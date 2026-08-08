@@ -1,0 +1,117 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Wunderkind — Sit a full IELTS mock, scored by AI{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<section class="pf-hero">
+  <div class="pf-hero-grid"></div>
+  <div class="pf-hero-glow"></div>
+  <div class="pf-hero-inner">
+    <div class="pf-eyebrow">IELTS practice platform</div>
+    <h1 class="pf-hero-title">Sit a full mock.<br><span class="accent">Scored by AI.</span></h1>
+    <p class="pf-hero-desc">
+      Listening, Reading and Writing in a real exam interface — banded fast, Writing included.
+      Practise a whole mock, or a single section when you're short on time.
+    </p>
+    <div class="pf-hero-actions">
+      <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">
+        Start your free mock
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <a class="pf-btn pf-btn--ghost pf-btn--lg" href="{% url 'exams:login' %}">Log in</a>
+    </div>
+    <p class="pf-hero-free">First full mock free — no payment to try it.</p>
+
+    <div class="pf-chips">
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Listening</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Reading</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg>Writing · AI-scored</span>
+    </div>
+  </div>
+</section>
+
+<!-- Sections of tests -->
+<section class="pf-section pf-center">
+  <div class="pf-label">What you practise</div>
+  <h2 class="pf-title">One platform, every skill</h2>
+  <p class="pf-lead">Take the full mock, or drill a single part. Your first of each is free — the rest unlock with Pro.</p>
+  <div class="pf-grid" style="text-align:left;">
+    <div class="pf-card">
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+      <div class="pf-card-title">Listening</div>
+      <div class="pf-card-meta">Full 40-question papers, auto-marked the instant you submit.</div>
+    </div>
+    <div class="pf-card">
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h16M4 19h10"/></svg></div>
+      <div class="pf-card-title">Reading</div>
+      <div class="pf-card-meta">Academic passages, every question type, banded automatically.</div>
+    </div>
+    <div class="pf-card">
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg></div>
+      <div class="pf-card-title">Writing · AI</div>
+      <div class="pf-card-meta">Task 1 &amp; 2 assessed by AI against the band descriptors, reviewed by a teacher.</div>
+    </div>
+    <div class="pf-card">
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></div>
+      <div class="pf-card-title">Speaking <span class="pf-lock">Booked</span></div>
+      <div class="pf-card-meta">Choose a time and sit it with an examiner — online or in person.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing -->
+<section class="pf-section pf-center">
+  <div class="pf-label">Pricing</div>
+  <h2 class="pf-title">Start free. Go Pro when ready.</h2>
+  <div class="pf-plans" style="text-align:left;">
+    <div class="pf-plan">
+      <div class="pf-plan-name">Free</div>
+      <div class="pf-plan-price">0<small> / forever</small></div>
+      <ul>
+        <li>Your first full mock</li>
+        <li>Instant Listening &amp; Reading bands</li>
+        <li>AI Writing score on your free mock</li>
+        <li class="pf-no">Unlimited mocks &amp; drills</li>
+      </ul>
+      <a class="pf-btn pf-btn--ghost pf-btn--block" href="{% url 'exams:register' %}">Create free account</a>
+    </div>
+    <div class="pf-plan pf-plan--pro">
+      <span class="pf-plan-tag">Pro</span>
+      <div class="pf-plan-name">Pro</div>
+      <div class="pf-plan-price">{{ pro_price|default:"—" }}<small> / month</small></div>
+      <ul>
+        <li>Unlimited full mocks</li>
+        <li>Every skill drill, all parts</li>
+        <li>AI Writing feedback on everything</li>
+        <li>New tests as they're added</li>
+      </ul>
+      <a class="pf-btn pf-btn--gold pf-btn--block" href="{% url 'exams:register' %}">Get Pro</a>
+    </div>
+  </div>
+  <p class="pf-pay-note">Pay with Payme, Click or Uzum — or upgrade through our Telegram admin.</p>
+</section>
+
+<!-- How it works -->
+<section class="pf-section pf-center">
+  <div class="pf-label">How it works</div>
+  <h2 class="pf-title">Three steps to your band</h2>
+  <div class="pf-steps" style="text-align:left;">
+    <div><div class="pf-step-n">01</div><div class="pf-step-title">Create your account</div><div class="pf-step-meta">Sign up with Telegram or email, verify, and you're in.</div></div>
+    <div><div class="pf-step-n">02</div><div class="pf-step-title">Take your free mock</div><div class="pf-step-meta">Listening, Reading and Writing in a real exam interface.</div></div>
+    <div><div class="pf-step-n">03</div><div class="pf-step-title">Get your bands</div><div class="pf-step-meta">Auto-marked skills instantly; AI Writing, reviewed by a teacher.</div></div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="pf-cta">
+  <div class="pf-eyebrow" style="justify-content:center;">Ready?</div>
+  <h2 class="pf-title" style="margin-top:12px;">See your band today</h2>
+  <p class="pf-lead pf-center" style="margin-top:10px;">Your first full mock is free.</p>
+  <div class="pf-hero-actions">
+    <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">Start your free mock
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
+  </div>
+</div>
+{% endblock %}

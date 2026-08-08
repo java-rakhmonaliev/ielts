@@ -1,0 +1,23 @@
+{% extends "exam/base.html" %}
+{% load static %}
+
+{% block head_extra %}<link rel="stylesheet" href="{% static 'exam/portal.css' %}">{% endblock %}
+
+{% block body %}
+<header class="wk-topbar">
+  <a class="wk-topbar__brand" href="{% if request.user.is_authenticated %}{% url 'exams:dashboard' %}{% else %}{% url 'exams:login' %}{% endif %}">
+    {% include "wk_logo.html" %}<span>Wunderkind LC</span>
+  </a>
+  {% if request.user.is_authenticated %}
+  <form class="wk-topbar__right" method="post" action="{% url 'exams:logout' %}">
+    {% csrf_token %}
+    <span class="wk-topbar__user">{{ request.user.student.full_name|default:request.user.email }}</span>
+    <button class="wk-linkbtn" type="submit">Log out</button>
+  </form>
+  {% endif %}
+</header>
+
+<div class="wk-portal">
+  {% block portal %}{% endblock %}
+</div>
+{% endblock %}

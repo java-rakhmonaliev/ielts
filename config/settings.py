@@ -82,6 +82,27 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Student portal auth: where @login_required sends anonymous visitors, and where
+# login lands them by default.
+LOGIN_URL = "exams:login"
+LOGIN_REDIRECT_URL = "exams:dashboard"
+LOGOUT_REDIRECT_URL = "exams:login"
+
+# Platform Pro price, shown on the landing page. Kept in config (env) so it can
+# change without a code deploy; blank shows a placeholder.
+PRO_PRICE = env("PRO_PRICE", default="")
+# Where the "Upgrade to Pro" button sends a student (e.g. your Telegram admin
+# link, https://t.me/yourusername). Blank hides the link and just shows how.
+PRO_UPGRADE_URL = env("PRO_UPGRADE_URL", default="")
+
+# Telegram bot used for passwordless phone verification (see exams/services/
+# telegram.py). Token is secret — set in .env / the server env, never committed.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", default="")
+# Shared secret Telegram echoes back in the X-Telegram-Bot-Api-Secret-Token
+# header, so the webhook can reject forged calls.
+TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
+
 
 # Internationalization
 

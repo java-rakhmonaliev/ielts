@@ -2,21 +2,26 @@ import json
 import re
 from io import StringIO
 
+from unittest.mock import patch
+
 from django.core.management import call_command
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from listening.models import ListeningTest
 from reading.models import ReadingTest
 
 from .models import (
+    Enrollment,
     ExamSession,
     ListeningResult,
     MockExam,
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    SpeakingBooking,
+    SpeakingSlot,
     Student,
     WritingPrompt,
     WritingResult,
@@ -677,13 +682,16 @@ class AdminUiTests(TestCase):
     def test_auto_written_records_stay_off_the_dashboard(self):
         r = self.client.get("/admin/", HTTP_HOST="localhost")
         body = r.content.decode()
-        for hidden in ("/admin/exams/student/", "/admin/exams/listeningresult/",
+        for hidden in ("/admin/exams/listeningresult/",
                        "/admin/exams/readingresult/", "/admin/exams/practiceattempt/",
                        "/admin/auth/group/"):
             self.assertNotIn(hidden, body)
-        # The things you actually act on are still there.
+        # The things you actually act on are still there — including Students
+        # (now the registrations/approval queue) and Enrollments.
         self.assertIn("/admin/exams/mockexam/", body)
         self.assertIn("/admin/exams/examsession/", body)
+        self.assertIn("/admin/exams/student/", body)
+        self.assertIn("/admin/exams/enrollment/", body)
 
     def test_hidden_records_are_still_reachable_directly(self):
         """Hidden from the index, not removed — links and inlines still work."""
@@ -948,6 +956,395 @@ class PracticeDrillFlowTests(TestCase):
         )
         attempt = PracticeAttempt.objects.get(drill=drill)
         self.assertEqual((attempt.score, attempt.total), (2, 2))
+
+
+class PortalAccountTests(TestCase):
+    """Registered students: register -> pending -> approve -> log in -> sit an
+    enrolled mock -> results only once published."""
+
+    def setUp(self):
+        self.client = Client()
+        self.exam = _make_exam()
+
+    def _bot_verify(self, token, tg_id=555001, phone="+998900000000", name="Ann Lee"):
+        """Simulate the bot side of verification: /start <token>, then a shared
+        contact. Network calls (send_message) are mocked out."""
+        from exams.services import telegram as tg
+        with patch.object(tg, "send_message"):
+            tg.process_update({"message": {
+                "from": {"id": tg_id, "first_name": name}, "chat": {"id": tg_id},
+                "text": f"/start {token}"}})
+            tg.process_update({"message": {
+                "from": {"id": tg_id, "first_name": name}, "chat": {"id": tg_id},
+                "contact": {"user_id": tg_id, "phone_number": phone, "first_name": name}}})
+
+    def test_landing_is_public_and_points_to_signup(self):
+        r = self.client.get(reverse("exams:landing"), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "free mock")
+        self.assertContains(r, reverse("exams:register"))
+        self.assertContains(r, reverse("exams:login"))
+
+    def test_landing_sends_logged_in_students_to_their_hub(self):
+        self._approved_student(email="z@example.com", name="Z")
+        r = self.client.get(reverse("exams:landing"), HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
+
+    @override_settings(TELEGRAM_BOT_USERNAME="testbot")
+    def test_telegram_verification_creates_and_logs_in(self):
+        r = self.client.post(reverse("exams:tg_begin"), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        token = self.client.session["tg_auth_token"]
+        # Not verified yet.
+        self.assertEqual(
+            self.client.get(reverse("exams:tg_poll"), HTTP_HOST="localhost").json()["status"],
+            "waiting",
+        )
+        # Bot completes verification.
+        self._bot_verify(token, tg_id=555001, name="Ann Lee")
+        out = self.client.get(reverse("exams:tg_poll"), HTTP_HOST="localhost").json()
+        self.assertEqual(out["status"], "ok")
+        self.assertIn("_auth_user_id", self.client.session)   # logged in, no password
+        student = Student.objects.get(telegram_id=555001)
+        self.assertEqual(student.full_name, "Ann Lee")
+        self.assertEqual(student.contact, "+998900000000")
+        self.assertTrue(student.user.is_active)               # verification == approval
+
+    @override_settings(TELEGRAM_BOT_USERNAME="testbot")
+    def test_returning_telegram_user_reuses_the_same_account(self):
+        self.client.post(reverse("exams:tg_begin"), HTTP_HOST="localhost")
+        self._bot_verify(self.client.session["tg_auth_token"], tg_id=555002, name="Bek")
+        self.client.get(reverse("exams:tg_poll"), HTTP_HOST="localhost")
+        self.client.post(reverse("exams:logout"), HTTP_HOST="localhost")
+        # Comes back later, same Telegram id.
+        self.client.post(reverse("exams:tg_begin"), HTTP_HOST="localhost")
+        self._bot_verify(self.client.session["tg_auth_token"], tg_id=555002, name="Bek")
+        self.client.get(reverse("exams:tg_poll"), HTTP_HOST="localhost")
+        self.assertEqual(Student.objects.filter(telegram_id=555002).count(), 1)
+
+    def test_webhook_rejects_a_bad_secret(self):
+        r = self.client.post(
+            reverse("exams:telegram_webhook", args=["wrong"]),
+            data="{}", content_type="application/json", HTTP_HOST="localhost",
+        )
+        self.assertEqual(r.status_code, 403)
+
+    @override_settings(TELEGRAM_WEBHOOK_SECRET="s3cret")
+    def test_webhook_accepts_a_good_secret(self):
+        payload = {"message": {"from": {"id": 777, "first_name": "Cy"},
+                               "chat": {"id": 777}, "text": "/start nope"}}
+        with patch("exams.services.telegram.send_message"):
+            r = self.client.post(
+                reverse("exams:telegram_webhook", args=["s3cret"]),
+                data=json.dumps(payload), content_type="application/json", HTTP_HOST="localhost",
+            )
+        self.assertEqual(r.status_code, 200)
+
+    def _approved_student(self, email="bob@example.com", name="Bob"):
+        User = get_user_model()
+        user = User.objects.create_user(username=email, email=email, password="pw-123456", is_active=True)
+        student = Student.objects.create(user=user, full_name=name)
+        self.client.force_login(user)
+        return student
+
+    def test_enrolled_mock_shows_ready_to_sit_and_starts(self):
+        student = self._approved_student()
+        Enrollment.objects.create(student=student, mock_exam=self.exam)
+        dash = self.client.get(reverse("exams:dashboard"), HTTP_HOST="localhost")
+        self.assertContains(dash, "Ready to sit")
+        self.assertContains(dash, self.exam.title)
+
+        r = self.client.post(reverse("exams:start_mock", args=[self.exam.id]), HTTP_HOST="localhost")
+        session = ExamSession.objects.get(student=student, mock_exam=self.exam)
+        self.assertRedirects(
+            r, reverse("exams:listening", args=[session.id]), fetch_redirect_response=False
+        )
+
+    def test_results_hidden_until_published(self):
+        student = self._approved_student()
+        session = ExamSession.objects.create(
+            student=student, mock_exam=self.exam,
+            status=ExamSession.Status.COMPLETED, speaking_band=Decimal("7.0"),
+        )
+        ListeningResult.objects.create(session=session, score=30, answers={})
+        ReadingResult.objects.create(session=session, score=30, answers={})
+        WritingResult.objects.create(session=session, task1_band=Decimal("6.0"), task2_band=Decimal("6.0"))
+
+        pending = self.client.get(reverse("exams:result", args=[session.id]), HTTP_HOST="localhost")
+        self.assertContains(pending, "aren't ready")
+        self.assertNotContains(pending, "Overall Band Score")
+
+        session.results_published = True
+        session.save(update_fields=["results_published"])
+        shown = self.client.get(reverse("exams:result", args=[session.id]), HTTP_HOST="localhost")
+        self.assertContains(shown, "Overall Band Score")
+        self.assertContains(shown, "Test Report Form")
+
+    def test_cannot_view_another_students_result(self):
+        mine = self._approved_student(email="me@example.com", name="Me")
+        other_user = get_user_model().objects.create_user(
+            username="x@example.com", email="x@example.com", password="pw-123456", is_active=True)
+        other = Student.objects.create(user=other_user, full_name="Other")
+        their_session = ExamSession.objects.create(
+            student=other, mock_exam=self.exam, results_published=True,
+        )
+        r = self.client.get(reverse("exams:result", args=[their_session.id]), HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
+
+    def test_profile_edit_and_password_change(self):
+        student = self._approved_student(email="p@example.com", name="Old Name")
+        r = self.client.post(reverse("exams:profile"), {
+            "action": "details", "full_name": "New Name", "contact": "@newtg",
+        }, HTTP_HOST="localhost")
+        self.assertContains(r, "Profile saved")
+        student.refresh_from_db()
+        self.assertEqual(student.full_name, "New Name")
+        self.assertEqual(student.contact, "@newtg")
+
+        r = self.client.post(reverse("exams:profile"), {
+            "action": "password", "current_password": "pw-123456", "new_password": "newpass123",
+        }, HTTP_HOST="localhost")
+        self.assertContains(r, "Password changed")
+        self.assertIn("_auth_user_id", self.client.session)   # still logged in
+        student.user.refresh_from_db()
+        self.assertTrue(student.user.check_password("newpass123"))
+
+    def test_profile_rejects_wrong_current_password(self):
+        self._approved_student(email="q@example.com")
+        r = self.client.post(reverse("exams:profile"), {
+            "action": "password", "current_password": "WRONG", "new_password": "newpass123",
+        }, HTTP_HOST="localhost")
+        self.assertContains(r, "current password is incorrect")
+
+    def test_admin_approve_action_activates_the_account(self):
+        User = get_user_model()
+        # A manually-created pending account (the admin/Telegram-manual path).
+        pending = User.objects.create_user(
+            username="cara@example.com", email="cara@example.com",
+            password="pw-123456", is_active=False,
+        )
+        student = Student.objects.create(user=pending, full_name="Cara")
+        User.objects.create_superuser("boss4", "b4@example.com", "pw-12345-xyz")
+        self.client.force_login(User.objects.get(username="boss4"))
+        self.client.post("/admin/exams/student/", {
+            "action": "approve_accounts",
+            "_selected_action": [str(student.pk)],
+        }, HTTP_HOST="localhost")
+        student.user.refresh_from_db()
+        self.assertTrue(student.user.is_active)
+
+
+class FreemiumTests(TestCase):
+    """Free tier: the first mock is free; the rest are locked until Pro (or an
+    explicit enrollment)."""
+
+    def setUp(self):
+        self.client = Client()
+        self.m1 = self._mock("Mock Alpha")
+        self.m2 = self._mock("Mock Beta")
+
+    def _mock(self, title):
+        lt = ListeningTest.objects.create(title="L", password="p", extracted_data=L_DATA)
+        rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
+        wp = WritingPrompt.objects.create(title="W", task1_question="q", task2_question="q")
+        return MockExam.objects.create(
+            title=title, password=title[:5], listening_test=lt, reading_test=rt, writing_prompt=wp,
+        )
+
+    def _student(self, name="Stu", pro=False, tg=900001):
+        User = get_user_model()
+        user = User.objects.create_user(username=f"tg{tg}", is_active=True)
+        user.set_unusable_password()
+        user.save()
+        student = Student.objects.create(user=user, full_name=name, telegram_id=tg, is_pro=pro)
+        self.client.force_login(user)
+        return student
+
+    def test_before_first_start_all_mocks_are_free(self):
+        self._student()
+        r = self.client.get(reverse("exams:dashboard"), HTTP_HOST="localhost")
+        self.assertContains(r, "first full mock is free")
+        self.assertContains(r, "Mock Alpha")
+        self.assertContains(r, "Mock Beta")
+        self.assertNotContains(r, "Unlock with Pro")
+
+    def test_second_mock_locks_after_the_first_is_started(self):
+        self._student()
+        self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
+        r = self.client.get(reverse("exams:dashboard"), HTTP_HOST="localhost")
+        self.assertContains(r, "Unlock with Pro")
+
+    def test_free_student_cannot_start_a_second_mock(self):
+        student = self._student()
+        self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
+        r = self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
+        self.assertFalse(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
+
+    def test_pro_student_can_start_any_mock(self):
+        student = self._student(pro=True, tg=900002)
+        self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
+        self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
+        self.assertTrue(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
+
+    def test_enrollment_unlocks_a_second_mock_for_a_free_student(self):
+        student = self._student(tg=900003)
+        self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
+        Enrollment.objects.create(student=student, mock_exam=self.m2)
+        self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
+        self.assertTrue(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
+
+    def test_admin_make_pro_action_unlocks_everything(self):
+        student = self._student(tg=900004)
+        User = get_user_model()
+        User.objects.create_superuser("boss6", "b6@example.com", "pw-12345-xyz")
+        admin = Client()
+        admin.force_login(User.objects.get(username="boss6"))
+        admin.post("/admin/exams/student/", {
+            "action": "make_pro", "_selected_action": [str(student.pk)],
+        }, HTTP_HOST="localhost")
+        student.refresh_from_db()
+        self.assertTrue(student.is_pro)
+        self.assertIsNotNone(student.pro_since)
+
+
+class SpeakingBookingTests(TestCase):
+    """Pro students book a Speaking slot; the examiner records the band, which
+    then shows on the student's page. Free students are prompted to upgrade."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def _student(self, pro=False, tg=800001):
+        User = get_user_model()
+        user = User.objects.create_user(username=f"tg{tg}", is_active=True)
+        user.set_unusable_password()
+        user.save()
+        student = Student.objects.create(user=user, full_name="Sp", telegram_id=tg, is_pro=pro)
+        self.client.force_login(user)
+        return student
+
+    def _slot(self, days=2, capacity=1):
+        from django.utils import timezone
+        from datetime import timedelta
+        return SpeakingSlot.objects.create(
+            starts_at=timezone.now() + timedelta(days=days), mode="online", capacity=capacity,
+        )
+
+    def test_pro_student_can_book_a_slot(self):
+        student = self._student(pro=True)
+        slot = self._slot()
+        r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:speaking"), fetch_redirect_response=False)
+        self.assertTrue(SpeakingBooking.objects.filter(slot=slot, student=student).exists())
+
+    def test_free_student_cannot_book(self):
+        student = self._student(pro=False)
+        slot = self._slot()
+        r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
+        self.assertContains(r, "Pro feature")
+        self.assertFalse(SpeakingBooking.objects.filter(student=student).exists())
+
+    def test_band_shows_once_the_examiner_records_it(self):
+        student = self._student(pro=True)
+        slot = self._slot()
+        booking = SpeakingBooking.objects.create(slot=slot, student=student)
+        r = self.client.get(reverse("exams:speaking"), HTTP_HOST="localhost")
+        self.assertContains(r, "Booked")
+        booking.band = Decimal("7.0")
+        booking.save()
+        r = self.client.get(reverse("exams:speaking"), HTTP_HOST="localhost")
+        self.assertContains(r, "Band 7.0")
+
+    def test_a_full_slot_cannot_be_booked(self):
+        student = self._student(pro=True)
+        other = Student.objects.create(full_name="Other")
+        slot = self._slot(capacity=1)
+        SpeakingBooking.objects.create(slot=slot, student=other)   # slot now full
+        r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
+        self.assertContains(r, "filled up")
+        self.assertFalse(SpeakingBooking.objects.filter(slot=slot, student=student).exists())
+
+
+class WritingAITests(TestCase):
+    """AI Writing assessment is a SUGGESTION for the examiner — stored separately,
+    never applied automatically, never shown to the student."""
+
+    FAKE = ('{"task1_band": 6.0, "task2_band": 6.5, "task1_feedback": "Good overview.", '
+            '"task2_feedback": "Clear position.", "summary": "Solid mid-band work."}')
+
+    def setUp(self):
+        self.exam = _make_exam()
+        self.student = Student.objects.create(full_name="Essay Writer")
+        self.session = ExamSession.objects.create(student=self.student, mock_exam=self.exam)
+        self.writing = WritingResult.objects.create(
+            session=self.session,
+            task1_text="The chart shows an upward trend over the decade.",
+            task2_text="I firmly believe the benefits outweigh the drawbacks.",
+            task1_word_count=160, task2_word_count=260,
+        )
+
+    def test_assess_writing_stores_a_suggestion_only(self):
+        from exams.services import writing_ai
+        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
+            writing_ai.assess_writing(self.writing)
+        self.writing.refresh_from_db()
+        self.assertEqual(self.writing.ai_task1_band, Decimal("6.0"))
+        self.assertEqual(self.writing.ai_task2_band, Decimal("6.5"))
+        self.assertIn("Solid mid-band", self.writing.ai_feedback)
+        self.assertIsNotNone(self.writing.ai_assessed_at)
+        # The examiner's real bands are untouched — it's only a suggestion.
+        self.assertIsNone(self.writing.task1_band)
+
+    def test_admin_run_then_accept_applies_the_bands(self):
+        from exams.services import writing_ai
+        User = get_user_model()
+        User.objects.create_superuser("boss5", "b5@example.com", "pw-12345-xyz")
+        client = Client()
+        client.force_login(User.objects.get(username="boss5"))
+
+        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
+            client.post("/admin/exams/examsession/", {
+                "action": "run_ai_writing_assessment",
+                "_selected_action": [str(self.session.pk)],
+            }, HTTP_HOST="localhost")
+        self.writing.refresh_from_db()
+        self.assertEqual(self.writing.ai_task2_band, Decimal("6.5"))
+        self.assertIsNone(self.writing.task2_band)   # not applied automatically
+
+        client.post("/admin/exams/examsession/", {
+            "action": "accept_ai_writing_bands",
+            "_selected_action": [str(self.session.pk)],
+        }, HTTP_HOST="localhost")
+        self.writing.refresh_from_db()
+        self.assertEqual(self.writing.task1_band, Decimal("6.0"))
+        self.assertEqual(self.writing.task2_band, Decimal("6.5"))
+
+    def test_ai_feedback_never_reaches_the_student(self):
+        from exams.services import writing_ai
+        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
+            writing_ai.assess_writing(self.writing)
+        # A published result the student can view.
+        self.writing.task1_band = Decimal("6.0")
+        self.writing.task2_band = Decimal("6.5")
+        self.writing.save()
+        self.session.speaking_band = Decimal("7.0")
+        self.session.status = ExamSession.Status.COMPLETED
+        self.session.results_published = True
+        self.session.save()
+        ListeningResult.objects.create(session=self.session, score=30, answers={})
+        ReadingResult.objects.create(session=self.session, score=30, answers={})
+
+        User = get_user_model()
+        user = User.objects.create_user(username="essaywriter", is_active=True)
+        user.set_unusable_password(); user.save()
+        self.student.user = user
+        self.student.save()
+        client = Client()
+        client.force_login(user)
+        r = client.get(reverse("exams:result", args=[self.session.id]), HTTP_HOST="localhost")
+        self.assertContains(r, "Overall Band Score")
+        self.assertNotContains(r, "Solid mid-band")     # the AI note stays internal
 
 
 class MultipleAcceptedAnswersTests(TestCase):

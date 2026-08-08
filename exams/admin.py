@@ -23,12 +23,15 @@ from .services.answer_sheet_pdf import build_answer_sheets_pdf
 from .services.results_pdf import build_results_pdf
 
 from .models import (
+    Enrollment,
     ExamSession,
     ListeningResult,
     MockExam,
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    SpeakingBooking,
+    SpeakingSlot,
     Student,
     WritingPrompt,
     WritingResult,
@@ -49,6 +52,7 @@ class MockExamAdmin(admin.ModelAdmin):
         "review every attempt under <b>Exam sessions</b>."
     )
     list_display = ("title", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
+    search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
 
 
@@ -163,10 +167,11 @@ class WritingResultInline(admin.StackedInline):
     extra = 0
     can_delete = False
     readonly_fields = (
-        "auto_band_display", "task1_text", "task2_text",
+        "auto_band_display", "ai_assessment", "task1_text", "task2_text",
         "task1_word_count", "task2_word_count", "submitted_at",
     )
     fields = (
+        "ai_assessment",
         ("task1_band", "task2_band"),
         ("band_override", "auto_band_display"),
         ("task1_word_count", "task2_word_count"),
@@ -183,6 +188,26 @@ class WritingResultInline(admin.StackedInline):
         if obj is None or obj.auto_band is None:
             return "—"
         return bands.fmt(obj.auto_band)
+
+    @admin.display(description="AI assessment (a suggestion — you decide the final band)")
+    def ai_assessment(self, obj):
+        """The AI's proposed bands + written feedback, shown next to where the
+        examiner types the real bands. Never applied automatically."""
+        if obj is None or not obj.ai_assessed_at:
+            return mark_safe(
+                '<span style="color:#8a6d00">Not assessed yet — select this session in the list '
+                'and run <b>“Run AI Writing assessment”</b>.</span>'
+            )
+        feedback = escape(obj.ai_feedback or "").replace("\n", "<br>")
+        return format_html(
+            '<div style="border:1px solid var(--hairline,#e0ddd4);border-radius:10px;padding:12px 14px;'
+            'background:var(--wk-accent-sub,#f7efd0);max-width:760px;">'
+            '<b>AI suggests</b> — Task 1: <b>{}</b> · Task 2: <b>{}</b>'
+            '<div style="margin-top:8px;line-height:1.5;">{}</div>'
+            '<div style="margin-top:8px;font-size:12px;opacity:.7;">Use these to guide the band you '
+            'enter above, or the “Accept AI bands” action. The student never sees this.</div></div>',
+            bands.fmt(obj.ai_task1_band), bands.fmt(obj.ai_task2_band), mark_safe(feedback),
+        )
 
 
 @admin.register(ExamSession)
@@ -209,6 +234,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "writing_display",
         "speaking_band",
         "overall_display",
+        "published_display",
         "exits_display",
     )
     # No filter sidebar: the folders (below) already pick the mock test, and it
@@ -332,15 +358,72 @@ class ExamSessionAdmin(admin.ModelAdmin):
             "skills": skills,
         }
     inlines = [WritingResultInline]
-    actions = ["download_results_pdf", "download_answer_sheets"]
+    actions = [
+        "run_ai_writing_assessment", "accept_ai_writing_bands",
+        "publish_results", "unpublish_results",
+        "download_results_pdf", "download_answer_sheets",
+    ]
     readonly_fields = (
         "student", "mock_exam", "started_at", "completed_at",
         "score_summary", "answer_sheet", "monitoring",
     )
     fields = (
-        "student", "mock_exam", "status", "speaking_band",
+        "student", "mock_exam", "status", "speaking_band", "results_published",
         "score_summary", "answer_sheet", "monitoring", "started_at", "completed_at",
     )
+
+    @admin.display(description="Published", boolean=True)
+    def published_display(self, obj):
+        return obj.results_published
+
+    @admin.action(description="Run AI Writing assessment (suggestion for you to review)")
+    def run_ai_writing_assessment(self, request, queryset):
+        from .services.writing_ai import WritingAIError, assess_writing
+        done = skipped = errors = 0
+        last_error = ""
+        for session in queryset.select_related("writing_result", "mock_exam__writing_prompt"):
+            writing = getattr(session, "writing_result", None)
+            if not writing or not (writing.task1_text or writing.task2_text):
+                skipped += 1
+                continue
+            try:
+                assess_writing(writing)
+                done += 1
+            except WritingAIError as exc:
+                errors += 1
+                last_error = str(exc)
+        msg = f"AI-assessed {done} writing submission(s); skipped {skipped} with no writing."
+        if errors:
+            msg += f" {errors} failed ({last_error})."
+        self.message_user(request, msg)
+
+    @admin.action(description="Accept the AI Writing bands (fill Task 1 & 2)")
+    def accept_ai_writing_bands(self, request, queryset):
+        n = 0
+        for session in queryset.select_related("writing_result"):
+            writing = getattr(session, "writing_result", None)
+            if writing and writing.ai_task1_band is not None:
+                writing.task1_band = writing.ai_task1_band
+                writing.task2_band = writing.ai_task2_band
+                writing.save(update_fields=["task1_band", "task2_band"])
+                n += 1
+        self.message_user(
+            request,
+            f"Applied the AI bands to {n} session(s). Review them, then Publish.",
+        )
+
+    @admin.action(description="Publish results to the student")
+    def publish_results(self, request, queryset):
+        n = queryset.update(results_published=True)
+        self.message_user(
+            request,
+            f"Published {n} result(s) — the student can now see their bands on their page.",
+        )
+
+    @admin.action(description="Hide results from the student (unpublish)")
+    def unpublish_results(self, request, queryset):
+        n = queryset.update(results_published=False)
+        self.message_user(request, f"Hid {n} result(s) from the student.")
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
@@ -573,13 +656,104 @@ class AutoRecordAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 @admin.register(Student)
-class StudentAdmin(AutoRecordAdmin):
+class StudentAdmin(admin.ModelAdmin):
     help_intro = (
-        "<b>Students</b> are created automatically when someone enters their name to start an exam. "
-        "You normally review attempts under <b>Exam sessions</b>, not here."
+        "<b>Students &amp; registrations.</b> Anyone who registers for an account lands here as "
+        "<b>Pending</b> and cannot log in until you <b>approve</b> them — approve a paid outsider "
+        "once you've confirmed their payment (match the phone/Telegram they gave). Names typed to "
+        "sit a coded mock also collect here, without an account.<br>"
+        "Select rows and use <b>Approve selected accounts</b> to let them in. To grant a student a "
+        "mock to sit, add an <b>Enrollment</b>."
     )
-    list_display = ("full_name", "created_at")
-    search_fields = ("full_name",)
+    list_display = ("full_name", "contact", "email", "account_status", "pro_display", "created_at")
+    search_fields = ("full_name", "contact", "user__email")
+    ordering = ("-created_at",)
+    raw_id_fields = ("user",)
+    readonly_fields = ("email", "account_status", "created_at")
+    fields = ("full_name", "contact", "user", "is_pro", "email", "account_status", "created_at")
+    actions = ["make_pro", "remove_pro", "approve_accounts", "suspend_accounts"]
+
+    @admin.display(description="Pro", boolean=True)
+    def pro_display(self, obj):
+        return obj.is_pro
+
+    @admin.action(description="Mark selected as Pro (after payment)")
+    def make_pro(self, request, queryset):
+        n = queryset.filter(is_pro=False).update(is_pro=True, pro_since=timezone.now())
+        self.message_user(request, f"Upgraded {n} student(s) to Pro — all mocks unlocked for them.")
+
+    @admin.action(description="Remove Pro from selected")
+    def remove_pro(self, request, queryset):
+        n = queryset.filter(is_pro=True).update(is_pro=False)
+        self.message_user(request, f"Removed Pro from {n} student(s).")
+
+    @admin.display(description="Account")
+    def account_status(self, obj):
+        if not obj.user_id:
+            return format_html('<span style="opacity:.55">no account</span>')
+        if obj.user.is_active:
+            return format_html('<b style="color:#1D6A3A">Approved</b>')
+        return format_html('<b style="color:#B45309">Pending</b>')
+
+    @admin.action(description="Approve selected accounts (let them log in)")
+    def approve_accounts(self, request, queryset):
+        n = 0
+        for student in queryset.select_related("user"):
+            if student.user_id and not student.user.is_active:
+                student.user.is_active = True
+                student.user.save(update_fields=["is_active"])
+                n += 1
+        self.message_user(request, f"Approved {n} account(s) — they can now log in.")
+
+    @admin.action(description="Suspend selected accounts (block login)")
+    def suspend_accounts(self, request, queryset):
+        n = 0
+        for student in queryset.select_related("user"):
+            if student.user_id and student.user.is_active:
+                student.user.is_active = False
+                student.user.save(update_fields=["is_active"])
+                n += 1
+        self.message_user(request, f"Suspended {n} account(s).")
+
+
+@admin.register(SpeakingSlot)
+class SpeakingSlotAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Speaking slots</b> are the times you're free to examine Speaking. Add a time, the mode "
+        "(online/in person), and a meeting link or address. Pro students book them from their page; "
+        "you record the band on the <b>Speaking bookings</b>."
+    )
+    list_display = ("starts_at", "mode", "capacity", "booked_count", "is_active")
+    list_filter = ()
+
+    @admin.display(description="Booked")
+    def booked_count(self, obj):
+        return obj.booked_count
+
+
+@admin.register(SpeakingBooking)
+class SpeakingBookingAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Speaking bookings</b> — a student's reserved time. After the interview, enter their "
+        "<b>band</b> (and any feedback); it appears on their Speaking page."
+    )
+    list_display = ("student", "slot", "band", "created_at")
+    list_editable = ("band",)
+    autocomplete_fields = ("student",)
+    raw_id_fields = ("slot",)
+
+
+@admin.register(Enrollment)
+class EnrollmentAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Enrollments</b> are how a registered student is allowed to sit a mock — the access is "
+        "tied to their account, so there's no shareable code. After confirming a payment, add an "
+        "enrollment linking the <b>student</b> to the <b>mock</b>. They'll see it on their page and "
+        "can sit it once."
+    )
+    list_display = ("student", "mock_exam", "created_at")
+    search_fields = ("student__full_name", "mock_exam__title")
+    autocomplete_fields = ("student", "mock_exam")
 
 
 @admin.register(ListeningResult)

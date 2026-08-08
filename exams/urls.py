@@ -1,11 +1,27 @@
 from django.urls import path
 
-from . import views
+from . import portal, views
 
 app_name = "exams"
 
 urlpatterns = [
-    path("", views.home, name="home"),
+    # The platform is the homepage now; the school's exam-code flow moves under
+    # /exam/ (its sub-routes were already there).
+    path("", portal.landing, name="landing"),
+    path("exam/", views.home, name="home"),
+    # Student portal (registered accounts): register -> approve -> sit -> results.
+    path("account/register/", portal.register, name="register"),
+    path("account/login/", portal.login_view, name="login"),
+    path("account/logout/", portal.logout_view, name="logout"),
+    # Passwordless phone verification via the Telegram bot.
+    path("account/telegram/begin/", portal.tg_begin, name="tg_begin"),
+    path("account/telegram/poll/", portal.tg_poll, name="tg_poll"),
+    path("account/telegram/webhook/<str:secret>/", portal.telegram_webhook, name="telegram_webhook"),
+    path("my/", portal.dashboard, name="dashboard"),
+    path("my/profile/", portal.profile, name="profile"),
+    path("my/speaking/", portal.speaking, name="speaking"),
+    path("my/start/<int:mock_id>/", portal.start_mock, name="start_mock"),
+    path("my/result/<int:session_id>/", portal.result, name="result"),
     path("exam/start/", views.start, name="start"),
     path("exam/listening/<int:session_id>/", views.listening, name="listening"),
     path("exam/reading/<int:session_id>/", views.reading, name="reading"),

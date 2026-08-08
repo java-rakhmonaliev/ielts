@@ -1,0 +1,28 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Log in — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-auth">
+    <div class="pf-auth-head">
+      <h1 class="pf-page-title">Welcome back</h1>
+      <p class="pf-page-sub">Log in to sit your mock and see your bands.</p>
+    </div>
+    <form class="pf-authcard" method="post" novalidate>
+      {% csrf_token %}
+      <div class="pf-field">
+        <label for="email">Email</label>
+        <input class="pf-input" id="email" name="email" type="email" autocomplete="email" value="{{ email }}" autofocus required>
+      </div>
+      <div class="pf-field">
+        <label for="password">Password</label>
+        <input class="pf-input" id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      {% if error %}<div class="pf-error">{{ error }}</div>{% endif %}
+      <button class="pf-btn pf-btn--gold pf-btn--block" type="submit" style="margin-top:22px;">Log in</button>
+      <p class="pf-switch">New here? <a href="{% url 'exams:register' %}">Create an account</a></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

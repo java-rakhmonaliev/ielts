@@ -1,0 +1,20 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Account created — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-auth">
+    <div class="pf-authcard" style="text-align:center;">
+      <div style="font-size:44px;line-height:1;color:var(--yellow);margin-bottom:10px;">✓</div>
+      <h1 class="pf-page-title" style="font-size:34px;">Almost there</h1>
+      <p class="pf-page-sub" style="margin-top:14px;">
+        We've created your account for <b style="color:var(--white);">{{ email }}</b>.
+        It's awaiting approval — once we've confirmed your details, we'll activate it and
+        you can log in and sit your free mock.
+      </p>
+      <a class="pf-btn pf-btn--ghost" href="{% url 'exams:login' %}" style="margin-top:24px;">Go to log in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Create your account — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-auth">
+    <div class="pf-auth-head">
+      <h1 class="pf-page-title">Create account</h1>
+      <p class="pf-page-sub">Register once, then sit your free mock and track your results.</p>
+    </div>
+    <form class="pf-authcard" method="post" novalidate>
+      {% csrf_token %}
+      <div class="pf-field">
+        <label for="full_name">Full name</label>
+        <input class="pf-input" id="full_name" name="full_name" type="text" autocomplete="name" value="{{ values.full_name }}" autofocus required>
+      </div>
+      <div class="pf-field">
+        <label for="email">Email</label>
+        <input class="pf-input" id="email" name="email" type="email" autocomplete="email" value="{{ values.email }}" required>
+      </div>
+      <div class="pf-field">
+        <label for="contact">Phone or Telegram</label>
+        <input class="pf-input" id="contact" name="contact" type="text" autocomplete="tel" value="{{ values.contact }}" placeholder="+998… or @username">
+      </div>
+      <div class="pf-field">
+        <label for="password">Password</label>
+        <input class="pf-input" id="password" name="password" type="password" autocomplete="new-password" minlength="6" required>
+      </div>
+      {% if error %}<div class="pf-error">{{ error }}</div>{% endif %}
+      <button class="pf-btn pf-btn--gold pf-btn--block" type="submit" style="margin-top:22px;">Create account</button>
+      <p class="pf-switch">Already have an account? <a href="{% url 'exams:login' %}">Log in</a></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Your tests — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-page-head">
+    <h1 class="pf-page-title">Hi, {{ student.full_name }}</h1>
+    <p class="pf-page-sub">
+      Your mocks and results live here.
+      {% if is_pro %}<span class="pf-tag pf-tag--ready" style="margin-left:6px;">PRO</span>{% endif %}
+    </p>
+    {% if first_is_free %}<p class="pf-page-sub" style="color:var(--yellow);margin-top:4px;">Your first full mock is free — pick any one below.</p>{% endif %}
+  </div>
+
+  {% if in_progress %}
+  <section class="pf-block2">
+    <div class="pf-label">Continue</div>
+    <div style="margin-top:14px;">
+    {% for session in in_progress %}
+      <div class="pf-tile">
+        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l7-5 7 5V3z"/></svg></span>
+        <div class="pf-tile-body">
+          <div class="pf-tile-title">{{ session.mock_exam.title }}</div>
+          <div class="pf-tile-meta">In progress — pick up where you left off</div>
+        </div>
+        <form method="post" action="{% url 'exams:start_mock' session.mock_exam_id %}">{% csrf_token %}
+          <button class="pf-btn pf-btn--gold" type="submit">Resume</button>
+        </form>
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if to_sit %}
+  <section class="pf-block2">
+    <div class="pf-label">Ready to sit</div>
+    <div style="margin-top:14px;">
+    {% for mock in to_sit %}
+      <div class="pf-tile">
+        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></span>
+        <div class="pf-tile-body">
+          <div class="pf-tile-title">{{ mock.title }}</div>
+          <div class="pf-tile-meta">Full mock · Listening → Reading → Writing · one sitting, ~2h 30m</div>
+        </div>
+        <form method="post" action="{% url 'exams:start_mock' mock.id %}"
+              onsubmit="return confirm('Start {{ mock.title|escapejs }} now?\n\nThis is a timed test in one sitting — you can\'t pause it once you begin.');">
+          {% csrf_token %}
+          <button class="pf-btn pf-btn--gold" type="submit">Start</button>
+        </form>
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if done %}
+  <section class="pf-block2">
+    <div class="pf-label">Your results</div>
+    <div style="margin-top:14px;">
+    {% for session in done %}
+      <div class="pf-tile">
+        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+        <div class="pf-tile-body">
+          <div class="pf-tile-title">{{ session.mock_exam.title }}</div>
+          <div class="pf-tile-meta">Sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
+        </div>
+        {% if session.results_published %}
+          <a class="pf-btn pf-btn--gold" href="{% url 'exams:result' session.id %}">View results</a>
+        {% else %}
+          <span class="pf-tag pf-tag--wait">Awaiting results</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if locked %}
+  <section class="pf-block2">
+    <div class="pf-label">Unlock with Pro</div>
+    <div style="margin-top:14px;">
+    {% for mock in locked %}
+      <div class="pf-tile" style="opacity:.7;">
+        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+        <div class="pf-tile-body">
+          <div class="pf-tile-title">{{ mock.title }}</div>
+          <div class="pf-tile-meta">Locked — included with Pro</div>
+        </div>
+        <span class="pf-tag pf-tag--wait">🔒 Pro</span>
+      </div>
+    {% endfor %}
+    </div>
+    <div class="pf-cta" style="margin:22px 0 0;padding:28px 24px;">
+      <h2 class="pf-title" style="font-size:26px;">Go Pro — unlimited mocks &amp; drills</h2>
+      <p class="pf-lead pf-center" style="margin-top:8px;">
+        {% if pro_price %}{{ pro_price }} / month.{% endif %} AI Writing feedback on everything, plus every new test.
+      </p>
+      <div class="pf-hero-actions">
+        {% if upgrade_url %}
+          <a class="pf-btn pf-btn--gold pf-btn--lg" href="{{ upgrade_url }}" target="_blank" rel="noopener">Upgrade to Pro</a>
+        {% else %}
+          <span class="pf-lead">Message us on Telegram to upgrade.</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if not in_progress and not to_sit and not done and not locked %}
+  <div class="pf-empty">
+    <h3>No tests yet</h3>
+    <p>New mocks appear here as they're added. Your first one is free.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
