@@ -27,24 +27,36 @@ from django.views.decorators.http import require_http_methods
 
 from django.utils import timezone
 
+from listening.models import ListeningTest
+from listening.services.html_generator import generate_html as generate_listening
+from reading.models import ReadingTest
+from reading.services.html_generator import generate_html as generate_reading
+
 from .models import (
     Enrollment,
     ExamSession,
     MockExam,
+    SkillAttempt,
     SpeakingBooking,
     SpeakingSlot,
     Student,
     TelegramAuth,
+    WritingPrompt,
 )
 from .services import bands
 from .services import telegram as tg
-from .views import SESSION_KEY
+from .services import writing_ai
+from .services.answer_sheet import build_answer_sheet
+from .services.scoring import score_answers, word_count
+from .views import SESSION_KEY, _no_store
 
 User = get_user_model()
 
 # The pending TelegramAuth token is stashed here while the user verifies in the
 # bot; the poll endpoint reads it back.
 TG_TOKEN_KEY = "tg_auth_token"
+# The in-progress SkillAttempt id, for the single-skill practice flow.
+SKILL_KEY = "skill_attempt_id"
 _AUTH_BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
@@ -297,6 +309,210 @@ def speaking(request):
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
     })
+
+
+# ---------------------------------------------------------------------------
+# Single-skill practice catalogue: take one whole Listening/Reading test
+# (auto-scored) or one Writing prompt (AI-scored), with results shown at once.
+# First attempt in each skill is free; the rest need Pro.
+# ---------------------------------------------------------------------------
+def _skill_unlocked(student, skill):
+    """The first attempt in a skill is free; after that it needs Pro."""
+    if student.is_pro:
+        return True
+    return not student.skill_attempts.filter(skill=skill, completed=True).exists()
+
+
+def _catalog_items(student, skill, tests):
+    unlocked = _skill_unlocked(student, skill)
+    mine = {
+        (a.listening_test_id or a.reading_test_id or a.writing_prompt_id): a
+        for a in student.skill_attempts.filter(skill=skill).order_by("created_at")
+    }
+    items = []
+    for test in tests:
+        attempt = mine.get(test.id)
+        if attempt and attempt.completed:
+            state = "done"
+        elif attempt:
+            state = "resume"
+        elif unlocked:
+            state = "open"
+        else:
+            state = "locked"
+        items.append({"test": test, "state": state, "attempt": attempt})
+    return items
+
+
+@login_required
+def practice_catalog(request):
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    return render(request, "portal/practice_catalog.html", {
+        "student": student,
+        "is_pro": student.is_pro,
+        "listening": _catalog_items(student, "listening",
+            ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED).order_by("-created_at")),
+        "reading": _catalog_items(student, "reading",
+            ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED).order_by("-created_at")),
+        "writing": _catalog_items(student, "writing",
+            WritingPrompt.objects.all().order_by("-created_at")),
+        "pro_price": getattr(settings, "PRO_PRICE", ""),
+        "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
+    })
+
+
+def _existing_attempt(student, skill, test):
+    return student.skill_attempts.filter(skill=skill, **{f"{skill}_test" if skill != "writing" else "writing_prompt": test}).first()
+
+
+@login_required
+@require_http_methods(["POST"])
+def practice_start(request, skill, test_id):
+    """Begin (or resume) a Listening/Reading practice."""
+    student = _student_for(request)
+    if student is None or skill not in ("listening", "reading"):
+        return redirect("exams:practice_catalog")
+    model = ListeningTest if skill == "listening" else ReadingTest
+    test = get_object_or_404(model, pk=test_id, status=model.Status.GENERATED)
+
+    attempt = _existing_attempt(student, skill, test)
+    if attempt and attempt.completed:
+        return redirect("exams:practice_result", attempt_id=attempt.id)
+    if attempt is None:
+        if not _skill_unlocked(student, skill):
+            return redirect("exams:practice_catalog")
+        attempt = SkillAttempt.objects.create(student=student, skill=skill, **{f"{skill}_test": test})
+    request.session[SKILL_KEY] = attempt.id
+    return redirect("exams:skill_take", attempt_id=attempt.id)
+
+
+@login_required
+def practice_take(request, attempt_id):
+    from django.middleware.csrf import get_token
+    student = _student_for(request)
+    attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student)
+    if attempt.completed or attempt.skill not in ("listening", "reading"):
+        return redirect("exams:practice_result", attempt_id=attempt.id)
+    request.session[SKILL_KEY] = attempt.id
+    test = attempt.listening_test if attempt.skill == "listening" else attempt.reading_test
+    session_ctx = {
+        "sessionId": attempt.id,
+        "studentName": student.full_name,
+        "submitUrl": reverse("exams:practice_skill_submit"),
+        "csrfToken": get_token(request),
+        "showResults": False,
+        "practice": True,
+    }
+    generate = generate_listening if attempt.skill == "listening" else generate_reading
+    html = generate(test, session=session_ctx, request=request)
+    return _no_store(HttpResponse(html))
+
+
+@login_required
+@require_http_methods(["POST"])
+def practice_skill_submit(request):
+    student = _student_for(request)
+    attempt = SkillAttempt.objects.filter(pk=request.session.get(SKILL_KEY), student=student).first()
+    if attempt is None or attempt.skill not in ("listening", "reading"):
+        return JsonResponse({"error": "Not found."}, status=404)
+    try:
+        payload = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON."}, status=400)
+    answers = payload.get("answers") or {}
+    test = attempt.listening_test if attempt.skill == "listening" else attempt.reading_test
+    score, total = score_answers(test.extracted_data, answers)
+    scale = bands.LISTENING if attempt.skill == "listening" else bands.READING
+    attempt.answers = answers
+    attempt.score = score
+    attempt.total = total
+    attempt.band = bands.raw_to_band(score, scale)
+    attempt.completed = True
+    attempt.save()
+    request.session.pop(SKILL_KEY, None)
+    return JsonResponse({"next": reverse("exams:practice_result", args=[attempt.id])})
+
+
+@login_required
+@require_http_methods(["POST"])
+def practice_writing_start(request, prompt_id):
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    prompt = get_object_or_404(WritingPrompt, pk=prompt_id)
+    attempt = _existing_attempt(student, "writing", prompt)
+    if attempt and attempt.completed:
+        return redirect("exams:practice_result", attempt_id=attempt.id)
+    if attempt is None:
+        if not _skill_unlocked(student, "writing"):
+            return redirect("exams:practice_catalog")
+        attempt = SkillAttempt.objects.create(student=student, skill="writing", writing_prompt=prompt)
+    request.session[SKILL_KEY] = attempt.id
+    return redirect("exams:practice_writing_take", attempt_id=attempt.id)
+
+
+@login_required
+def practice_writing_take(request, attempt_id):
+    student = _student_for(request)
+    attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student, skill="writing")
+    if attempt.completed:
+        return redirect("exams:practice_result", attempt_id=attempt.id)
+    request.session[SKILL_KEY] = attempt.id
+    return _no_store(render(request, "portal/practice_writing.html", {
+        "attempt": attempt,
+        "prompt": attempt.writing_prompt,
+        "submit_url": reverse("exams:practice_writing_submit"),
+    }))
+
+
+@login_required
+@require_http_methods(["POST"])
+def practice_writing_submit(request):
+    student = _student_for(request)
+    attempt = SkillAttempt.objects.filter(
+        pk=request.session.get(SKILL_KEY), student=student, skill="writing"
+    ).first()
+    if attempt is None:
+        return JsonResponse({"error": "Not found."}, status=404)
+    try:
+        payload = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON."}, status=400)
+    t1 = payload.get("task1_text") or ""
+    t2 = payload.get("task2_text") or ""
+    attempt.task1_text = t1
+    attempt.task2_text = t2
+    # Immediate AI band + feedback (practice, so the student sees it now).
+    if getattr(settings, "ANTHROPIC_API_KEY", "") and (t1 or t2):
+        prompt = attempt.writing_prompt
+        try:
+            b1, b2, feedback = writing_ai.assess_texts(
+                getattr(prompt, "task1_question", ""), getattr(prompt, "task2_question", ""),
+                t1, t2, word_count(t1), word_count(t2),
+            )
+            attempt.band = writing_ai.writing_band(b1, b2)
+            attempt.ai_feedback = feedback
+        except writing_ai.WritingAIError:
+            attempt.ai_feedback = ""
+    attempt.completed = True
+    attempt.save()
+    request.session.pop(SKILL_KEY, None)
+    return JsonResponse({"next": reverse("exams:practice_result", args=[attempt.id])})
+
+
+@login_required
+def practice_result(request, attempt_id):
+    student = _student_for(request)
+    attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student)
+    ctx = {"attempt": attempt, "band": bands.fmt(attempt.band) if attempt.band is not None else "—"}
+    if attempt.skill in ("listening", "reading"):
+        test = attempt.listening_test if attempt.skill == "listening" else attempt.reading_test
+        ctx["rows"] = build_answer_sheet(test.extracted_data, attempt.answers)
+        pct = round(100 * attempt.score / attempt.total) if attempt.total else 0
+        ctx["pct"] = pct
+    return render(request, "portal/practice_result.html", ctx)
 
 
 @login_required

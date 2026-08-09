@@ -1,0 +1,33 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Practice — Wunderkind IELTS{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-page-head">
+    <h1 class="pf-page-title">Practice</h1>
+    <p class="pf-page-sub">
+      Take a single skill and get your result straight away.
+      {% if is_pro %}<span class="pf-tag pf-tag--ready" style="margin-left:6px;">PRO</span>
+      {% else %}<span style="color:var(--yellow);">Your first Listening, Reading and Writing are free.</span>{% endif %}
+    </p>
+  </div>
+
+  {% include "portal/_practice_section.html" with label="Listening" skill="listening" items=listening %}
+  {% include "portal/_practice_section.html" with label="Reading" skill="reading" items=reading %}
+  {% include "portal/_practice_section.html" with label="Writing" skill="writing" items=writing writing=True %}
+
+  {% if not is_pro %}
+  <div class="pf-cta" style="margin-top:34px;padding:30px 24px;">
+    <h2 class="pf-title" style="font-size:24px;">Unlock every test with Pro</h2>
+    <p class="pf-lead pf-center" style="margin-top:8px;">
+      {% if pro_price %}{{ pro_price }} / month.{% endif %} Unlimited practice in every skill, plus full mocks.
+    </p>
+    <div class="pf-hero-actions">
+      {% if upgrade_url %}<a class="pf-btn pf-btn--gold pf-btn--lg" href="{{ upgrade_url }}" target="_blank" rel="noopener">Upgrade to Pro</a>
+      {% else %}<span class="pf-lead">Message us on Telegram to upgrade.</span>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

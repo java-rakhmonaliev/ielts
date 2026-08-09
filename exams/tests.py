@@ -20,6 +20,7 @@ from .models import (
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    SkillAttempt,
     SpeakingBooking,
     SpeakingSlot,
     Student,
@@ -1278,6 +1279,83 @@ class SpeakingBookingTests(TestCase):
         r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
         self.assertContains(r, "filled up")
         self.assertFalse(SpeakingBooking.objects.filter(slot=slot, student=student).exists())
+
+
+class PortalPracticeTests(TestCase):
+    """Single-skill practice: catalogue -> take -> instant result; first of each
+    skill free, the rest Pro."""
+
+    def setUp(self):
+        self.client = Client()
+        self.l1 = ListeningTest.objects.create(title="L1", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED)
+        self.l2 = ListeningTest.objects.create(title="L2", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED)
+        self.r1 = ReadingTest.objects.create(title="R1", password="p", extracted_data=R_DATA, status=ReadingTest.Status.GENERATED)
+        self.wp = WritingPrompt.objects.create(title="WP1", task1_question="Describe", task2_question="Discuss")
+
+    def _student(self, pro=False, tg=700001):
+        User = get_user_model()
+        u = User.objects.create_user(username=f"tg{tg}", is_active=True)
+        u.set_unusable_password(); u.save()
+        s = Student.objects.create(user=u, full_name="Prac", telegram_id=tg, is_pro=pro)
+        self.client.force_login(u)
+        return s
+
+    def test_catalog_lists_tests_first_free(self):
+        self._student()
+        r = self.client.get(reverse("exams:practice_catalog"), HTTP_HOST="localhost")
+        for t in ("L1", "R1", "WP1"):
+            self.assertContains(r, t)
+        self.assertContains(r, "first Listening, Reading and Writing are free")
+        self.assertNotContains(r, "🔒 Pro")
+
+    def test_listening_take_scores_and_shows_result(self):
+        student = self._student()
+        r = self.client.post(reverse("exams:practice_start", args=["listening", self.l1.id]), HTTP_HOST="localhost")
+        attempt = SkillAttempt.objects.get(student=student, listening_test=self.l1)
+        self.assertRedirects(r, reverse("exams:skill_take", args=[attempt.id]), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("exams:skill_take", args=[attempt.id]), HTTP_HOST="localhost").status_code, 200)
+        sub = self.client.post(
+            reverse("exams:practice_skill_submit"),
+            data=json.dumps({"answers": {"1": "cat", "2": "dog", "3": "a"}}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
+        self.assertEqual(sub.status_code, 200)
+        attempt.refresh_from_db()
+        self.assertTrue(attempt.completed)
+        self.assertEqual((attempt.score, attempt.total), (3, 3))
+        self.assertContains(self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost"), "3/3")
+
+    def test_second_test_locks_for_free_student(self):
+        student = self._student()
+        SkillAttempt.objects.create(student=student, skill="listening", listening_test=self.l1, completed=True)
+        self.assertContains(self.client.get(reverse("exams:practice_catalog"), HTTP_HOST="localhost"), "🔒 Pro")
+        self.client.post(reverse("exams:practice_start", args=["listening", self.l2.id]), HTTP_HOST="localhost")
+        self.assertFalse(SkillAttempt.objects.filter(student=student, listening_test=self.l2).exists())
+
+    def test_pro_student_can_take_any(self):
+        student = self._student(pro=True, tg=700002)
+        SkillAttempt.objects.create(student=student, skill="listening", listening_test=self.l1, completed=True)
+        self.client.post(reverse("exams:practice_start", args=["listening", self.l2.id]), HTTP_HOST="localhost")
+        self.assertTrue(SkillAttempt.objects.filter(student=student, listening_test=self.l2).exists())
+
+    @override_settings(ANTHROPIC_API_KEY="x")
+    def test_writing_practice_gives_instant_ai_band(self):
+        from exams.services import writing_ai
+        student = self._student(tg=700003)
+        self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
+        attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
+        with patch.object(writing_ai, "assess_texts", return_value=(Decimal("6.0"), Decimal("6.5"), "Good structure.")):
+            sub = self.client.post(
+                reverse("exams:practice_writing_submit"),
+                data=json.dumps({"task1_text": "aaa", "task2_text": "bbb"}),
+                content_type="application/json", HTTP_HOST="localhost",
+            )
+        self.assertEqual(sub.status_code, 200)
+        attempt.refresh_from_db()
+        self.assertTrue(attempt.completed)
+        self.assertIn("Good structure", attempt.ai_feedback)
+        self.assertIsNotNone(attempt.band)
+        self.assertContains(self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost"), "Good structure")
 
 
 class WritingAITests(TestCase):

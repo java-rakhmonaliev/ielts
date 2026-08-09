@@ -1,0 +1,80 @@
+{% extends "portal/platform_base.html" %}
+{% load static %}
+
+{% block title %}Writing practice — Wunderkind IELTS{% endblock %}
+
+{% block extra_head %}
+<style>
+  .pw-task { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 22px; margin-top: 18px; }
+  .pw-task h3 { font-family: var(--font-ui); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); margin: 0 0 8px; }
+  .pw-q { color: rgba(250,250,245,.85); line-height: 1.55; white-space: pre-wrap; }
+  .pw-q img { max-width: 100%; border-radius: 10px; margin-top: 12px; }
+  .pw-ta { width: 100%; margin-top: 14px; min-height: 220px; resize: vertical; padding: 14px; border-radius: var(--radius);
+    background: #0f0f0e; border: 1px solid var(--hairline); color: var(--white); font: inherit; font-size: 15px; line-height: 1.6; }
+  .pw-ta:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(245,200,0,.16); }
+  .pw-count { text-align: right; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .pw-overlay { position: fixed; inset: 0; background: rgba(13,13,13,.85); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .pw-overlay.on { display: flex; }
+  .pw-overlay .box { text-align: center; color: var(--white); }
+  .pw-spin { width: 40px; height: 40px; border: 3px solid var(--hairline); border-top-color: var(--yellow); border-radius: 50%; margin: 0 auto 14px; animation: pwspin 1s linear infinite; }
+  @keyframes pwspin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="pf-page-head">
+    <h1 class="pf-page-title">Writing practice</h1>
+    <p class="pf-page-sub">Write both tasks, then submit for an instant AI band and feedback.</p>
+  </div>
+
+  <div class="pw-task">
+    <h3>Task 1</h3>
+    <div class="pw-q">{{ prompt.task1_question }}{% if prompt.task1_image %}<img src="{{ prompt.task1_image.url }}" alt="Task 1 figure">{% endif %}</div>
+    <textarea class="pw-ta" id="t1" placeholder="Write your Task 1 answer (at least 150 words)…"></textarea>
+    <div class="pw-count"><span id="c1">0</span> words</div>
+  </div>
+
+  <div class="pw-task">
+    <h3>Task 2</h3>
+    <div class="pw-q">{{ prompt.task2_question }}</div>
+    <textarea class="pw-ta" id="t2" placeholder="Write your Task 2 answer (at least 250 words)…"></textarea>
+    <div class="pw-count"><span id="c2">0</span> words</div>
+  </div>
+
+  <div style="margin-top:22px;">
+    <button id="pw-submit" class="pf-btn pf-btn--gold pf-btn--lg">Submit for AI marking</button>
+  </div>
+</div>
+
+<div class="pw-overlay" id="pw-overlay"><div class="box"><div class="pw-spin"></div>Marking your writing…</div></div>
+
+<script>
+(function () {
+  var submitUrl = "{{ submit_url }}";
+  var csrf = "{{ csrf_token }}";
+  var t1 = document.getElementById("t1"), t2 = document.getElementById("t2");
+  function words(s) { s = (s || "").trim(); return s ? s.split(/\s+/).length : 0; }
+  function bind(ta, out) { var el = document.getElementById(out); function u() { el.textContent = words(ta.value); } ta.addEventListener("input", u); u(); }
+  bind(t1, "c1"); bind(t2, "c2");
+
+  var btn = document.getElementById("pw-submit");
+  var overlay = document.getElementById("pw-overlay");
+  btn.addEventListener("click", function () {
+    if (!t1.value.trim() && !t2.value.trim()) {
+      if (!confirm("You haven't written anything. Submit anyway?")) return;
+    } else if (!confirm("Submit your writing for marking? You can't change it after this.")) {
+      return;
+    }
+    btn.disabled = true; overlay.classList.add("on");
+    fetch(submitUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+      body: JSON.stringify({ task1_text: t1.value, task2_text: t2.value })
+    }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.next) { window.location.href = d.next; } else { overlay.classList.remove("on"); btn.disabled = false; } })
+      .catch(function () { overlay.classList.remove("on"); btn.disabled = false; alert("Could not submit. Check your connection and try again."); });
+  });
+})();
+</script>
+{% endblock %}

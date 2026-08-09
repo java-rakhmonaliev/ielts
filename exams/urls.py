@@ -20,6 +20,17 @@ urlpatterns = [
     path("my/", portal.dashboard, name="dashboard"),
     path("my/profile/", portal.profile, name="profile"),
     path("my/speaking/", portal.speaking, name="speaking"),
+    # Single-skill practice catalogue (instant results, first of each free).
+    # Specific routes first — the generic <skill>/<id>/start/ must come last so
+    # it doesn't swallow /writing/<id>/start/ etc.
+    path("my/practice/", portal.practice_catalog, name="practice_catalog"),
+    path("my/practice/writing/<int:prompt_id>/start/", portal.practice_writing_start, name="practice_writing_start"),
+    path("my/practice/writing/take/<int:attempt_id>/", portal.practice_writing_take, name="practice_writing_take"),
+    path("my/practice/writing/submit/", portal.practice_writing_submit, name="practice_writing_submit"),
+    path("my/practice/take/<int:attempt_id>/", portal.practice_take, name="skill_take"),
+    path("my/practice/submit/", portal.practice_skill_submit, name="practice_skill_submit"),
+    path("my/practice/result/<int:attempt_id>/", portal.practice_result, name="practice_result"),
+    path("my/practice/<str:skill>/<int:test_id>/start/", portal.practice_start, name="practice_start"),
     path("my/start/<int:mock_id>/", portal.start_mock, name="start_mock"),
     path("my/result/<int:session_id>/", portal.result, name="result"),
     path("exam/start/", views.start, name="start"),

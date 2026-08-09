@@ -37,16 +37,36 @@ SYSTEM = (
 )
 
 
+def _user_prompt_from_texts(t1q, t2q, t1, t2, w1, w2):
+    return (
+        f"TASK 1 QUESTION:\n{(t1q or '').strip()}\n\n"
+        f"CANDIDATE'S TASK 1 ({w1} words):\n{t1 or '(no response)'}\n\n"
+        f"TASK 2 QUESTION:\n{(t2q or '').strip()}\n\n"
+        f"CANDIDATE'S TASK 2 ({w2} words):\n{t2 or '(no response)'}\n\n"
+        "Assess both tasks and return the JSON."
+    )
+
+
+def assess_texts(t1q, t2q, t1, t2, w1, w2):
+    """Core assessment from raw inputs. Returns (task1_band, task2_band, feedback)
+    — the first two are Decimals or None. Raises WritingAIError."""
+    raw = _call_model(SYSTEM, _user_prompt_from_texts(t1q, t2q, t1, t2, w1, w2))
+    match = re.search(r"\{.*\}", raw, re.S)
+    if not match:
+        raise WritingAIError("The model did not return JSON.")
+    try:
+        data = json.loads(match.group(0))
+    except json.JSONDecodeError as exc:
+        raise WritingAIError(f"Could not parse the model's JSON: {exc}")
+    return _band(data.get("task1_band")), _band(data.get("task2_band")), _format_feedback(data)
+
+
 def _user_prompt(writing):
     prompt = getattr(writing.session.mock_exam, "writing_prompt", None)
-    t1q = (getattr(prompt, "task1_question", "") or "").strip()
-    t2q = (getattr(prompt, "task2_question", "") or "").strip()
-    return (
-        f"TASK 1 QUESTION:\n{t1q}\n\n"
-        f"CANDIDATE'S TASK 1 ({writing.task1_word_count} words):\n{writing.task1_text or '(no response)'}\n\n"
-        f"TASK 2 QUESTION:\n{t2q}\n\n"
-        f"CANDIDATE'S TASK 2 ({writing.task2_word_count} words):\n{writing.task2_text or '(no response)'}\n\n"
-        "Assess both tasks and return the JSON."
+    return _user_prompt_from_texts(
+        getattr(prompt, "task1_question", ""), getattr(prompt, "task2_question", ""),
+        writing.task1_text, writing.task2_text,
+        writing.task1_word_count, writing.task2_word_count,
     )
 
 
@@ -87,21 +107,24 @@ def _format_feedback(data):
 def assess_writing(writing):
     """Run the assessment and store the suggestion on the WritingResult. Returns
     the updated instance. Raises WritingAIError on a missing key or bad output."""
-    raw = _call_model(SYSTEM, _user_prompt(writing))
-    match = re.search(r"\{.*\}", raw, re.S)
-    if not match:
-        raise WritingAIError("The model did not return JSON.")
-    try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError as exc:
-        raise WritingAIError(f"Could not parse the model's JSON: {exc}")
-
-    writing.ai_task1_band = _band(data.get("task1_band"))
-    writing.ai_task2_band = _band(data.get("task2_band"))
-    writing.ai_feedback = _format_feedback(data)
+    prompt = getattr(writing.session.mock_exam, "writing_prompt", None)
+    b1, b2, feedback = assess_texts(
+        getattr(prompt, "task1_question", ""), getattr(prompt, "task2_question", ""),
+        writing.task1_text, writing.task2_text,
+        writing.task1_word_count, writing.task2_word_count,
+    )
+    writing.ai_task1_band = b1
+    writing.ai_task2_band = b2
+    writing.ai_feedback = feedback
     writing.ai_assessed_at = timezone.now()
     writing.save(update_fields=["ai_task1_band", "ai_task2_band", "ai_feedback", "ai_assessed_at"])
     return writing
+
+
+def writing_band(task1_band, task2_band):
+    """Combined writing band (Task 2 counts double), from the two task bands."""
+    from . import bands
+    return bands.writing_band(task1_band, task2_band)
 
 
 def assess_writing_async(writing_id):

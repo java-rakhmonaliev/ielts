@@ -202,6 +202,52 @@ class SpeakingBooking(models.Model):
         return f"{self.student.full_name} — {self.slot}"
 
 
+class SkillAttempt(models.Model):
+    """A single-skill practice a student takes from the portal catalog: one whole
+    Listening or Reading test (auto-scored instantly), or one Writing prompt
+    (AI-scored instantly). The first attempt in each skill is free; the rest need
+    Pro. Separate from the graded MockExam flow — results are immediate here."""
+
+    class Skill(models.TextChoices):
+        LISTENING = "listening", "Listening"
+        READING = "reading", "Reading"
+        WRITING = "writing", "Writing"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="skill_attempts")
+    skill = models.CharField(max_length=10, choices=Skill.choices)
+    listening_test = models.ForeignKey(
+        "listening.ListeningTest", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    reading_test = models.ForeignKey(
+        "reading.ReadingTest", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    writing_prompt = models.ForeignKey(
+        WritingPrompt, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    answers = models.JSONField(default=dict, blank=True)   # L/R
+    task1_text = models.TextField(blank=True)              # writing
+    task2_text = models.TextField(blank=True)
+    score = models.IntegerField(null=True, blank=True)     # L/R correct count
+    total = models.IntegerField(null=True, blank=True)
+    band = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    ai_feedback = models.TextField(blank=True)             # writing
+    completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.get_skill_display()} practice"
+
+    @property
+    def source(self):
+        return self.listening_test or self.reading_test or self.writing_prompt
+
+    @property
+    def title(self):
+        src = self.source
+        return src.title if src else self.get_skill_display()
+
+
 class TelegramAuth(models.Model):
     """One in-flight phone verification. The website creates a row with a random
     `token` and deep-links the user to the bot with it; the bot fills in the

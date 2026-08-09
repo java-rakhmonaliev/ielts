@@ -1,0 +1,65 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Your result — Wunderkind IELTS{% endblock %}
+
+{% block extra_head %}
+<style>
+  .pr-score { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .pr-score .band { font-family: var(--font-display); font-size: 60px; color: var(--yellow); line-height: 1; }
+  .pr-score .sub { color: var(--muted); font-size: 15px; }
+  .pr-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; margin-top: 18px;
+    border: 1px solid var(--hairline); border-radius: var(--radius-lg); overflow: hidden; background: var(--black-mid); }
+  .pr-table th, .pr-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  .pr-table th { font-family: var(--font-ui); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .pr-table tr:last-child td { border-bottom: none; }
+  .pr-num { width: 42px; color: var(--muted); }
+  .pr-mark { width: 26px; text-align: center; font-weight: 700; }
+  .pr-correct .pr-mark { color: #6ee7a8; } .pr-wrong .pr-mark, .pr-blank .pr-mark { color: #ff9d94; }
+  .pr-partial .pr-mark { color: var(--yellow); }
+  .pr-fb { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 20px; margin-top: 18px; line-height: 1.6; white-space: pre-wrap; color: rgba(250,250,245,.9); }
+  .pr-essay { margin-top: 16px; }
+  .pr-essay summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
+  .pr-essay .body { white-space: pre-wrap; color: rgba(250,250,245,.8); margin-top: 10px; line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <a class="pf-backlink" href="{% url 'exams:practice_catalog' %}">← Back to practice</a>
+
+  <div class="pf-page-head">
+    <div class="pf-label">{{ attempt.get_skill_display }} · {{ attempt.title }}</div>
+    <div class="pr-score" style="margin-top:12px;">
+      <span class="band">{{ band }}</span>
+      <span class="sub">
+        {% if attempt.skill == 'writing' %}estimated band{% else %}band · {{ attempt.score }}/{{ attempt.total }} correct ({{ pct }}%){% endif %}
+      </span>
+    </div>
+  </div>
+
+  {% if attempt.skill == 'writing' %}
+    {% if attempt.ai_feedback %}
+      <div class="pr-fb">{{ attempt.ai_feedback }}</div>
+    {% else %}
+      <div class="pr-fb">Your answer was saved. Automatic marking isn't available right now — try again shortly.</div>
+    {% endif %}
+    <details class="pr-essay"><summary>Your Task 1</summary><div class="body">{{ attempt.task1_text|default:"(no response)" }}</div></details>
+    <details class="pr-essay"><summary>Your Task 2</summary><div class="body">{{ attempt.task2_text|default:"(no response)" }}</div></details>
+    <p class="pf-page-sub" style="font-size:12.5px;margin-top:16px;">This is an AI estimate for practice, not an official IELTS score.</p>
+  {% else %}
+    <table class="pr-table">
+      <thead><tr><th class="pr-num">Q</th><th></th><th>Your answer</th><th>Correct answer</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr class="pr-{{ row.status }}">
+          <td class="pr-num">{{ row.label }}</td>
+          <td class="pr-mark">{% if row.status == 'correct' %}✓{% elif row.status == 'partial' %}~{% elif row.status == 'blank' %}–{% else %}✗{% endif %}</td>
+          <td>{{ row.given|default:"—" }}</td>
+          <td>{{ row.correct }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+{% endblock %}

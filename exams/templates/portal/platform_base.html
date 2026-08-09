@@ -19,6 +19,7 @@
   <div class="pf-nav-right">
     {% if request.user.is_authenticated %}
       <a class="pf-navlink" href="{% url 'exams:dashboard' %}">My tests</a>
+      <a class="pf-navlink" href="{% url 'exams:practice_catalog' %}">Practice</a>
       <a class="pf-navlink" href="{% url 'exams:speaking' %}">Speaking</a>
       <a class="pf-navlink" href="{% url 'exams:profile' %}">Profile</a>
       <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
