@@ -67,4 +67,10 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             docker compose --env-file .env --env-file .image.env pull web
             docker compose --env-file .env --env-file .image.env up -d
-            docker image prune -f
+            # Reclaim every image not used by a running container. Each deploy
+            # tags a new SHA, so old versions are NOT dangling and a plain
+            # `prune -f` leaves them — they piled up and filled the 29G disk,
+            # breaking the next pull. `-a` clears the old SHAs (running web/db/
+            # caddy images are protected).
+            docker image prune -a -f
+            docker builder prune -f || true
