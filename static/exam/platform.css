@@ -65,7 +65,32 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-.pf { font-family: var(--font-body); background: var(--black); color: var(--white); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.pf { font-family: var(--font-body); color: var(--white); line-height: 1.6; -webkit-font-smoothing: antialiased;
+  /* Ambient aurora: soft gold + a faint violet bleed anchored to the viewport,
+     so the void has depth and the glass has something to refract. */
+  background:
+    radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.16), transparent 58%),
+    radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.11), transparent 60%),
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.12), transparent 62%),
+    var(--black);
+  background-attachment: fixed;
+}
+:root[data-theme="light"] .pf {
+  background:
+    radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.20), transparent 58%),
+    radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.09), transparent 60%),
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%),
+    var(--black);
+  background-attachment: fixed;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf {
+  background:
+    radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.20), transparent 58%),
+    radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.09), transparent 60%),
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%),
+    var(--black);
+  background-attachment: fixed;
+}}
 .pf a { text-decoration: none; color: inherit; }
 .pf img { max-width: 100%; display: block; }
 
@@ -259,9 +284,9 @@
    ════════════════════════════════════════════════════════ */
 
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.055);
-  --glass-brd: rgba(255, 255, 255, 0.14);
-  --glass-hi: rgba(255, 255, 255, 0.22);
+  --glass-bg: rgba(255, 255, 255, 0.07);
+  --glass-brd: rgba(255, 255, 255, 0.16);
+  --glass-hi: rgba(255, 255, 255, 0.28);
   --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
 }
 :root[data-theme="light"], :root:not([data-theme="dark"]) {
@@ -277,13 +302,16 @@
   --glass-hi: rgba(255, 255, 255, 0.7);
 }
 
-/* Frosted glass utility + a bright top edge for depth */
+/* Frosted glass utility + a bright top edge and diagonal sheen for depth */
 .pf-glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  position: relative;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,0) 42%),
+    var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
   border: 1px solid var(--glass-brd);
-  box-shadow: 0 24px 60px rgba(0,0,0,.28), inset 0 1px 0 var(--glass-hi);
+  box-shadow: 0 24px 60px rgba(0,0,0,.30), inset 0 1px 0 var(--glass-hi);
 }
 
 /* Nav becomes a floating glass pill */
@@ -423,8 +451,9 @@
 /* "By the numbers" stats strip */
 .pf-stats { max-width: 1040px; margin: 0 auto; padding: 0 clamp(18px,5vw,48px); }
 .pf-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; }
-.pf-stat { padding: 26px 22px; border-radius: 20px; text-align: center; }
-.pf-stat .n { font-family: var(--font-display); font-size: clamp(44px,6vw,64px); line-height: .9; color: var(--yellow); }
-.pf-stat .n .suf { font-size: .5em; color: var(--white); }
+.pf-stat { padding: 28px 22px; border-radius: 20px; text-align: center; transition: transform .3s var(--ease-liquid), border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.pf-stat:hover { transform: translateY(-4px); border-color: var(--border); box-shadow: 0 26px 60px rgba(0,0,0,.32), inset 0 1px 0 var(--glass-hi); }
+.pf-stat .n { font-family: var(--font-display); font-size: clamp(46px,6vw,66px); line-height: .9; color: var(--yellow); text-shadow: 0 0 26px var(--yellow-glow); }
+.pf-stat .n .suf { font-size: .5em; color: var(--white); text-shadow: none; }
 .pf-stat .l { font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: .04em; color: rgba(var(--ink),.7); margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .pf-progress { display: none; } }
