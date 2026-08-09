@@ -362,18 +362,19 @@
    locked). platform.js writes each piece's transform from data-*. */
 .pf-explode { position: relative; }
 .pf-explode-track { position: relative; height: 260vh; }
-.pf-explode-stage { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; overflow: hidden; }
-.pf-explode-head { position: absolute; top: clamp(64px, 12vh, 130px); left: 0; right: 0; text-align: center; z-index: 5; padding: 0 20px; }
-.pf-explode-scene { position: relative; width: min(560px, 88vw); height: min(560px, 88vw); }
+.pf-explode-stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; overflow: hidden; padding: clamp(72px, 11vh, 120px) 20px 40px; }
+.pf-explode-head { text-align: center; z-index: 5; flex: none; margin-bottom: clamp(20px, 5vh, 48px); }
+.pf-explode-scene { position: relative; flex: none; width: min(500px, 84vw); height: min(430px, 72vw); }
 .pf-xc { position: absolute; will-change: transform, opacity; }
-.pf-xc-core { inset: 22% 18%; }
-/* resting (locked) spots — pieces settle here at --p = 1 */
-.pf-xc[data-slot="tl"] { top: 2%;  left: 0%; }
-.pf-xc[data-slot="tr"] { top: 6%;  right: 0%; }
-.pf-xc[data-slot="ml"] { top: 44%; left: -4%; }
-.pf-xc[data-slot="mr"] { top: 40%; right: -6%; }
-.pf-xc[data-slot="bl"] { bottom: 4%; left: 6%; }
-.pf-xc[data-slot="br"] { bottom: 0%; right: 8%; }
+.pf-xc-core { inset: 4% 15%; }
+/* resting (locked) spots — satellites tuck tight around the core at --p = 1 */
+.pf-xc[data-slot="tl"] { top: -5%;  left: -7%; }
+.pf-xc[data-slot="tr"] { top: -3%;  right: -7%; }
+.pf-xc[data-slot="ml"] { top: 40%; left: -12%; }
+.pf-xc[data-slot="mr"] { top: 44%; right: -12%; }
+.pf-xc[data-slot="bl"] { bottom: -4%; left: 3%; }
+.pf-xc[data-slot="br"] { bottom: -6%; right: 1%; }
 .pf-mock { border-radius: 28px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .pf-mock-bar { display: flex; gap: 6px; }
 .pf-mock-bar i { width: 10px; height: 10px; border-radius: 999px; background: var(--hairline); }
