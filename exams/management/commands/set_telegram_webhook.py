@@ -34,6 +34,9 @@ class Command(BaseCommand):
 
         url = f"{base}/account/telegram/webhook/{secret}/"
         resp = tg._call(
-            "setWebhook", url=url, secret_token=secret, allowed_updates=["message"]
+            # callback_query is required — without it Telegram never delivers the
+            # Approve/Reject button taps and they spin forever.
+            "setWebhook", url=url, secret_token=secret,
+            allowed_updates=["message", "callback_query"],
         )
         self.stdout.write(self.style.SUCCESS(f"setWebhook -> {resp}"))
