@@ -85,12 +85,32 @@
 (function () {
   var btns = document.querySelectorAll(".pr-switch button");
   var panes = document.querySelectorAll(".pr-pane");
+  var valid = { listening: 1, reading: 1, writing: 1 };
+
+  var MEM = "wk-practice-skill";
+  function show(key) {
+    if (!valid[key]) key = "listening";
+    btns.forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-skill") === key); });
+    panes.forEach(function (p) { p.classList.toggle("on", p.id === "pane-" + key); });
+    try { localStorage.setItem(MEM, key); } catch (e) { /* ignore */ }
+  }
+
   btns.forEach(function (b) {
     b.addEventListener("click", function () {
       var key = b.getAttribute("data-skill");
-      btns.forEach(function (x) { x.classList.toggle("on", x === b); });
-      panes.forEach(function (p) { p.classList.toggle("on", p.id === "pane-" + key); });
+      show(key);
+      // Remember the tab across refreshes (and make it linkable) via the URL hash.
+      if (history.replaceState) history.replaceState(null, "", "#" + key);
+      else location.hash = key;
     });
+  });
+
+  // Restore the tab the student was on: URL hash first, then last-used skill.
+  var initial = (location.hash || "").replace("#", "");
+  if (!valid[initial]) { try { initial = localStorage.getItem(MEM) || ""; } catch (e) { initial = ""; } }
+  show(initial);
+  window.addEventListener("hashchange", function () {
+    show((location.hash || "").replace("#", ""));
   });
 })();
 </script>

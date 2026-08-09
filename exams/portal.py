@@ -223,7 +223,7 @@ def dashboard(request):
         unlocked = student.is_pro or mock.id in enrolled_ids or not has_any_session
         (to_sit if unlocked else locked).append(mock)
 
-    return render(request, "portal/dashboard.html", {
+    return _no_store(render(request, "portal/dashboard.html", {
         "student": student,
         "to_sit": to_sit,
         "in_progress": in_progress,
@@ -233,7 +233,7 @@ def dashboard(request):
         "first_is_free": not has_any_session and not student.is_pro,
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
-    })
+    }))
 
 
 def _can_start(student, mock):
@@ -385,7 +385,7 @@ def practice_catalog(request):
         ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True).order_by("-created_at"))
     writing = _catalog_items(student, "writing",
         WritingPrompt.objects.filter(published=True).order_by("-created_at"))
-    return render(request, "portal/practice_catalog.html", {
+    return _no_store(render(request, "portal/practice_catalog.html", {
         "student": student,
         "is_pro": student.is_pro,
         "listening": listening,
@@ -398,7 +398,7 @@ def practice_catalog(request):
         },
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
-    })
+    }))
 
 
 def _existing_attempt(student, skill, test):

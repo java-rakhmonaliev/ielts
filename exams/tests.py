@@ -1350,6 +1350,9 @@ class PortalPracticeTests(TestCase):
             self.assertContains(r, t)
         self.assertContains(r, "first Listening, Reading and Writing are free")
         self.assertNotContains(r, "🔒 Pro")
+        # The catalogue must never be served stale from cache (it holds per-student
+        # state and CSRF forms) — otherwise old pages 404 on start.
+        self.assertIn("no-store", r.headers.get("Cache-Control", ""))
 
     def test_offline_page_requires_login(self):
         r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
