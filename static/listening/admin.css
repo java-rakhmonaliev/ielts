@@ -1506,3 +1506,53 @@ th, .module caption, .selector h2, label {
 /* Links + the module title bars pick up the gold accent on the dark ground. */
 a:link, a:visited { color: var(--wk-ink); }
 a:hover { color: var(--wk-accent); }
+
+/* ════════════════════════════════════════════════════════
+   PLATFORM COHESION — align the admin with the public platform's motion,
+   glass chrome, display tracking and accessibility, WITHOUT hurting the
+   legibility of a data-dense tool. Restrained on purpose (apple-design
+   Simplicity/Craft): no aurora, tilt or confetti over tables.
+   ════════════════════════════════════════════════════════ */
+:root { --wk-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Brand gold: match the platform exactly in dark; keep the legible muted gold
+   on the light editorial canvas. */
+@media (prefers-color-scheme: dark) { :root { --wk-accent: #F5C800; --wk-accent-d: #D9AD00; } }
+html[data-theme="dark"] { --wk-accent: #F5C800; --wk-accent-d: #D9AD00; }
+
+/* Display headings — negative tracking like the platform (apple-design §15) */
+#branding h1, #content h1 { letter-spacing: -0.015em; }
+
+/* Glass header, sticky — content scrolls under it like the platform nav */
+#header {
+  position: sticky; top: 0; z-index: 100;
+  background: color-mix(in srgb, var(--wk-header) 84%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+}
+
+/* Springy, tactile motion — buttons, object tools, cards, rows */
+.button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a {
+  transition: transform .18s var(--wk-ease), background .18s var(--wk-ease), box-shadow .18s var(--wk-ease), color .18s var(--wk-ease);
+}
+.button:active, input[type=submit]:active, input[type=button]:active, .submit-row input:active, a.button:active, .object-tools a:active {
+  transform: translateY(1px) scale(.985);
+}
+.dashboard .module, fieldset.module, .wk-card {
+  transition: transform .22s var(--wk-ease), border-color .22s var(--wk-ease), box-shadow .22s var(--wk-ease);
+}
+.dashboard .module:hover { transform: translateY(-2px); box-shadow: 0 14px 32px var(--wk-shadow); }
+#changelist table tbody tr { transition: background .15s var(--wk-ease); }
+
+/* Accessibility preferences (apple-design §14) */
+@media (prefers-reduced-motion: reduce) {
+  .button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a,
+  .dashboard .module, fieldset.module, .wk-card, #changelist table tbody tr { transition: none !important; }
+  .button:active, input[type=submit]:active, a.button:active, .object-tools a:active { transform: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #header { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    background: var(--wk-header) !important; }
+}
+@media (prefers-contrast: more) {
+  .dashboard .module, fieldset.module, .wk-card { border: 1px solid var(--wk-accent); }
+}
