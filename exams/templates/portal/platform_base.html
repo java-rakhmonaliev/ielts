@@ -10,11 +10,12 @@
 </script>
 <title>{% block title %}Wunderkind — IELTS Platform{% endblock %}</title>
 <meta name="description" content="{% block meta_desc %}Sit a full IELTS mock — Listening, Reading and Writing, scored by AI. Your first mock is free.{% endblock %}">
-<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=11">
+<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=12">
 <link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
 {% block extra_head %}{% endblock %}
 </head>
 <body class="pf">
+<div class="pf-bg" aria-hidden="true"></div>
 
 <nav class="pf-nav">
   <a class="pf-brand" href="{% url 'exams:landing' %}">

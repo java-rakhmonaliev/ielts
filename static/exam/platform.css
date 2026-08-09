@@ -65,31 +65,27 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-.pf { font-family: var(--font-body); color: var(--white); line-height: 1.6; -webkit-font-smoothing: antialiased;
-  /* Ambient aurora: soft gold + a faint violet bleed anchored to the viewport,
-     so the void has depth and the glass has something to refract. */
+.pf { font-family: var(--font-body); color: var(--white); line-height: 1.6; -webkit-font-smoothing: antialiased; background: var(--black); }
+/* Ambient aurora on its own fixed compositor layer. Using a fixed element (not
+   background-attachment: fixed, which repaints the whole background every scroll
+   frame) keeps scrolling smooth — the layer just stays put on the GPU. */
+.pf-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.16), transparent 58%),
     radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.11), transparent 60%),
-    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.12), transparent 62%),
-    var(--black);
-  background-attachment: fixed;
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.12), transparent 62%);
 }
-:root[data-theme="light"] .pf {
+:root[data-theme="light"] .pf-bg {
   background:
     radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.20), transparent 58%),
     radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.09), transparent 60%),
-    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%),
-    var(--black);
-  background-attachment: fixed;
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%);
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf {
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf-bg {
   background:
     radial-gradient(62vw 52vw at 12% -8%, rgba(245,200,0,0.20), transparent 58%),
     radial-gradient(52vw 46vw at 92% 6%, rgba(124,92,255,0.09), transparent 60%),
-    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%),
-    var(--black);
-  background-attachment: fixed;
+    radial-gradient(60vw 50vw at 78% 108%, rgba(245,200,0,0.14), transparent 62%);
 }}
 .pf a { text-decoration: none; color: inherit; }
 .pf img { max-width: 100%; display: block; }
@@ -149,7 +145,7 @@
 .pf-hero-inner { position: relative; max-width: 900px; margin: 0 auto; }
 .pf-eyebrow { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--yellow); }
 .pf-eyebrow::before { content: ''; width: 26px; height: 1px; background: var(--yellow); }
-.pf-hero-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(52px, 10vw, 118px); line-height: 0.92; letter-spacing: 0.01em; margin: 20px 0 0; text-transform: uppercase; }
+.pf-hero-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(52px, 10vw, 118px); line-height: 0.92; letter-spacing: -0.015em; margin: 20px 0 0; text-transform: uppercase; }
 .pf-hero-title .accent { color: var(--yellow); }
 .pf-hero-desc { font-size: clamp(16px, 2.2vw, 19px); color: rgba(var(--ink),0.72); max-width: 44ch; margin: 22px auto 0; }
 .pf-hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
@@ -163,7 +159,7 @@
 .pf-section { max-width: 1040px; margin: 0 auto; padding: clamp(56px, 9vw, 104px) clamp(18px,5vw,48px); }
 .pf-label { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--yellow); }
 .pf-label::before { content: ''; width: 22px; height: 1px; background: var(--yellow); }
-.pf-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 5vw, 56px); line-height: 1; text-transform: uppercase; margin: 14px 0 0; }
+.pf-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 5vw, 56px); line-height: 1; letter-spacing: -0.01em; text-transform: uppercase; margin: 14px 0 0; }
 .pf-lead { color: rgba(var(--ink),0.66); max-width: 52ch; margin: 12px 0 0; }
 .pf-center { text-align: center; }
 .pf-center .pf-label, .pf-center .pf-lead,
@@ -501,3 +497,20 @@
 .pf-faq-item.open .pf-faq-a { grid-template-rows: 1fr; }
 .pf-faq-a > div { overflow: hidden; }
 .pf-faq-a p { padding: 0 22px 20px; color: rgba(var(--ink),.72); font-size: 14.5px; line-height: 1.65; }
+
+/* Accessibility: honour transparency + contrast preferences (apple-design §14).
+   Reduced transparency -> frost the glass solid, drop the blur, calm the aurora.
+   More contrast -> give surfaces a defined, contrasting edge. */
+@media (prefers-reduced-transparency: reduce) {
+  .pf-glass, .pf-nav, .pf-theme, .pf-faq-item, .pf-format, .pf-benefit, .pf-feature {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    background: var(--black-mid) !important;
+  }
+  .pf-bg { opacity: .3; }
+}
+@media (prefers-contrast: more) {
+  .pf-glass, .pf-card, .pf-tile, .pf-plan, .pf-faq-item, .pf-format, .pf-benefit, .pf-feature, .pf-stat {
+    border: 1px solid var(--yellow);
+  }
+  .pf-navlink { color: var(--white); }
+}
