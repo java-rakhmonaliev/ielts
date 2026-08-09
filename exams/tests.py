@@ -1353,6 +1353,13 @@ class PortalPracticeTests(TestCase):
         # The catalogue must never be served stale from cache (it holds per-student
         # state and CSRF forms) — otherwise old pages 404 on start.
         self.assertIn("no-store", r.headers.get("Cache-Control", ""))
+        # Each skill's Start must POST to its OWN start endpoint. Regression: a
+        # `writing` context list leaked into the pane's `{% if writing %}` flag,
+        # so every card pointed at the writing endpoint (Listening/Reading → 404
+        # or the wrong task).
+        self.assertContains(r, reverse("exams:practice_start", args=["listening", self.l1.id]))
+        self.assertContains(r, reverse("exams:practice_start", args=["reading", self.r1.id]))
+        self.assertContains(r, reverse("exams:practice_writing_start", args=[self.wp.id]))
 
     def test_offline_page_requires_login(self):
         r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")

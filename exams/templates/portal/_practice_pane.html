@@ -1,4 +1,7 @@
-{% comment %}One skill's card grid. Vars: key, skill, name, items, writing (bool), first.{% endcomment %}
+{% comment %}One skill's card grid. Vars: key, skill, name, items, is_writing (bool), first.
+NB: the flag must NOT be called `writing` — the view puts a `writing` list in the
+context and an {% include %} inherits it, so `{% if writing %}` would be true for
+every pane and point Start at the writing endpoint (404 / wrong task).{% endcomment %}
 <section class="pr-pane{% if first %} on{% endif %}" id="pane-{{ key }}" role="tabpanel">
   {% if items %}
   <div class="pr-grid">
@@ -21,7 +24,7 @@
       {% elif it.state == 'locked' %}
         <span class="pf-btn pf-btn--ghost" style="opacity:.7;cursor:default;">🔒 Pro only</span>
       {% else %}
-        <form method="post" action="{% if writing %}{% url 'exams:practice_writing_start' it.test.id %}{% else %}{% url 'exams:practice_start' skill it.test.id %}{% endif %}">
+        <form method="post" action="{% if is_writing %}{% url 'exams:practice_writing_start' it.test.id %}{% else %}{% url 'exams:practice_start' skill it.test.id %}{% endif %}">
           {% csrf_token %}
           <button class="pf-btn pf-btn--gold" type="submit">{% if it.state == 'resume' %}Resume{% else %}Start{% endif %}</button>
         </form>

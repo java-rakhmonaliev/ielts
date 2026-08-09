@@ -65,7 +65,7 @@
 
   {% include "portal/_practice_pane.html" with key="listening" skill="listening" name="Listening" items=listening first=True %}
   {% include "portal/_practice_pane.html" with key="reading" skill="reading" name="Reading" items=reading %}
-  {% include "portal/_practice_pane.html" with key="writing" skill="writing" name="Writing" items=writing writing=True %}
+  {% include "portal/_practice_pane.html" with key="writing" skill="writing" name="Writing" items=writing is_writing=True %}
 
   {% if not is_pro %}
   <div class="pf-cta" style="margin-top:34px;padding:34px 24px;">
