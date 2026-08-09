@@ -23,10 +23,22 @@
 {% block content %}
 <div class="pf-page">
   <div class="bk-wrap">
+    {% if booking.confirmed %}
     <div class="bk-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg></div>
     <div class="pf-label pf-center">CD Offline</div>
-    <h1 class="bk-title">You're booked</h1>
-    <p class="pf-lead pf-center">Your seat is reserved{% if booking.student.telegram_id %} — we've sent the details to your Telegram{% endif %}.</p>
+    <h1 class="bk-title">Seat confirmed</h1>
+    <p class="pf-lead pf-center">You're all set — see you at the centre.</p>
+    {% else %}
+    <div class="bk-check" style="background:rgba(245,200,0,.12);border-color:var(--border);color:var(--yellow);">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    </div>
+    <div class="pf-label pf-center">CD Offline</div>
+    <h1 class="bk-title">Reserved — pay to confirm</h1>
+    <p class="pf-lead pf-center">
+      {% if booking.student.telegram_id %}We've sent payment details to your Telegram — pay and <b style="color:var(--white);">send your receipt in the chat</b> to lock in this seat.
+      {% else %}Pay {% if booking.exam.price %}<b style="color:var(--white);">{{ booking.exam.price }}</b> {% endif %}{% if card %}to <b style="color:var(--white);">{{ card }}</b> {% endif %}and message us your receipt on Telegram to confirm.{% endif %}
+    </p>
+    {% endif %}
 
     <div class="bk-card">
       <div class="bk-venue">{{ booking.exam.venue }}</div>
@@ -41,8 +53,10 @@
 
     <p class="bk-note">🪪 Bring your passport and arrive 15 minutes early. Results {{ booking.exam.results_note|lower }} and land in “My tests”, with a Telegram ping.</p>
     <div class="pf-hero-actions" style="justify-content:center;margin-top:24px;">
+      {% if not booking.confirmed and bot_username %}<a class="pf-btn pf-btn--gold" href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Open Telegram</a>{% endif %}
       <a class="pf-btn pf-btn--ghost" href="{% url 'exams:offline' %}">Browse more exams</a>
-      <a class="pf-btn pf-btn--gold" href="{% url 'exams:dashboard' %}">Go to my tests</a>
+      {% if booking.confirmed %}<a class="pf-btn pf-btn--gold" href="{% url 'exams:dashboard' %}">Go to my tests</a>{% endif %}
     </div>
   </div>
 </div>

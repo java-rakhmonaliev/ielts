@@ -301,6 +301,8 @@ class OfflineBooking(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="offline_bookings")
     speaking_slot = models.ForeignKey(
         OfflineSpeakingSlot, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings")
+    # A seat is only held once the payment is confirmed (bot-approved receipt).
+    confirmed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -314,10 +316,15 @@ class OfflineBooking(models.Model):
 class PaymentRequest(models.Model):
     """A manual, bot-confirmed payment. The student pays card-to-card and sends a
     receipt to the Telegram bot; an admin approves it (in Telegram or the admin),
-    which grants what was paid for. No payment gateway / merchant account."""
+    which grants what was paid for. No payment gateway / merchant account.
+
+    Three things are bought: Pro (unlimited practice), a single online mock, and
+    a CD Offline seat."""
 
     class Purpose(models.TextChoices):
         PRO = "pro", "Pro upgrade"
+        MOCK = "mock", "Online mock"
+        OFFLINE = "offline", "CD Offline seat"
 
     class Status(models.TextChoices):
         AWAITING = "awaiting", "Awaiting receipt"
@@ -330,6 +337,9 @@ class PaymentRequest(models.Model):
     amount = models.CharField(max_length=60, blank=True, help_text="What the student was asked to pay, shown as-is.")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.AWAITING)
     receipt_file_id = models.CharField(max_length=200, blank=True, help_text="Telegram photo id of the receipt.")
+    # What the payment unlocks (set by purpose):
+    mock_exam = models.ForeignKey("MockExam", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    offline_booking = models.ForeignKey("OfflineBooking", on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
     created_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
 
@@ -338,6 +348,44 @@ class PaymentRequest(models.Model):
 
     def __str__(self):
         return f"{self.student.full_name} — {self.get_purpose_display()} ({self.status})"
+
+    @property
+    def label(self):
+        """Short human name of what's being bought (for messages/instructions)."""
+        if self.purpose == self.Purpose.MOCK and self.mock_exam_id:
+            return self.mock_exam.title
+        if self.purpose == self.Purpose.OFFLINE and self.offline_booking_id:
+            return self.offline_booking.exam.venue
+        return "Pro — unlimited practice"
+
+    def grant(self):
+        """Apply what was paid for. Idempotent."""
+        from django.utils import timezone
+        s = self.student
+        if self.purpose == self.Purpose.PRO:
+            if not s.is_pro:
+                s.is_pro = True
+                s.pro_since = timezone.now()
+                s.save(update_fields=["is_pro", "pro_since"])
+        elif self.purpose == self.Purpose.MOCK and self.mock_exam_id:
+            Enrollment.objects.get_or_create(student=s, mock_exam=self.mock_exam)
+        elif self.purpose == self.Purpose.OFFLINE and self.offline_booking_id:
+            b = self.offline_booking
+            if not b.confirmed:
+                b.confirmed = True
+                b.save(update_fields=["confirmed"])
+
+    def student_notice(self):
+        """The message the student gets when their payment is approved."""
+        if self.purpose == self.Purpose.PRO:
+            return "🎉 You're Pro! Unlimited practice in every skill is unlocked."
+        if self.purpose == self.Purpose.MOCK:
+            return f"✅ Payment confirmed — your mock “{self.label}” is unlocked. Start it any time in My tests."
+        if self.purpose == self.Purpose.OFFLINE and self.offline_booking_id:
+            b = self.offline_booking
+            return (f"✅ Seat confirmed — {b.exam.venue}\n🗓 {b.exam.date:%a %d %b %Y} at {b.exam.start_time:%H:%M}"
+                    "\n🪪 Bring your passport, arrive 15 min early.")
+        return "✅ Payment confirmed."
 
 
 class SkillAttempt(models.Model):

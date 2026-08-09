@@ -209,24 +209,24 @@
         <li>Your first full mock</li>
         <li>Instant Listening &amp; Reading bands</li>
         <li>AI Writing score on your free mock</li>
-        <li class="pf-no">Unlimited mocks &amp; drills</li>
+        <li>One free go at each practice skill</li>
       </ul>
       <a class="pf-btn pf-btn--ghost pf-btn--block" href="{% url 'exams:register' %}">Create free account</a>
     </div>
     <div class="pf-plan pf-plan--pro pf-glass" data-tilt>
       <span class="pf-plan-tag">Pro</span>
-      <div class="pf-plan-name">Pro</div>
-      <div class="pf-plan-price">{{ pro_price|default:"—" }}<small> / month</small></div>
+      <div class="pf-plan-name">Pro · unlimited practice</div>
+      <div class="pf-plan-price">{{ pro_price|default:"—" }}</div>
       <ul>
-        <li>Unlimited full mocks</li>
-        <li>Every skill drill, all parts</li>
+        <li>Unlimited practice in every skill</li>
+        <li>All parts — Listening, Reading &amp; Writing</li>
         <li>AI Writing feedback on everything</li>
-        <li>New tests as they're added</li>
+        <li>New practice tests as they're added</li>
       </ul>
       <a class="pf-btn pf-btn--gold pf-btn--block" href="{% url 'exams:register' %}">Get Pro</a>
     </div>
   </div>
-  <p class="pf-pay-note">Pay with Payme, Click or Uzum — or upgrade through our Telegram admin.</p>
+  <p class="pf-pay-note">Full online mocks are {{ mock_price|default:"paid" }} each — your first is free. CD Offline is priced per sitting. Pay by card, confirm on Telegram.</p>
 </section>
 
 <!-- How it works -->

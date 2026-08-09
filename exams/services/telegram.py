@@ -72,13 +72,19 @@ def edit_message_reply_markup(chat_id, message_id, reply_markup=None):
     return _call("editMessageReplyMarkup", **params)
 
 
-def pro_instructions_text(amount, card):
-    lines = ["💛 Upgrade to Pro"]
+def payment_instructions_text(label, amount, card):
+    lines = ["💛  " + label, "━━━━━━━━━━━━━━"]
     if amount:
-        lines.append(f"Amount: {amount}")
+        lines.append(f"💵  Amount   {amount}")
     if card:
-        lines.append(f"Card: {card}")
-    lines += ["", "Pay to the card above, then send a photo of your receipt here — we'll approve it and unlock Pro."]
+        lines.append(f"💳  Card       {card}")
+    lines += [
+        "",
+        "1️⃣  Send the money to the card above.",
+        "2️⃣  Reply here with a 📸 photo of your receipt.",
+        "",
+        "We'll check it and unlock it for you right away. ✨",
+    ]
     return "\n".join(lines)
 
 
@@ -153,7 +159,7 @@ def process_update(update):
         ) or auth.full_name
         auth.verified = True
         auth.save(update_fields=["phone", "full_name", "verified"])
-        send_message(chat_id, "✓ Verified! Head back to the website — you're being logged in.",
+        send_message(chat_id, "✅  You're verified!\nHead back to the website — you're being logged in. 🚀",
                      reply_markup=REMOVE_KEYBOARD)
         return
 
@@ -166,11 +172,11 @@ def process_update(update):
             return
         auth.telegram_id = tg_id
         auth.save(update_fields=["telegram_id"])
-        send_message(chat_id, "Tap the button below to verify your phone number.",
+        send_message(chat_id, "👋  Welcome to Wunderkind IELTS!\nTap the button below to verify your number — one tap, no codes.",
                      reply_markup=CONTACT_KEYBOARD)
         return
 
-    send_message(chat_id, "Open the website and tap “Continue with Telegram” to verify your number.")
+    send_message(chat_id, "👋  Open the website and tap “Continue with Telegram” to get started.")
 
 
 # ---------------------------------------------------------------------------
@@ -195,15 +201,18 @@ def _handle_payment_receipt(tg_id, chat_id, photos):
     pr.receipt_file_id = file_id
     pr.status = PaymentRequest.Status.REVIEW
     pr.save(update_fields=["receipt_file_id", "status"])
-    send_message(chat_id, "✅ Got your receipt — we're checking it now. You'll get a message the moment it's approved.")
+    send_message(chat_id, "✅  Got your receipt!\nWe're checking it now — you'll hear from us the moment it's approved. 🙌")
 
     admin_chat = getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "")
     if not admin_chat:
         return
     caption = (
-        f"💳 Pro payment — {student.full_name}\n"
-        f"{student.contact or ''}\n"
-        f"Amount: {pr.amount or '—'}"
+        f"💳  New payment · {pr.get_purpose_display()}\n"
+        "━━━━━━━━━━━━━━\n"
+        f"👤  {student.full_name}\n"
+        f"📞  {student.contact or '—'}\n"
+        f"🎯  {pr.label}\n"
+        f"💵  {pr.amount or '—'}"
     )
     keyboard = {"inline_keyboard": [[
         {"text": "✅ Approve", "callback_data": f"pay:ok:{pr.id}"},
@@ -253,22 +262,17 @@ def _handle_payment_callback(callback):
         pr.status = PaymentRequest.Status.APPROVED
         pr.decided_at = timezone.now()
         pr.save(update_fields=["status", "decided_at"])
-        if pr.purpose == PaymentRequest.Purpose.PRO and not student.is_pro:
-            student.is_pro = True
-            student.pro_since = timezone.now()
-            student.save(update_fields=["is_pro", "pro_since"])
+        pr.grant()
         answer_callback_query(cq_id, "Approved ✓")
         if student.telegram_id:
-            base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
-            link = f"\n{base}/my/" if base else ""
-            send_message(student.telegram_id, f"🎉 You're Pro! Unlimited mocks and drills are unlocked.{link}")
+            send_message(student.telegram_id, pr.student_notice())
     else:
         pr.status = PaymentRequest.Status.REJECTED
         pr.decided_at = timezone.now()
         pr.save(update_fields=["status", "decided_at"])
         answer_callback_query(cq_id, "Rejected")
         if student.telegram_id:
-            send_message(student.telegram_id, "We couldn't confirm your payment yet. Please re-check and send the receipt again, or message us.")
+            send_message(student.telegram_id, "😕 We couldn't confirm your payment yet.\nPlease double-check and send the receipt again, or message us.")
 
     # Strip the buttons so it can't be actioned twice.
     try:

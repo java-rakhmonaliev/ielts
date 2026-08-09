@@ -74,6 +74,7 @@ def landing(request):
     # (env var now; a config model later).
     return render(request, "portal/landing.html", {
         "pro_price": getattr(settings, "PRO_PRICE", ""),
+        "mock_price": getattr(settings, "MOCK_PRICE", ""),
     })
 
 
@@ -222,9 +223,9 @@ def dashboard(request):
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
             continue
-        # Free tier: the first mock is free (until they've started any). Pro and
-        # explicit enrollments unlock the rest.
-        unlocked = student.is_pro or mock.id in enrolled_ids or not has_any_session
+        # The first mock is free; after that each online mock is bought on its
+        # own (Pro is practice-only and does not unlock mocks).
+        unlocked = mock.id in enrolled_ids or not has_any_session
         (to_sit if unlocked else locked).append(mock)
 
     return _no_store(render(request, "portal/dashboard.html", {
@@ -234,17 +235,16 @@ def dashboard(request):
         "done": done,
         "locked": locked,
         "is_pro": student.is_pro,
-        "first_is_free": not has_any_session and not student.is_pro,
+        "first_is_free": not has_any_session,
         "pro_price": getattr(settings, "PRO_PRICE", ""),
-        "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
+        "mock_price": getattr(settings, "MOCK_PRICE", ""),
     }))
 
 
 def _can_start(student, mock):
-    """Whether the student may begin this mock: Pro, explicitly enrolled, already
-    started it, or it's their first (free) mock."""
-    if student.is_pro:
-        return True
+    """Whether the student may begin this mock: bought (enrolled), already
+    started it, or it's their first (free) mock. Pro is practice-only and does
+    NOT unlock mocks."""
     if Enrollment.objects.filter(student=student, mock_exam=mock).exists():
         return True
     if ExamSession.objects.filter(student=student, mock_exam=mock).exists():
@@ -277,45 +277,70 @@ def start_mock(request, mock_id):
     return redirect("exams:listening", session_id=session.id)
 
 
+# ---------------------------------------------------------------------------
+# Bot-confirmed payments: Pro (unlimited practice), a single online mock, and a
+# CD Offline seat. Each opens a PaymentRequest and DMs the card + amount; the
+# student replies with a receipt, an admin approves it. See services/telegram.py.
+# ---------------------------------------------------------------------------
+def _open_payment(student, purpose, amount, label, mock_exam=None, offline_booking=None):
+    """Open (or reuse) a pending payment and DM the student the card + amount.
+    Returns True if we could message them (bot configured + they have Telegram)."""
+    tg_id = student.telegram_id
+    if not (getattr(settings, "TELEGRAM_BOT_TOKEN", "") and tg_id):
+        return False
+    qs = student.payment_requests.filter(
+        purpose=purpose, status__in=[PaymentRequest.Status.AWAITING, PaymentRequest.Status.REVIEW])
+    if mock_exam is not None:
+        qs = qs.filter(mock_exam=mock_exam)
+    if offline_booking is not None:
+        qs = qs.filter(offline_booking=offline_booking)
+    pr = qs.first()
+    if pr is None:
+        PaymentRequest.objects.create(
+            student=student, purpose=purpose, amount=amount,
+            mock_exam=mock_exam, offline_booking=offline_booking)
+    elif pr.amount != amount:
+        pr.amount = amount
+        pr.save(update_fields=["amount"])
+    card = getattr(settings, "PAYMENT_CARD", "")
+    tg.notify_async([(tg_id, tg.payment_instructions_text(label, amount, card))])
+    return True
+
+
+def _pay_pending(request, amount, can_dm):
+    return render(request, "portal/pay_pending.html", {
+        "amount": amount,
+        "card": getattr(settings, "PAYMENT_CARD", ""),
+        "can_dm": can_dm,
+        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
+    })
+
+
 @login_required
 @require_http_methods(["POST"])
 def start_pro_payment(request):
-    """Kick off the bot-confirmed Pro upgrade: open (or reuse) a pending payment
-    and DM the student the amount + card on Telegram. They reply with a receipt
-    photo; an admin approves it (see services/telegram.py)."""
     student = _student_for(request)
     if student is None:
         return redirect("admin:index")
     if student.is_pro:
-        return redirect("exams:dashboard")
-
+        return redirect("exams:practice_catalog")
     amount = getattr(settings, "PRO_PRICE", "")
-    card = getattr(settings, "PAYMENT_CARD", "")
-    tg_id = student.telegram_id
-    can_dm = bool(getattr(settings, "TELEGRAM_BOT_TOKEN", "") and tg_id)
+    sent = _open_payment(student, PaymentRequest.Purpose.PRO, amount, "Pro — unlimited practice")
+    return _pay_pending(request, amount, sent)
 
-    ctx = {
-        "amount": amount, "card": card, "can_dm": can_dm,
-        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
-    }
-    if not can_dm:
-        return render(request, "portal/pay_pending.html", ctx)
 
-    pr = (
-        student.payment_requests
-        .filter(purpose=PaymentRequest.Purpose.PRO,
-                status__in=[PaymentRequest.Status.AWAITING, PaymentRequest.Status.REVIEW])
-        .first()
-    )
-    if pr is None:
-        pr = PaymentRequest.objects.create(
-            student=student, purpose=PaymentRequest.Purpose.PRO, amount=amount)
-    elif pr.amount != amount:
-        pr.amount = amount
-        pr.save(update_fields=["amount"])
-
-    tg.notify_async([(tg_id, tg.pro_instructions_text(amount, card))])
-    return render(request, "portal/pay_pending.html", ctx)
+@login_required
+@require_http_methods(["POST"])
+def start_mock_payment(request, mock_id):
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    mock = get_object_or_404(MockExam, pk=mock_id, is_active=True)
+    if _can_start(student, mock):
+        return redirect("exams:dashboard")   # already free/bought
+    amount = getattr(settings, "MOCK_PRICE", "")
+    sent = _open_payment(student, PaymentRequest.Purpose.MOCK, amount, mock.title, mock_exam=mock)
+    return _pay_pending(request, amount, sent)
 
 
 @login_required
@@ -366,8 +391,11 @@ def offline_book(request, exam_id):
         elif slots and slot is None:
             error = "Please pick a Speaking time."
         else:
+            # Hold the seat as unconfirmed, then take payment — the seat is only
+            # confirmed once the receipt is approved (booking.confirmed).
             booking = OfflineBooking.objects.create(exam=exam, student=student, speaking_slot=slot)
-            _notify_offline_booking(booking)
+            _open_payment(student, PaymentRequest.Purpose.OFFLINE, exam.price or "",
+                          exam.venue, offline_booking=booking)
             return redirect("exams:offline_booked", booking_id=booking.id)
 
     return render(request, "portal/offline_book.html", {
@@ -385,25 +413,11 @@ def offline_booked(request, booking_id):
         OfflineBooking.objects.select_related("exam", "speaking_slot"),
         pk=booking_id, student=student,
     )
-    return render(request, "portal/offline_booked.html", {"booking": booking})
-
-
-def _notify_offline_booking(booking):
-    """Confirm the seat to the student on Telegram, and ping the admin chat if one
-    is configured. Best-effort, off the request thread."""
-    if not getattr(settings, "TELEGRAM_BOT_TOKEN", ""):
-        return
-    exam = booking.exam
-    when = f"{exam.date:%a %d %b %Y} at {exam.start_time:%H:%M}"
-    items = []
-    tg_id = getattr(booking.student, "telegram_id", None)
-    if tg_id:
-        items.append((tg_id, f"✅ Booked: {exam.venue}\n🗓 {when}\n🪪 Bring your passport, arrive 15 min early."))
-    admin_chat = getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "")
-    if admin_chat:
-        spk = f"\nSpeaking: {booking.speaking_slot.starts_at:%d %b %H:%M}" if booking.speaking_slot else ""
-        items.append((admin_chat, f"🆕 CD Offline booking\n{booking.student.full_name} · {booking.student.contact or ''}\n{exam.venue}\n{when}{spk}"))
-    tg.notify_async(items)
+    return render(request, "portal/offline_booked.html", {
+        "booking": booking,
+        "card": getattr(settings, "PAYMENT_CARD", ""),
+        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
+    })
 
 
 @login_required

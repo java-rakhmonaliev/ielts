@@ -20,8 +20,9 @@ urlpatterns = [
     path("my/", portal.dashboard, name="dashboard"),
     path("my/profile/", portal.profile, name="profile"),
     path("my/speaking/", portal.speaking, name="speaking"),
-    # Bot-confirmed Pro upgrade (manual card payment, no gateway).
+    # Bot-confirmed payments (manual card payment, no gateway).
     path("my/pro/pay/", portal.start_pro_payment, name="start_pro_payment"),
+    path("my/mock/<int:mock_id>/pay/", portal.start_mock_payment, name="start_mock_payment"),
     # CD Offline — supervised exam at the centre: choose a venue + time, book.
     path("offline/", portal.offline_list, name="offline"),
     path("offline/<int:exam_id>/book/", portal.offline_book, name="offline_book"),

@@ -1213,7 +1213,7 @@ class FreemiumTests(TestCase):
         self._student()
         self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
         r = self.client.get(reverse("exams:dashboard"), HTTP_HOST="localhost")
-        self.assertContains(r, "Unlock with Pro")
+        self.assertContains(r, "More mocks")   # locked -> buy per mock
 
     def test_free_student_cannot_start_a_second_mock(self):
         student = self._student()
@@ -1222,11 +1222,13 @@ class FreemiumTests(TestCase):
         self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
         self.assertFalse(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
 
-    def test_pro_student_can_start_any_mock(self):
+    def test_pro_does_not_unlock_a_second_mock(self):
+        # Pro is practice-only now — it must NOT let a student start a 2nd mock.
         student = self._student(pro=True, tg=900002)
         self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
-        self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
-        self.assertTrue(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
+        r = self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
+        self.assertFalse(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
 
     def test_enrollment_unlocks_a_second_mock_for_a_free_student(self):
         student = self._student(tg=900003)
@@ -1328,6 +1330,50 @@ class PaymentFlowTests(TestCase):
         pr.refresh_from_db(); student.refresh_from_db()
         self.assertEqual(pr.status, PaymentRequest.Status.REVIEW)   # untouched
         self.assertFalse(student.is_pro)
+
+    def _mock(self, title="M"):
+        lt = ListeningTest.objects.create(title="L", password="p", extracted_data=L_DATA)
+        rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
+        wp = WritingPrompt.objects.create(title="W", task1_question="q", task2_question="q")
+        return MockExam.objects.create(
+            title=title, published=True, listening_test=lt, reading_test=rt, writing_prompt=wp)
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", TELEGRAM_ADMIN_CHAT_ID="555", MOCK_PRICE="50 000")
+    def test_mock_payment_approval_enrolls_the_student(self):
+        from exams.models import Enrollment, PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(tg=900010)
+        mock = self._mock("Bought")
+        # Used the free mock elsewhere, so `mock` is locked and needs paying for.
+        ExamSession.objects.create(student=student, mock_exam=self._mock("Free one"))
+        with patch.object(tg, "notify_async"):
+            self.client.post(reverse("exams:start_mock_payment", args=[mock.id]), HTTP_HOST="localhost")
+        pr = PaymentRequest.objects.get(student=student, mock_exam=mock)
+        self.assertEqual(pr.purpose, PaymentRequest.Purpose.MOCK)
+        with patch.object(tg, "_call"):
+            tg.process_update({"callback_query": {
+                "id": "c", "data": f"pay:ok:{pr.id}",
+                "from": {"id": 555}, "message": {"chat": {"id": 555}, "message_id": 1}}})
+        self.assertTrue(Enrollment.objects.filter(student=student, mock_exam=mock).exists())
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", TELEGRAM_ADMIN_CHAT_ID="555")
+    def test_offline_payment_approval_confirms_booking(self):
+        from datetime import date, time, timedelta
+        from exams.models import OfflineBooking, OfflineExam, PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(tg=900011)
+        exam = OfflineExam.objects.create(
+            venue="V", date=date.today() + timedelta(days=3), start_time=time(10, 0), price="UZS 150,000")
+        booking = OfflineBooking.objects.create(exam=exam, student=student)
+        pr = PaymentRequest.objects.create(
+            student=student, purpose=PaymentRequest.Purpose.OFFLINE, offline_booking=booking,
+            amount="UZS 150,000", status=PaymentRequest.Status.REVIEW)
+        with patch.object(tg, "_call"):
+            tg.process_update({"callback_query": {
+                "id": "c", "data": f"pay:ok:{pr.id}",
+                "from": {"id": 555}, "message": {"chat": {"id": 555}, "message_id": 1}}})
+        booking.refresh_from_db()
+        self.assertTrue(booking.confirmed)
 
 
 class SpeakingBookingTests(TestCase):
@@ -1477,15 +1523,16 @@ class PortalPracticeTests(TestCase):
         self.assertContains(r, "agree to the terms")
         self.assertFalse(OfflineBooking.objects.filter(exam=exam, student=student).exists())
 
-        # Agree + pick a speaking slot -> booked, redirected to confirmation.
+        # Agree + pick a speaking slot -> a reservation held, pending payment.
         r = self.client.post(reverse("exams:offline_book", args=[exam.id]),
                              {"agree": "1", "speaking_slot": slot.id}, HTTP_HOST="localhost")
         booking = OfflineBooking.objects.get(exam=exam, student=student)
         self.assertEqual(booking.speaking_slot_id, slot.id)
+        self.assertFalse(booking.confirmed)   # only confirmed once payment is approved
         self.assertRedirects(r, reverse("exams:offline_booked", args=[booking.id]),
                              fetch_redirect_response=False)
         page = self.client.get(reverse("exams:offline_booked", args=[booking.id]), HTTP_HOST="localhost")
-        self.assertContains(page, "booked")
+        self.assertContains(page, "pay to confirm")
         self.assertContains(page, "Chilonzor Branch")
 
     def test_listening_take_scores_and_shows_result(self):

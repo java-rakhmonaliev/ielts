@@ -93,9 +93,10 @@ LOGIN_URL = "exams:login"
 LOGIN_REDIRECT_URL = "exams:dashboard"
 LOGOUT_REDIRECT_URL = "exams:login"
 
-# Platform Pro price, shown on the landing page. Kept in config (env) so it can
-# change without a code deploy; blank shows a placeholder.
-PRO_PRICE = env("PRO_PRICE", default="")
+# Pricing (env so it changes without a deploy). Pro unlocks unlimited *practice*;
+# each online *mock* is bought on its own (the first mock is free).
+PRO_PRICE = env("PRO_PRICE", default="100 000 UZS")
+MOCK_PRICE = env("MOCK_PRICE", default="50 000 UZS")
 # Where the "Upgrade to Pro" button sends a student (e.g. your Telegram admin
 # link, https://t.me/yourusername). Blank hides the link and just shows how.
 PRO_UPGRADE_URL = env("PRO_UPGRADE_URL", default="")

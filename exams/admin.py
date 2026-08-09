@@ -833,26 +833,22 @@ class PaymentRequestAdmin(admin.ModelAdmin):
     list_filter = ("status", "purpose")
     search_fields = ("student__full_name", "student__contact")
     autocomplete_fields = ("student",)
+    raw_id_fields = ("mock_exam", "offline_booking")
     actions = ("approve_payments", "reject_payments")
 
-    @admin.action(description="Approve — grant Pro & notify")
+    @admin.action(description="Approve — grant & notify")
     def approve_payments(self, request, queryset):
         from django.utils import timezone
         n = 0
-        for pr in queryset.exclude(status=PaymentRequest.Status.APPROVED).select_related("student"):
+        for pr in queryset.exclude(status=PaymentRequest.Status.APPROVED).select_related(
+                "student", "mock_exam", "offline_booking__exam"):
             pr.status = PaymentRequest.Status.APPROVED
             pr.decided_at = timezone.now()
             pr.save(update_fields=["status", "decided_at"])
-            s = pr.student
-            if pr.purpose == PaymentRequest.Purpose.PRO and not s.is_pro:
-                s.is_pro = True
-                s.pro_since = timezone.now()
-                s.save(update_fields=["is_pro", "pro_since"])
-            if getattr(settings, "TELEGRAM_BOT_TOKEN", "") and s.telegram_id:
+            pr.grant()
+            if getattr(settings, "TELEGRAM_BOT_TOKEN", "") and pr.student.telegram_id:
                 from .services import telegram as tg
-                base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
-                link = f"\n{base}/my/" if base else ""
-                tg.notify_async([(s.telegram_id, f"🎉 You're Pro! Unlimited mocks and drills are unlocked.{link}")])
+                tg.notify_async([(pr.student.telegram_id, pr.student_notice())])
             n += 1
         self.message_user(request, f"Approved {n} payment(s).")
 

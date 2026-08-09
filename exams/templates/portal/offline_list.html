@@ -55,7 +55,10 @@
             <div><div class="ox-venue">{{ b.exam.venue }}</div></div>
             <div class="ox-time"><div class="t">{{ b.exam.start_time|time:"g:i A" }}</div><div class="dt">{{ b.exam.date|date:"j F, Y" }}</div></div>
           </div>
-          <div class="ox-foot"><span class="ox-booked"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Booked — view details</span></div>
+          <div class="ox-foot">
+            {% if b.confirmed %}<span class="ox-booked"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Confirmed — view details</span>
+            {% else %}<span class="ox-seats" style="color:var(--yellow);">⏳ Awaiting payment — tap to pay</span>{% endif %}
+          </div>
         </div>
       </a>
       {% endfor %}

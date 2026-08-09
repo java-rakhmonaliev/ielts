@@ -88,30 +88,22 @@
 
   {% if locked %}
   <section class="pf-block2">
-    <div class="pf-label">Unlock with Pro</div>
+    <div class="pf-label">More mocks</div>
     <div style="margin-top:14px;">
     {% for mock in locked %}
-      <div class="pf-tile" style="opacity:.7;">
-        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+      <div class="pf-tile">
+        <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></span>
         <div class="pf-tile-body">
           <div class="pf-tile-title">{{ mock.title }}</div>
-          <div class="pf-tile-meta">Locked — included with Pro</div>
+          <div class="pf-tile-meta">Full mock · {% if mock_price %}{{ mock_price }}{% else %}pay to unlock{% endif %}</div>
         </div>
-        <span class="pf-tag pf-tag--wait">🔒 Pro</span>
+        <form method="post" action="{% url 'exams:start_mock_payment' mock.id %}">{% csrf_token %}
+          <button class="pf-btn pf-btn--gold" type="submit">Buy{% if mock_price %} · {{ mock_price }}{% endif %}</button>
+        </form>
       </div>
     {% endfor %}
     </div>
-    <div class="pf-cta" style="margin:22px 0 0;padding:28px 24px;">
-      <h2 class="pf-title" style="font-size:26px;">Go Pro — unlimited mocks &amp; drills</h2>
-      <p class="pf-lead pf-center" style="margin-top:8px;">
-        {% if pro_price %}{{ pro_price }} / month.{% endif %} AI Writing feedback on everything, plus every new test.
-      </p>
-      <div class="pf-hero-actions">
-        <form method="post" action="{% url 'exams:start_pro_payment' %}">{% csrf_token %}
-          <button class="pf-btn pf-btn--gold pf-btn--lg" type="submit">Upgrade to Pro</button>
-        </form>
-      </div>
-    </div>
+    <p class="pf-page-sub" style="margin-top:12px;">Your first mock is free. Each additional online mock is bought on its own — you pay by card and confirm on Telegram.</p>
   </section>
   {% endif %}
 
