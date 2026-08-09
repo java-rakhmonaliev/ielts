@@ -581,6 +581,9 @@ def result(request, session_id):
     rr = getattr(session, "reading_result", None)
     wr = getattr(session, "writing_result", None)
 
+    # Self-serve online mocks have no Speaking (that's a booked, graded session).
+    is_self_serve = session.sitting_id is None
+
     # Each skill carries its own detail: Listening/Reading -> answer sheet;
     # Writing -> band + AI evaluation & feedback; Speaking -> band only. Shown
     # only when the skill's tab is opened (see the template).
@@ -598,20 +601,31 @@ def result(request, session_id):
         {
             "key": "writing", "name": "Writing", "band": fmt(session.writing_band),
             "kind": "writing",
+            # AI marking runs in the background; on an instant self-serve result
+            # the band may not be in yet — tell the student it's still assessing.
+            "pending": session.writing_band is None,
             "feedback": (wr.ai_feedback if wr else "") or "",
             "task1_band": fmt(wr.task1_band) if wr else "—",
             "task2_band": fmt(wr.task2_band) if wr else "—",
             "task1_text": wr.task1_text if wr else "",
             "task2_text": wr.task2_text if wr else "",
         },
-        {
+    ]
+    if not is_self_serve:
+        skills.append({
             "key": "speaking", "name": "Speaking",
             "band": fmt(float(session.speaking_band)) if session.speaking_band is not None else "—",
             "kind": "band",
-        },
-    ]
+        })
+
+    present = [session.listening_band, session.reading_band, session.writing_band]
+    if not is_self_serve:
+        present.append(session.speaking_band)
+
     return render(request, "portal/result.html", {
         "session": session,
         "skills": skills,
-        "overall": fmt(session.overall_band),
+        "overall": fmt(bands.overall_present(present)),
+        # The result auto-refreshes while the AI is still marking Writing.
+        "writing_pending": bool(wr) and session.writing_band is None,
     })

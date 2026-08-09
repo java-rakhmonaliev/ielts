@@ -12,8 +12,8 @@
   .rz-overall .lab { font-family: var(--font-ui); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .rz-overall .val { font-family: var(--font-display); font-size: 44px; color: var(--yellow); line-height: 1; }
 
-  .rz-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-top: 30px; }
-  .rz-tab { text-align: center; padding: 18px 10px; border-radius: 16px; border: 1px solid var(--hairline); background: var(--black-mid); cursor: pointer; transition: border-color .18s, transform .18s, background .18s; }
+  .rz-tabs { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .rz-tab { flex: 1 1 140px; text-align: center; padding: 18px 10px; border-radius: 16px; border: 1px solid var(--hairline); background: var(--black-mid); cursor: pointer; transition: border-color .18s, transform .18s, background .18s; }
   .rz-tab:hover { transform: translateY(-2px); border-color: var(--border); }
   .rz-tab.on { border-color: var(--yellow); background: rgba(245,200,0,.08); }
   .rz-tab .n { font-family: var(--font-ui); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -41,6 +41,8 @@
   .rz-taskbands { display:flex; gap:10px; margin-bottom:14px; }
   .rz-taskbands span { font-size:13px; color:var(--muted); background:var(--black-mid); border:1px solid var(--hairline); padding:6px 12px; border-radius:999px; }
   .rz-note { color: var(--muted); font-size: 14px; }
+  .rz-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--hairline); border-top-color: var(--yellow); animation: rzspin .8s linear infinite; flex: none; }
+  @keyframes rzspin { to { transform: rotate(360deg); } }
 </style>
 {% endblock %}
 
@@ -90,8 +92,15 @@
       {% else %}<p class="rz-note">No answer sheet available.</p>{% endif %}
 
     {% elif s.kind == "writing" %}
+      {% if s.pending %}
+        <div class="rz-fb" style="display:flex;align-items:center;gap:12px;">
+          <span class="rz-spin" aria-hidden="true"></span>
+          Your Writing is being assessed by AI right now — this page will update in a moment. Refresh in a minute to see your band and feedback.
+        </div>
+      {% else %}
       <div class="rz-taskbands"><span>Task 1: {{ s.task1_band }}</span><span>Task 2: {{ s.task2_band }}</span></div>
       {% if s.feedback %}<div class="rz-fb">{{ s.feedback }}</div>{% else %}<p class="rz-note">Your writing was marked — no written feedback was recorded.</p>{% endif %}
+      {% endif %}
       <details class="rz-essay"><summary>Your Task 1</summary><div class="body">{{ s.task1_text|default:"(no response)" }}</div></details>
       <details class="rz-essay"><summary>Your Task 2</summary><div class="body">{{ s.task2_text|default:"(no response)" }}</div></details>
 
@@ -102,7 +111,7 @@
   {% endfor %}
 
   <p class="pf-page-sub" style="font-size:12.5px;margin-top:20px;">
-    Bands are on the IELTS 0–9 scale; the overall is the average of the four skills. A mock result for practice, not an official IELTS score.
+    Bands are on the IELTS 0–9 scale; the overall is the average of the skills you sat. A mock result for practice, not an official IELTS score.
   </p>
 </div>
 
@@ -124,5 +133,9 @@
     });
   });
 })();
+{% if writing_pending %}
+// AI Writing marking runs in the background — quietly reload until the band lands.
+setTimeout(function () { window.location.reload(); }, 12000);
+{% endif %}
 </script>
 {% endblock %}

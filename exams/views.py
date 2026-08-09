@@ -256,7 +256,14 @@ def _submit_writing(session, payload):
     )
     session.status = ExamSession.Status.COMPLETED
     session.completed_at = timezone.now()
-    session.save(update_fields=["status", "completed_at"])
+    fields = ["status", "completed_at"]
+    # Self-serve online mocks (no supervised sitting) score themselves and show
+    # results immediately — there's no instructor to press Publish. Supervised
+    # sittings still wait for the instructor (Speaking is added by hand there).
+    if session.sitting_id is None:
+        session.results_published = True
+        fields.append("results_published")
+    session.save(update_fields=fields)
 
     # Kick off the AI Writing assessment automatically (in the background, so the
     # student's submission isn't held up) — it's ready for the examiner by the

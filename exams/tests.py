@@ -1447,6 +1447,34 @@ class WritingAITests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(mock_async.called)   # assessment kicked off automatically
 
+    def test_self_serve_mock_publishes_results_immediately_without_speaking(self):
+        # A self-serve online mock (session has no supervised sitting) scores
+        # itself and shows results at once — no instructor Publish, no Speaking.
+        self.assertIsNone(self.session.sitting_id)
+        ListeningResult.objects.create(session=self.session, score=30, answers={})
+        ReadingResult.objects.create(session=self.session, score=30, answers={})
+        s = self.client.session
+        s["exam_session_id"] = self.session.id
+        s.save()
+        r = self.client.post(
+            reverse("exams:submit", args=["writing"]),
+            data=json.dumps({"session_id": self.session.id, "task1_text": "x", "task2_text": "y"}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
+        self.assertEqual(r.status_code, 200)
+        self.session.refresh_from_db()
+        self.assertTrue(self.session.results_published)   # instant, no Publish step
+
+        user = get_user_model().objects.create_user(username="selfserve", is_active=True)
+        user.set_unusable_password(); user.save()
+        self.student.user = user; self.student.save(update_fields=["user"])
+        self.client.force_login(user)
+        page = self.client.get(reverse("exams:result", args=[self.session.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "Overall Band Score")
+        self.assertContains(page, 'data-skill="listening"')
+        self.assertNotContains(page, 'data-skill="speaking"')   # no Speaking tab
+        self.assertNotContains(page, 'id="panel-speaking"')
+
     def test_examiner_can_accept_the_ai_bands(self):
         from exams.services import writing_ai
         with patch.object(writing_ai, "_call_model", return_value=self.FAKE):

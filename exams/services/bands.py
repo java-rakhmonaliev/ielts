@@ -79,6 +79,18 @@ def overall_band(listening, reading, writing, speaking):
     return round_half_band(sum(float(s) for s in skills) / 4)
 
 
+def overall_present(values):
+    """Mean of just the skill bands that are present, IELTS-rounded.
+
+    Used by self-serve online mocks, which have no Speaking — the overall is
+    the average of the three skills actually sat (Listening/Reading/Writing).
+    """
+    present = [float(v) for v in values if v is not None]
+    if not present:
+        return None
+    return round_half_band(sum(present) / len(present))
+
+
 def fmt(band):
     """Bands always read as one decimal place ('7.0', not '7')."""
     if band is None:
