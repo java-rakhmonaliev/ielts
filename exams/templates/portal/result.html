@@ -34,10 +34,10 @@
   .rz-num { width: 42px; color: var(--muted); }
   .rz-mark { width: 26px; text-align: center; font-weight: 700; }
   .rz-correct .rz-mark { color: #6ee7a8; } .rz-wrong .rz-mark, .rz-blank .rz-mark { color: #ff9d94; } .rz-partial .rz-mark { color: var(--yellow); }
-  .rz-fb { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: 16px; padding: 20px; line-height: 1.6; white-space: pre-wrap; color: rgba(250,250,245,.9); }
+  .rz-fb { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: 16px; padding: 20px; line-height: 1.6; white-space: pre-wrap; color: rgba(var(--ink),.9); }
   .rz-essay { margin-top: 14px; }
   .rz-essay summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
-  .rz-essay .body { white-space: pre-wrap; color: rgba(250,250,245,.8); margin-top: 10px; line-height: 1.6; }
+  .rz-essay .body { white-space: pre-wrap; color: rgba(var(--ink),.8); margin-top: 10px; line-height: 1.6; }
   .rz-taskbands { display:flex; gap:10px; margin-bottom:14px; }
   .rz-taskbands span { font-size:13px; color:var(--muted); background:var(--black-mid); border:1px solid var(--hairline); padding:6px 12px; border-radius:999px; }
   .rz-note { color: var(--muted); font-size: 14px; }
@@ -54,7 +54,7 @@
     <div class="rz-eyebrow">Test Report Form</div>
     <div class="rz-title">{{ session.mock_exam.title }}</div>
     <div class="rz-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
-    <div class="rz-overall"><span class="lab">Overall Band Score</span><span class="val">{{ overall }}</span></div>
+    <div class="rz-overall"><span class="lab">Overall Band Score</span><span class="val" data-countup="{{ overall }}">{{ overall }}</span></div>
   </div>
 
   <div class="rz-tabs">

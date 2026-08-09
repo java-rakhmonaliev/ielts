@@ -1,0 +1,33 @@
+{% comment %}One skill's list of practice tests. Vars: label, skill, items, writing (bool).{% endcomment %}
+<section class="pf-block2">
+  <div class="pf-label">{{ label }}</div>
+  <div style="margin-top:14px;">
+  {% for it in items %}
+    <div class="pf-tile"{% if it.state == 'locked' %} style="opacity:.7;"{% endif %}>
+      <span class="pf-tile-ico">
+        {% if it.state == 'locked' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        {% endif %}
+      </span>
+      <div class="pf-tile-body">
+        <div class="pf-tile-title">{{ it.test.title }}</div>
+        <div class="pf-tile-meta">{{ label }}{% if it.state == 'done' %} · scored{% elif it.state == 'locked' %} · Pro{% endif %}</div>
+      </div>
+      {% if it.state == 'done' %}
+        <a class="pf-btn pf-btn--ghost" href="{% url 'exams:practice_result' it.attempt.id %}">View result</a>
+      {% elif it.state == 'locked' %}
+        <span class="pf-tag pf-tag--wait">🔒 Pro</span>
+      {% else %}
+        <form method="post" action="{% if writing %}{% url 'exams:practice_writing_start' it.test.id %}{% else %}{% url 'exams:practice_start' skill it.test.id %}{% endif %}">
+          {% csrf_token %}
+          <button class="pf-btn pf-btn--gold" type="submit">{% if it.state == 'resume' %}Resume{% else %}Start{% endif %}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <div class="pf-tile" style="opacity:.6;"><div class="pf-tile-body"><div class="pf-tile-meta">No {{ label|lower }} tests yet.</div></div></div>
+  {% endfor %}
+  </div>
+</section>

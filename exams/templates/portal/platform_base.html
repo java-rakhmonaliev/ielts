@@ -3,9 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+// Apply the saved theme before first paint so there's no dark→light flash.
+(function () { try { var t = localStorage.getItem("wk-theme");
+  if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+</script>
 <title>{% block title %}Wunderkind — IELTS Platform{% endblock %}</title>
 <meta name="description" content="{% block meta_desc %}Sit a full IELTS mock — Listening, Reading and Writing, scored by AI. Your first mock is free.{% endblock %}">
-<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=5">
+<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=6">
 <link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
 {% block extra_head %}{% endblock %}
 </head>
@@ -17,6 +22,10 @@
     <span class="pf-brand-text">WUNDERKIND<span>IELTS PLATFORM</span></span>
   </a>
   <div class="pf-nav-right">
+    <button class="pf-theme" id="pf-theme" type="button" aria-label="Toggle light / dark" title="Toggle light / dark">
+      <svg class="pf-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>
+      <svg class="pf-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
     {% if request.user.is_authenticated %}
       {% with v=request.resolver_match.view_name %}
       <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">My tests</a>
@@ -41,5 +50,6 @@
   <span>© Wunderkind LC · IELTS Platform</span>
   <span>Fergana, Uzbekistan</span>
 </footer>
+<script src="{% static 'exam/platform.js' %}?v=6" defer></script>
 </body>
 </html>

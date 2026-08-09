@@ -17,12 +17,51 @@
   --border: rgba(245, 200, 0, 0.16);
   --hairline: rgba(250, 250, 245, 0.10);
   --red: #E63B2E;
+  /* RGB triple for body text, so rgba(var(--ink), .x) flips with the theme */
+  --ink: 250, 250, 245;
+  --input-bg: #0f0f0e;
+  --nav-bg: rgba(13, 13, 13, 0.78);
+  --grain-opacity: 0.5;
   --font-display: 'Bebas Neue', sans-serif;
   --font-body: 'Montserrat', sans-serif;
   --font-ui: 'Inter', sans-serif;
   --radius: 6px;
   --radius-lg: 16px;
   --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Light mode — warm paper canvas, same gold accent. Opt-in via the nav toggle
+   (data-theme="light" on <html>), or the OS preference when the visitor hasn't
+   chosen. Kept token-only so every component flips without per-rule edits. */
+:root[data-theme="light"] {
+  --yellow-glow: rgba(245, 200, 0, 0.26);
+  --black: #F4F1E9;
+  --black-mid: #FFFFFF;
+  --black-soft: #ECE7DA;
+  --white: #1C1913;
+  --muted: #6b675e;
+  --border: rgba(199, 158, 0, 0.42);
+  --hairline: rgba(28, 25, 19, 0.12);
+  --ink: 28, 25, 19;
+  --input-bg: #FFFFFF;
+  --nav-bg: rgba(244, 241, 233, 0.82);
+  --grain-opacity: 0;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --yellow-glow: rgba(245, 200, 0, 0.26);
+    --black: #F4F1E9;
+    --black-mid: #FFFFFF;
+    --black-soft: #ECE7DA;
+    --white: #1C1913;
+    --muted: #6b675e;
+    --border: rgba(199, 158, 0, 0.42);
+    --hairline: rgba(28, 25, 19, 0.12);
+    --ink: 28, 25, 19;
+    --input-bg: #FFFFFF;
+    --nav-bg: rgba(244, 241, 233, 0.82);
+    --grain-opacity: 0;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -32,7 +71,7 @@
 
 /* film grain */
 .pf::before {
-  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: 0.5;
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: var(--grain-opacity);
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
 }
 
@@ -41,7 +80,7 @@
   position: sticky; top: 0; z-index: 1000; height: 68px;
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 clamp(18px, 5vw, 48px);
-  background: rgba(13,13,13,0.78); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  background: var(--nav-bg); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
   border-bottom: 1px solid transparent;
   border-image: linear-gradient(90deg, transparent, rgba(245,200,0,0.35), transparent) 1;
 }
@@ -51,7 +90,7 @@
 .pf-brand-text { font-family: var(--font-display); font-size: 20px; letter-spacing: 0.06em; line-height: 1; }
 .pf-brand-text span { display: block; font-family: var(--font-ui); font-size: 9.5px; font-weight: 600; letter-spacing: 0.22em; color: var(--yellow); margin-top: 3px; }
 .pf-nav-right { display: inline-flex; align-items: center; gap: 22px; }
-.pf-navlink { position: relative; font-family: var(--font-ui); font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(250,250,245,0.7); transition: color .18s var(--ease); }
+.pf-navlink { position: relative; font-family: var(--font-ui); font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(var(--ink),0.7); transition: color .18s var(--ease); }
 .pf-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -22px; height: 2px; background: var(--yellow); transform: scaleX(0); transform-origin: center; transition: transform .22s var(--ease); }
 .pf-navlink:hover { color: var(--white); }
 .pf-navlink:hover::after { transform: scaleX(.6); }
@@ -87,7 +126,7 @@
 .pf-eyebrow::before { content: ''; width: 26px; height: 1px; background: var(--yellow); }
 .pf-hero-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(52px, 10vw, 118px); line-height: 0.92; letter-spacing: 0.01em; margin: 20px 0 0; text-transform: uppercase; }
 .pf-hero-title .accent { color: var(--yellow); }
-.pf-hero-desc { font-size: clamp(16px, 2.2vw, 19px); color: rgba(250,250,245,0.72); max-width: 44ch; margin: 22px auto 0; }
+.pf-hero-desc { font-size: clamp(16px, 2.2vw, 19px); color: rgba(var(--ink),0.72); max-width: 44ch; margin: 22px auto 0; }
 .pf-hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
 .pf-hero-free { margin-top: 16px; font-family: var(--font-ui); font-size: 12.5px; letter-spacing: 0.04em; color: var(--muted); }
 
@@ -100,7 +139,7 @@
 .pf-label { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--yellow); }
 .pf-label::before { content: ''; width: 22px; height: 1px; background: var(--yellow); }
 .pf-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 5vw, 56px); line-height: 1; text-transform: uppercase; margin: 14px 0 0; }
-.pf-lead { color: rgba(250,250,245,0.66); max-width: 52ch; margin: 12px 0 0; }
+.pf-lead { color: rgba(var(--ink),0.66); max-width: 52ch; margin: 12px 0 0; }
 .pf-center { text-align: center; }
 .pf-center .pf-label, .pf-center .pf-lead,
 .pf-label.pf-center, .pf-lead.pf-center { margin-left: auto; margin-right: auto; }
@@ -145,7 +184,7 @@
 .pf-page { max-width: 860px; margin: 0 auto; padding: clamp(36px, 6vw, 68px) clamp(18px,5vw,48px) 100px; }
 .pf-page-head { margin-bottom: 30px; }
 .pf-page-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(34px, 6vw, 60px); line-height: 0.95; text-transform: uppercase; }
-.pf-page-sub { color: rgba(250,250,245,0.6); margin-top: 8px; }
+.pf-page-sub { color: rgba(var(--ink),0.6); margin-top: 8px; }
 .pf-backlink { display: inline-block; margin-bottom: 22px; color: var(--yellow); font-family: var(--font-ui); font-weight: 600; font-size: 13px; letter-spacing: .03em; }
 
 /* Auth cards */
@@ -155,7 +194,7 @@
 .pf-field { margin-top: 18px; }
 .pf-field:first-child { margin-top: 0; }
 .pf-field label { display: block; font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
-.pf-input { width: 100%; padding: 13px 15px; border-radius: var(--radius); background: #0f0f0e; border: 1px solid var(--hairline); color: var(--white); font: inherit; font-size: 15px; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.pf-input { width: 100%; padding: 13px 15px; border-radius: var(--radius); background: var(--input-bg); border: 1px solid var(--hairline); color: var(--white); font: inherit; font-size: 15px; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
 .pf-input:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(245,200,0,.16); }
 .pf-input::placeholder { color: #565650; }
 .pf-error { margin-top: 18px; padding: 12px 14px; border-radius: var(--radius); background: rgba(230,59,46,.12); border: 1px solid rgba(230,59,46,.32); color: #ff9d94; font-size: 14px; }
@@ -206,9 +245,157 @@
 .pf-btn--gold { box-shadow: 0 4px 0 #b8940a, 0 10px 30px var(--yellow-glow); }
 .pf-btn--gold:hover { transform: translateY(-1px); box-shadow: 0 5px 0 #b8940a, 0 14px 40px var(--yellow-glow); }
 .pf-btn--gold:active { transform: translateY(3px); box-shadow: 0 1px 0 #b8940a, 0 6px 16px var(--yellow-glow); }
-.pf-btn--ghost { box-shadow: 0 4px 0 rgba(250,250,245,0.06); }
+.pf-btn--ghost { box-shadow: 0 4px 0 rgba(var(--ink),0.06); }
 .pf-btn--ghost:hover { transform: translateY(-1px); }
-.pf-btn--ghost:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(250,250,245,0.06); }
+.pf-btn--ghost:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(var(--ink),0.06); }
 
 .pf-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .pf-hero-inner { position: relative; z-index: 2; }
+
+/* ════════════════════════════════════════════════════════
+   GLASS · MOTION · LIQUID — the "hyper-saturated fluid" layer.
+   Same gold-on-void palette; adds frosted glass, organic curves,
+   scroll reveals and the exploded-view assembly. Reduced-motion safe.
+   ════════════════════════════════════════════════════════ */
+
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-brd: rgba(255, 255, 255, 0.14);
+  --glass-hi: rgba(255, 255, 255, 0.22);
+  --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[data-theme="light"], :root:not([data-theme="dark"]) {
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-brd: rgba(28, 25, 19, 0.10);
+  --glass-hi: rgba(255, 255, 255, 0.7);
+}}
+:root[data-theme="light"] {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-brd: rgba(28, 25, 19, 0.10);
+  --glass-hi: rgba(255, 255, 255, 0.7);
+}
+
+/* Frosted glass utility + a bright top edge for depth */
+.pf-glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--glass-brd);
+  box-shadow: 0 24px 60px rgba(0,0,0,.28), inset 0 1px 0 var(--glass-hi);
+}
+
+/* Nav becomes a floating glass pill */
+.pf-nav { border-image: none; border-bottom: 1px solid var(--glass-brd);
+  background: var(--glass-bg); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }
+
+/* Theme toggle button */
+.pf-theme { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
+  border: 1px solid var(--glass-brd); background: var(--glass-bg); color: var(--white); cursor: pointer;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: transform .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease); }
+.pf-theme:hover { transform: translateY(-2px) rotate(-8deg); border-color: var(--yellow); color: var(--yellow); }
+.pf-theme:active { transform: scale(.92); }
+.pf-theme svg { width: 18px; height: 18px; }
+.pf-theme .pf-theme-moon { display: none; }
+:root[data-theme="light"] .pf-theme .pf-theme-sun { display: none; }
+:root[data-theme="light"] .pf-theme .pf-theme-moon { display: block; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pf-theme .pf-theme-sun { display: none; }
+  :root:not([data-theme="dark"]) .pf-theme .pf-theme-moon { display: block; } }
+
+/* Cards & tiles pick up the glass look + springy hover */
+.pf-card, .pf-tile, .pf-plan { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pf-card { transition: transform .3s var(--ease-liquid), border-color .3s var(--ease); }
+.pf-card:hover { transform: translateY(-6px) scale(1.015); border-color: var(--border); box-shadow: 0 26px 60px rgba(0,0,0,.30); }
+.pf-card-ico { transition: transform .35s var(--ease-liquid); }
+.pf-card:hover .pf-card-ico { transform: rotate(-10deg) scale(1.12); }
+.pf-tile-ico { transition: transform .35s var(--ease-liquid); }
+.pf-tile:hover { transform: translateY(-3px); }
+.pf-tile:hover .pf-tile-ico { transform: rotate(-8deg) scale(1.1); }
+.pf-chip { transition: transform .2s var(--ease-liquid), border-color .2s var(--ease); }
+.pf-chip:hover { transform: translateY(-3px) rotate(-2deg); border-color: var(--border); }
+
+/* Gold button: shine sweep + squish */
+.pf-btn--gold { position: relative; overflow: hidden; }
+.pf-btn--gold::after { content: ''; position: absolute; top: 0; left: -130%; width: 55%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg);
+  transition: left .6s var(--ease-liquid); pointer-events: none; }
+.pf-btn--gold:hover::after { left: 150%; }
+.pf-btn:active { transform: scale(.95); }
+
+/* Step numbers shimmer */
+.pf-step-n { background: linear-gradient(110deg, var(--yellow), #fff2b0, var(--yellow)); background-size: 220% auto;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: pf-shimmer 4.5s linear infinite; }
+@keyframes pf-shimmer { to { background-position: 220% center; } }
+
+/* Hero: glow pulse + a liquid gold blob bleeding behind the copy */
+.pf-hero-glow { animation: pf-glow 7s ease-in-out infinite; }
+@keyframes pf-glow { 0%,100% { opacity:.42; transform: translateX(-50%) scale(1); } 50% { opacity:.72; transform: translateX(-50%) scale(1.1); } }
+.pf-hero::after { content: ''; position: absolute; z-index: 0; width: 46vw; height: 46vw; max-width: 620px; max-height: 620px;
+  right: -8vw; bottom: -14vw; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
+  background: radial-gradient(circle at 40% 40%, var(--yellow-glow), transparent 68%); filter: blur(30px);
+  pointer-events: none; animation: pf-morph 16s ease-in-out infinite; }
+@keyframes pf-morph {
+  0%,100% { border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; transform: rotate(0deg) translateY(0); }
+  50% { border-radius: 58% 42% 60% 40% / 42% 58% 42% 58%; transform: rotate(14deg) translateY(-16px); }
+}
+
+/* Hero entrance on load */
+.pf-hero-inner > * { animation: pf-rise .85s var(--ease-liquid) both; }
+.pf-hero-inner > *:nth-child(3) { animation-delay: .05s; }
+.pf-hero-inner > *:nth-child(4) { animation-delay: .12s; }
+.pf-hero-inner > *:nth-child(5) { animation-delay: .19s; }
+.pf-hero-inner > *:nth-child(6) { animation-delay: .26s; }
+.pf-hero-inner > *:nth-child(7) { animation-delay: .33s; }
+@keyframes pf-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+
+/* Scroll reveal + stagger */
+.pf-reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s var(--ease-liquid), transform .7s var(--ease-liquid); will-change: opacity, transform; }
+.pf-reveal.in { opacity: 1; transform: none; }
+.pf-stagger > * { opacity: 0; transform: translateY(20px); transition: opacity .6s var(--ease-liquid), transform .6s var(--ease-liquid); transition-delay: calc(var(--i, 0) * 85ms); }
+.pf-stagger.in > * { opacity: 1; transform: none; }
+
+/* ── Exploded-view assembly ──────────────────────────────
+   A tall track pins a stage; scroll drives --p (0 scattered → 1
+   locked). platform.js writes each piece's transform from data-*. */
+.pf-explode { position: relative; }
+.pf-explode-track { position: relative; height: 260vh; }
+.pf-explode-stage { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; overflow: hidden; }
+.pf-explode-head { position: absolute; top: clamp(64px, 12vh, 130px); left: 0; right: 0; text-align: center; z-index: 5; padding: 0 20px; }
+.pf-explode-scene { position: relative; width: min(560px, 88vw); height: min(560px, 88vw); }
+.pf-xc { position: absolute; will-change: transform, opacity; }
+.pf-xc-core { inset: 22% 18%; }
+/* resting (locked) spots — pieces settle here at --p = 1 */
+.pf-xc[data-slot="tl"] { top: 2%;  left: 0%; }
+.pf-xc[data-slot="tr"] { top: 6%;  right: 0%; }
+.pf-xc[data-slot="ml"] { top: 44%; left: -4%; }
+.pf-xc[data-slot="mr"] { top: 40%; right: -6%; }
+.pf-xc[data-slot="bl"] { bottom: 4%; left: 6%; }
+.pf-xc[data-slot="br"] { bottom: 0%; right: 8%; }
+.pf-mock { border-radius: 28px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.pf-mock-bar { display: flex; gap: 6px; }
+.pf-mock-bar i { width: 10px; height: 10px; border-radius: 999px; background: var(--hairline); }
+.pf-mock-bar i:first-child { background: var(--yellow); }
+.pf-mock-title { font-family: var(--font-display); font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
+.pf-mock-line { height: 8px; border-radius: 999px; background: var(--hairline); }
+.pf-mock-line.w70 { width: 70%; } .pf-mock-line.w50 { width: 50%; } .pf-mock-line.w85 { width: 85%; }
+.pf-chiplet { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 16px; font-family: var(--font-ui); font-weight: 600; font-size: 13px; }
+.pf-chiplet svg { width: 16px; height: 16px; color: var(--yellow); }
+.pf-chiplet .big { font-family: var(--font-display); font-size: 26px; color: var(--yellow); line-height: 1; }
+.pf-wave { display: flex; align-items: center; gap: 3px; height: 22px; }
+.pf-wave i { width: 3px; border-radius: 2px; background: var(--yellow); animation: pf-eq 1s ease-in-out infinite; }
+@keyframes pf-eq { 0%,100% { height: 6px; } 50% { height: 20px; } }
+
+/* Glass drift float for standalone glass accents */
+.pf-float { animation: pf-floaty 6s ease-in-out infinite; }
+@keyframes pf-floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-hero-inner > *, .pf-reveal, .pf-stagger > * { animation: none !important; opacity: 1 !important; transform: none !important; transition: none !important; }
+  .pf-hero-glow, .pf-hero::after, .pf-step-n, .pf-wave i, .pf-float { animation: none !important; }
+  .pf-explode-track { height: auto; }
+  .pf-explode-stage { position: static; height: auto; padding: 40px 0; }
+  .pf-xc { position: relative !important; inset: auto !important; transform: none !important; opacity: 1 !important; margin: 8px auto; }
+}
