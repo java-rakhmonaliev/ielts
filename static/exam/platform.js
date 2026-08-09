@@ -83,8 +83,75 @@
     apply();
   }
 
+  /* ── Scroll progress bar ─────────────────────────────── */
+  function initProgress() {
+    var bar = document.createElement("div");
+    bar.className = "pf-progress";
+    document.body.appendChild(bar);
+    function upd() {
+      var h = document.documentElement;
+      var max = h.scrollHeight - h.clientHeight;
+      bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+    }
+    window.addEventListener("scroll", upd, { passive: true });
+    window.addEventListener("resize", upd);
+    upd();
+  }
+
+  /* ── Pointer tilt on glass cards ─────────────────────── */
+  function initTilt() {
+    if (reduce || (window.matchMedia && window.matchMedia("(hover: none)").matches)) return;
+    document.querySelectorAll("[data-tilt]").forEach(function (el) {
+      el.addEventListener("pointermove", function (e) {
+        var r = el.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width - 0.5;
+        var py = (e.clientY - r.top) / r.height - 0.5;
+        el.style.transform = "perspective(820px) rotateX(" + (-py * 6).toFixed(2) + "deg) rotateY(" +
+          (px * 8).toFixed(2) + "deg) translateY(-6px) scale(1.012)";
+      });
+      el.addEventListener("pointerleave", function () { el.style.transform = ""; });
+    });
+  }
+
+  /* ── One-shot confetti burst (celebration) ───────────── */
+  function burstConfetti() {
+    if (reduce) return;
+    var c = document.createElement("canvas");
+    c.className = "pf-burst";
+    document.body.appendChild(c);
+    var ctx = c.getContext("2d");
+    var W = c.width = window.innerWidth, H = c.height = window.innerHeight;
+    var colors = ["#F5C800", "#E63B2E", "#7c5cff", "#3ba1ff", "#2ec77a", "#ff8a3d"];
+    var parts = [];
+    for (var i = 0; i < 150; i++) {
+      parts.push({
+        x: W / 2 + (Math.random() - 0.5) * 120, y: H * 0.30,
+        vx: (Math.random() - 0.5) * 15, vy: -(5 + Math.random() * 11), g: 0.26,
+        a: Math.random() * 6.28, va: (Math.random() - 0.5) * 0.34,
+        l: 6 + Math.random() * 8, col: colors[(Math.random() * colors.length) | 0], life: 1,
+      });
+    }
+    var t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, W, H);
+      var alive = false;
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        p.vy += p.g; p.x += p.vx; p.y += p.vy; p.a += p.va; p.life -= 0.007;
+        if (p.life <= 0 || p.y > H + 24) continue;
+        alive = true;
+        ctx.save(); ctx.globalAlpha = Math.max(0, p.life); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.l / 2, -p.l / 4, p.l, p.l / 2); ctx.restore();
+      }
+      if (alive && t - t0 < 3800) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
+
   function ready() {
     initExplode();
+    initProgress();
+    initTilt();
+    if (document.querySelector("[data-celebrate]")) setTimeout(burstConfetti, 350);
     if (reduce || !("IntersectionObserver" in window)) { revealAll(); return; }
     initStagger();
     var io = new IntersectionObserver(function (entries) {

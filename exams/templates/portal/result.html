@@ -54,7 +54,7 @@
     <div class="rz-eyebrow">Test Report Form</div>
     <div class="rz-title">{{ session.mock_exam.title }}</div>
     <div class="rz-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
-    <div class="rz-overall"><span class="lab">Overall Band Score</span><span class="val" data-countup="{{ overall }}">{{ overall }}</span></div>
+    <div class="rz-overall"{% if overall and overall != "—" %} data-celebrate{% endif %}><span class="lab">Overall Band Score</span><span class="val" data-countup="{{ overall }}">{{ overall }}</span></div>
   </div>
 
   <div class="rz-tabs">
