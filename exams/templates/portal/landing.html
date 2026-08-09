@@ -7,6 +7,7 @@
 <section class="pf-hero">
   <div class="pf-hero-grid"></div>
   <div class="pf-hero-glow"></div>
+  <canvas class="pf-confetti" id="pf-confetti" aria-hidden="true"></canvas>
   <div class="pf-hero-inner">
     <div class="pf-eyebrow">IELTS practice platform</div>
     <h1 class="pf-hero-title">Sit a full mock.<br><span class="accent">Scored by AI.</span></h1>
@@ -114,4 +115,35 @@
     </a>
   </div>
 </div>
+
+<script>
+// Gentle drifting confetti behind the hero — the Not-Boring touch, no library.
+(function () {
+  var c = document.getElementById("pf-confetti");
+  if (!c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var ctx = c.getContext("2d"), W, H, parts = [];
+  var colors = ["#F5C800", "#E63B2E", "#7c5cff", "#3ba1ff", "#2ec77a", "#ff8a3d"];
+  function resize() { W = c.width = c.offsetWidth; H = c.height = c.offsetHeight; }
+  function make(y) {
+    return { x: Math.random() * W, y: y == null ? Math.random() * H : y,
+      l: 6 + Math.random() * 10, a: Math.random() * Math.PI, va: (Math.random() - 0.5) * 0.03,
+      vy: 0.15 + Math.random() * 0.45, vx: (Math.random() - 0.5) * 0.4,
+      col: colors[(Math.random() * colors.length) | 0] };
+  }
+  function init() { resize(); parts = []; for (var i = 0; i < 52; i++) parts.push(make()); }
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i]; p.y += p.vy; p.x += p.vx; p.a += p.va;
+      if (p.y > H + 12) { parts[i] = make(-12); continue; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+      ctx.strokeStyle = p.col; ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-p.l / 2, 0); ctx.lineTo(p.l / 2, 0); ctx.stroke(); ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener("resize", resize);
+  init(); frame();
+})();
+</script>
 {% endblock %}
