@@ -769,6 +769,22 @@ class SpeakingBookingAdmin(admin.ModelAdmin):
     autocomplete_fields = ("student",)
     raw_id_fields = ("slot",)
 
+    def save_model(self, request, obj, form, change):
+        # Notify the student on Telegram the moment their Speaking band is first
+        # recorded (their result appears on the Speaking page).
+        was_graded = (
+            change and obj.pk
+            and SpeakingBooking.objects.filter(pk=obj.pk).values_list("band", flat=True).first() is not None
+        )
+        super().save_model(request, obj, form, change)
+        if obj.band is not None and not was_graded and getattr(settings, "TELEGRAM_BOT_TOKEN", ""):
+            from .services import telegram as tg
+            tg_id = getattr(obj.student, "telegram_id", None)
+            if tg_id:
+                base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+                link = f"\nSee it: {base}/my/speaking/" if base else ""
+                tg.notify_async([(tg_id, f"🎤 Your Speaking result is ready — Band {obj.band}.{link}")])
+
 
 # Enrollment has no admin page — Pro (and the first-free rule) is the access
 # model now, so manual per-mock grants aren't part of the day-to-day UI.

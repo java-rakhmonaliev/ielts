@@ -1306,6 +1306,23 @@ class SpeakingBookingTests(TestCase):
         self.assertContains(r, "filled up")
         self.assertFalse(SpeakingBooking.objects.filter(slot=slot, student=student).exists())
 
+    @override_settings(TELEGRAM_BOT_TOKEN="x", SITE_URL="https://wunderkindlc.uz")
+    def test_recording_speaking_band_notifies_student(self):
+        from exams.services import telegram as tg
+        student = self._student(pro=True, tg=800055)
+        slot = self._slot()
+        booking = SpeakingBooking.objects.create(slot=slot, student=student)
+        boss = get_user_model().objects.create_superuser("boss8", "b8@example.com", "pw-12345-xyz")
+        admin = Client(); admin.force_login(boss)
+        with patch.object(tg, "notify_async") as mock_notify:
+            admin.post(f"/admin/exams/speakingbooking/{booking.id}/change/", {
+                "slot": slot.id, "student": student.id, "band": "7.0", "feedback": "", "_save": "Save",
+            }, HTTP_HOST="localhost")
+        booking.refresh_from_db()
+        self.assertEqual(str(booking.band), "7.0")
+        self.assertTrue(mock_notify.called)
+        self.assertEqual(mock_notify.call_args[0][0][0][0], 800055)   # chat id
+
 
 class PortalPracticeTests(TestCase):
     """Single-skill practice: catalogue -> take -> instant result; first of each
