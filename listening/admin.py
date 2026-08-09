@@ -24,6 +24,19 @@ admin.site.site_header = "Wunderkind LC — Exam Studio"
 admin.site.site_title = "Wunderkind LC Exam Studio"
 admin.site.index_title = "Exam Studio"
 
+
+def _ai_provider_ready():
+    """True when auto-extraction is enabled and the selected AI provider has a
+    key — otherwise it stays off (dev/tests fall back to the manual buttons)."""
+    if not getattr(settings, "AUTO_EXTRACT_ON_UPLOAD", False):
+        return False
+    provider = (getattr(settings, "AI_PROVIDER", "") or "").lower()
+    if provider == "claude":
+        return bool(getattr(settings, "ANTHROPIC_API_KEY", ""))
+    if provider == "gemini":
+        return bool(getattr(settings, "GEMINI_API_KEY", ""))
+    return False
+
 STATUS_COLORS = {
     ListeningTest.Status.DRAFT: "#8a8a8a",
     ListeningTest.Status.EXTRACTING: "#c78a1e",
@@ -119,7 +132,9 @@ class ListeningTestAdmin(admin.ModelAdmin):
         ("Timestamps", {"classes": ("collapse",), "fields": ("created_at", "updated_at")}),
     )
     change_form_template = "admin/listening/listeningtest/change_form.html"
-    actions = ["action_process", "action_extract_with_ai", "action_generate_html"]
+    # Extraction/generation happens automatically on upload (see save_model);
+    # the per-object change-form buttons remain for retries. No bulk actions.
+    actions = ()
 
     class Media:
         css = {"all": ("listening/admin.css",)}
@@ -206,11 +221,12 @@ class ListeningTestAdmin(admin.ModelAdmin):
             )
 
     def save_model(self, request, obj, form, change):
+        new_source = "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data
         if "extracted_data" in form.changed_data and obj.extracted_data:
             # Same conversions for data edited by hand in the admin.
             obj.extracted_data, _ = canonicalize_multi_select(obj.extracted_data)
             obj.extracted_data, _ = canonicalize_matching_answers(obj.extracted_data)
-        if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:
+        if new_source:
             obj.status = ListeningTest.Status.DRAFT
             obj.extracted_data = None
             obj.extraction_error = ""
@@ -224,6 +240,11 @@ class ListeningTestAdmin(admin.ModelAdmin):
             if obj.status == ListeningTest.Status.GENERATED:
                 obj.status = ListeningTest.Status.EXTRACTED
         super().save_model(request, obj, form, change)
+
+        # Automatic extraction + generation on a fresh upload (see the Reading
+        # admin for the rationale). Off when no AI provider key is configured.
+        if new_source and obj.raw_pdf and _ai_provider_ready():
+            self._process(request, obj)
 
     # ------------------------------------------------------------------
     # Bulk actions (list view)

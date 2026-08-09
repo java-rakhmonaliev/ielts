@@ -2,11 +2,16 @@
 Django settings for the IELTS Listening Test Generator.
 """
 
+import sys
 from pathlib import Path
 
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# True while running the test suite — used to keep expensive/automatic
+# side-effects (e.g. auto AI extraction on upload) off during tests.
+TESTING = "test" in sys.argv
 
 env = environ.Env(
     DJANGO_DEBUG=(bool, False),
@@ -102,6 +107,10 @@ TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", default="")
 # Shared secret Telegram echoes back in the X-Telegram-Bot-Api-Secret-Token
 # header, so the webhook can reject forged calls.
 TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
+
+# When a Listening/Reading test is uploaded, extract + generate automatically
+# (no manual admin action). Off during tests so uploads don't hit the real AI.
+AUTO_EXTRACT_ON_UPLOAD = env.bool("AUTO_EXTRACT_ON_UPLOAD", default=not TESTING)
 
 
 # Internationalization

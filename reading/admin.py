@@ -29,6 +29,19 @@ STATUS_COLORS = {
 }
 
 
+def _ai_provider_ready():
+    """True when auto-extraction is enabled and the selected AI provider has a
+    key — otherwise it stays off (dev/tests fall back to the manual buttons)."""
+    if not getattr(settings, "AUTO_EXTRACT_ON_UPLOAD", False):
+        return False
+    provider = (getattr(settings, "AI_PROVIDER", "") or "").lower()
+    if provider == "claude":
+        return bool(getattr(settings, "ANTHROPIC_API_KEY", ""))
+    if provider == "gemini":
+        return bool(getattr(settings, "GEMINI_API_KEY", ""))
+    return False
+
+
 class ReadingMapImageInline(admin.TabularInline):
     model = ReadingMapImage
     extra = 1
@@ -97,7 +110,10 @@ class ReadingTestAdmin(admin.ModelAdmin):
         ("Timestamps", {"classes": ("collapse",), "fields": ("created_at", "updated_at")}),
     )
     change_form_template = "admin/reading/readingtest/change_form.html"
-    actions = ["action_process", "action_extract_with_ai", "action_generate_html"]
+    # Extraction/generation happens automatically on upload (see save_model);
+    # the per-object change-form buttons remain for retries and re-generating
+    # after a hand-fix. No bulk actions needed.
+    actions = ()
 
     class Media:
         css = {"all": ("listening/admin.css",)}
@@ -181,6 +197,7 @@ class ReadingTestAdmin(admin.ModelAdmin):
             )
 
     def save_model(self, request, obj, form, change):
+        new_source = "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data
         if "extracted_data" in form.changed_data and obj.extracted_data:
             # Same conversions for data edited by hand in the admin.
             obj.extracted_data, _ = canonicalize_inline_blanks(
@@ -188,13 +205,20 @@ class ReadingTestAdmin(admin.ModelAdmin):
             )
             obj.extracted_data, _ = canonicalize_multi_select(obj.extracted_data)
             obj.extracted_data, _ = canonicalize_matching_answers(obj.extracted_data)
-        if "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data:
+        if new_source:
             obj.status = ReadingTest.Status.DRAFT
             obj.extracted_data = None
             obj.extraction_error = ""
             obj.validation_errors = None
             obj.generated_html = None
         super().save_model(request, obj, form, change)
+
+        # Automatic: a freshly uploaded paper extracts and (if it validates)
+        # generates on its own — no manual action. Runs synchronously, which the
+        # 300s gunicorn worker timeout covers. Skipped when no AI provider key is
+        # configured (dev/tests), so those keep the old manual behaviour.
+        if new_source and obj.raw_pdf and _ai_provider_ready():
+            self._process(request, obj)
 
     # ------------------------------------------------------------------
     # Bulk actions (list view) — run synchronously, fine for 1-2 tests

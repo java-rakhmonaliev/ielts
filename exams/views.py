@@ -12,6 +12,7 @@ work.
 import copy
 import json
 
+from django.conf import settings
 from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
@@ -228,7 +229,7 @@ def _submit_scored(session, payload, part):
 def _submit_writing(session, payload):
     t1 = payload.get("task1_text") or ""
     t2 = payload.get("task2_text") or ""
-    WritingResult.objects.update_or_create(
+    writing, _ = WritingResult.objects.update_or_create(
         session=session,
         defaults={
             "task1_text": t1,
@@ -242,6 +243,14 @@ def _submit_writing(session, payload):
     session.status = ExamSession.Status.COMPLETED
     session.completed_at = timezone.now()
     session.save(update_fields=["status", "completed_at"])
+
+    # Kick off the AI Writing assessment automatically (in the background, so the
+    # student's submission isn't held up) — it's ready for the examiner by the
+    # time they open the session. Only when an Anthropic key is configured.
+    if getattr(settings, "ANTHROPIC_API_KEY", "") and (t1 or t2):
+        from .services.writing_ai import assess_writing_async
+        assess_writing_async(writing.id)
+
     return JsonResponse({"next": reverse("exams:done", args=[session.id])})
 
 

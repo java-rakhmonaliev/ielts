@@ -195,8 +195,9 @@ class WritingResultInline(admin.StackedInline):
         examiner types the real bands. Never applied automatically."""
         if obj is None or not obj.ai_assessed_at:
             return mark_safe(
-                '<span style="color:#8a6d00">Not assessed yet — select this session in the list '
-                'and run <b>“Run AI Writing assessment”</b>.</span>'
+                '<span style="color:#8a6d00">Not assessed yet — the AI assessment runs '
+                'automatically after submission and appears here shortly. (Re-run in bulk with '
+                '<code>manage.py assess_writing</code> if needed.)</span>'
             )
         feedback = escape(obj.ai_feedback or "").replace("\n", "<br>")
         return format_html(
@@ -358,8 +359,10 @@ class ExamSessionAdmin(admin.ModelAdmin):
             "skills": skills,
         }
     inlines = [WritingResultInline]
+    # AI Writing assessment runs automatically on submission — no manual action.
+    # "Accept the AI Writing bands" stays: applying them is the examiner's call.
     actions = [
-        "run_ai_writing_assessment", "accept_ai_writing_bands",
+        "accept_ai_writing_bands",
         "publish_results", "unpublish_results",
         "download_results_pdf", "download_answer_sheets",
     ]
@@ -375,27 +378,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
     @admin.display(description="Published", boolean=True)
     def published_display(self, obj):
         return obj.results_published
-
-    @admin.action(description="Run AI Writing assessment (suggestion for you to review)")
-    def run_ai_writing_assessment(self, request, queryset):
-        from .services.writing_ai import WritingAIError, assess_writing
-        done = skipped = errors = 0
-        last_error = ""
-        for session in queryset.select_related("writing_result", "mock_exam__writing_prompt"):
-            writing = getattr(session, "writing_result", None)
-            if not writing or not (writing.task1_text or writing.task2_text):
-                skipped += 1
-                continue
-            try:
-                assess_writing(writing)
-                done += 1
-            except WritingAIError as exc:
-                errors += 1
-                last_error = str(exc)
-        msg = f"AI-assessed {done} writing submission(s); skipped {skipped} with no writing."
-        if errors:
-            msg += f" {errors} failed ({last_error})."
-        self.message_user(request, msg)
 
     @admin.action(description="Accept the AI Writing bands (fill Task 1 & 2)")
     def accept_ai_writing_bands(self, request, queryset):

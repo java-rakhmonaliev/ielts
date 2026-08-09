@@ -102,3 +102,24 @@ def assess_writing(writing):
     writing.ai_assessed_at = timezone.now()
     writing.save(update_fields=["ai_task1_band", "ai_task2_band", "ai_feedback", "ai_assessed_at"])
     return writing
+
+
+def assess_writing_async(writing_id):
+    """Fire-and-forget assessment in a background thread, so a student's final
+    submission is never blocked on the model call. Best-effort: any failure is
+    swallowed (the examiner can still mark by hand, or re-run the batch command).
+    Gunicorn runs gthread workers, so a daemon thread here is fine."""
+    import threading
+
+    from django.db import connections
+
+    def _target():
+        try:
+            from ..models import WritingResult
+            assess_writing(WritingResult.objects.get(pk=writing_id))
+        except Exception:
+            pass
+        finally:
+            connections.close_all()
+
+    threading.Thread(target=_target, daemon=True).start()

@@ -2,7 +2,7 @@ import json
 import re
 from io import StringIO
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.core.management import call_command
 from django.contrib.auth import get_user_model
@@ -663,21 +663,35 @@ class AdminUiTests(TestCase):
         # The action bar only renders when the changelist has rows.
         ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
 
-    def test_actions_render_as_buttons(self):
+    def test_test_changelist_loads_without_manual_extract_actions(self):
+        """Extraction/generation is automatic on upload now, so the bulk
+        'Extract & Generate' actions are gone — the changelist still loads."""
         r = self.client.get("/admin/listening/listeningtest/", HTTP_HOST="localhost")
-        body = r.content.decode()
-        self.assertIn('data-wk-action="action_process"', body)
-        self.assertIn("wk-action-btn", body)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn('data-wk-action="action_process"', r.content.decode())
 
-    def test_djangos_own_action_controls_are_kept_for_its_javascript(self):
-        """admin/js/actions.js dereferences button[name=index] without a null
-        check and reads [name=action].value, so both must stay in the DOM even
-        though the instructor only sees our buttons."""
-        r = self.client.get("/admin/listening/listeningtest/", HTTP_HOST="localhost")
-        body = r.content.decode()
-        self.assertIn('name="index"', body)
-        self.assertIn('name="action"', body)
-        self.assertIn("wk-actions__native", body)
+    @override_settings(AI_PROVIDER="claude", ANTHROPIC_API_KEY="x", AUTO_EXTRACT_ON_UPLOAD=True)
+    def test_uploading_a_pdf_auto_extracts(self):
+        """Saving a test with a new PDF kicks off extraction+generation itself."""
+        from django.contrib.admin.sites import site
+        from reading.admin import ReadingTestAdmin
+        ma = ReadingTestAdmin(ReadingTest, site)
+        obj = ReadingTest(title="Auto", slug="auto", password="p", raw_pdf="x.pdf")
+        form = Mock(changed_data=["raw_pdf"])
+        with patch.object(ReadingTestAdmin, "_process") as mock_proc:
+            ma.save_model(Mock(), obj, form, change=False)
+        self.assertTrue(mock_proc.called)
+
+    @override_settings(AI_PROVIDER="claude", ANTHROPIC_API_KEY="", AUTO_EXTRACT_ON_UPLOAD=True)
+    def test_no_ai_key_means_no_auto_extract(self):
+        from django.contrib.admin.sites import site
+        from reading.admin import ReadingTestAdmin
+        ma = ReadingTestAdmin(ReadingTest, site)
+        obj = ReadingTest(title="Manual", slug="manual", password="p", raw_pdf="x.pdf")
+        form = Mock(changed_data=["raw_pdf"])
+        with patch.object(ReadingTestAdmin, "_process") as mock_proc:
+            ma.save_model(Mock(), obj, form, change=False)
+        self.assertFalse(mock_proc.called)
 
     def test_auto_written_records_stay_off_the_dashboard(self):
         r = self.client.get("/admin/", HTTP_HOST="localhost")
@@ -1296,22 +1310,33 @@ class WritingAITests(TestCase):
         # The examiner's real bands are untouched — it's only a suggestion.
         self.assertIsNone(self.writing.task1_band)
 
-    def test_admin_run_then_accept_applies_the_bands(self):
+    @override_settings(ANTHROPIC_API_KEY="test-key")
+    def test_writing_submission_auto_triggers_assessment(self):
         from exams.services import writing_ai
+        # Give the browser ownership of the session, like start_mock does.
+        s = self.client.session
+        s["exam_session_id"] = self.session.id
+        s.save()
+        with patch.object(writing_ai, "assess_writing_async") as mock_async:
+            r = self.client.post(
+                reverse("exams:submit", args=["writing"]),
+                data=json.dumps({"session_id": self.session.id, "task1_text": "x", "task2_text": "y"}),
+                content_type="application/json", HTTP_HOST="localhost",
+            )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(mock_async.called)   # assessment kicked off automatically
+
+    def test_examiner_can_accept_the_ai_bands(self):
+        from exams.services import writing_ai
+        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
+            writing_ai.assess_writing(self.writing)   # what the auto-run stores
+        self.writing.refresh_from_db()
+        self.assertIsNone(self.writing.task2_band)     # suggestion only, not applied
+
         User = get_user_model()
         User.objects.create_superuser("boss5", "b5@example.com", "pw-12345-xyz")
         client = Client()
         client.force_login(User.objects.get(username="boss5"))
-
-        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
-            client.post("/admin/exams/examsession/", {
-                "action": "run_ai_writing_assessment",
-                "_selected_action": [str(self.session.pk)],
-            }, HTTP_HOST="localhost")
-        self.writing.refresh_from_db()
-        self.assertEqual(self.writing.ai_task2_band, Decimal("6.5"))
-        self.assertIsNone(self.writing.task2_band)   # not applied automatically
-
         client.post("/admin/exams/examsession/", {
             "action": "accept_ai_writing_bands",
             "_selected_action": [str(self.session.pk)],
