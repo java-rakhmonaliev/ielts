@@ -347,8 +347,17 @@ def _catalog_items(student, skill, tests):
             state = "open"
         else:
             state = "locked"
-        items.append({"test": test, "state": state, "attempt": attempt})
+        band = (
+            bands.fmt(attempt.band)
+            if attempt and attempt.completed and attempt.band is not None else None
+        )
+        items.append({"test": test, "state": state, "attempt": attempt, "band": band})
     return items
+
+
+def _catalog_stats(items):
+    """Small header numbers for a skill: how many done out of how many tests."""
+    return {"total": len(items), "done": sum(1 for it in items if it["state"] == "done")}
 
 
 @login_required
@@ -356,15 +365,23 @@ def practice_catalog(request):
     student = _student_for(request)
     if student is None:
         return redirect("admin:index")
+    listening = _catalog_items(student, "listening",
+        ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED, published=True).order_by("-created_at"))
+    reading = _catalog_items(student, "reading",
+        ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True).order_by("-created_at"))
+    writing = _catalog_items(student, "writing",
+        WritingPrompt.objects.filter(published=True).order_by("-created_at"))
     return render(request, "portal/practice_catalog.html", {
         "student": student,
         "is_pro": student.is_pro,
-        "listening": _catalog_items(student, "listening",
-            ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED, published=True).order_by("-created_at")),
-        "reading": _catalog_items(student, "reading",
-            ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True).order_by("-created_at")),
-        "writing": _catalog_items(student, "writing",
-            WritingPrompt.objects.filter(published=True).order_by("-created_at")),
+        "listening": listening,
+        "reading": reading,
+        "writing": writing,
+        "stats": {
+            "listening": _catalog_stats(listening),
+            "reading": _catalog_stats(reading),
+            "writing": _catalog_stats(writing),
+        },
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
     })

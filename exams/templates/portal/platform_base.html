@@ -18,10 +18,12 @@
   </a>
   <div class="pf-nav-right">
     {% if request.user.is_authenticated %}
-      <a class="pf-navlink" href="{% url 'exams:dashboard' %}">My tests</a>
-      <a class="pf-navlink" href="{% url 'exams:practice_catalog' %}">Practice</a>
-      <a class="pf-navlink" href="{% url 'exams:speaking' %}">Speaking</a>
-      <a class="pf-navlink" href="{% url 'exams:profile' %}">Profile</a>
+      {% with v=request.resolver_match.view_name %}
+      <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">My tests</a>
+      <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}" href="{% url 'exams:practice_catalog' %}">Practice</a>
+      <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">Speaking</a>
+      <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">Profile</a>
+      {% endwith %}
       <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
         <button class="pf-btn pf-btn--ghost" type="submit">Log out</button>
       </form>

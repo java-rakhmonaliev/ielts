@@ -1,0 +1,16 @@
+{% comment %}A skill switcher button. Vars: key, name, st (stats: total/done), svg, first.{% endcomment %}
+<button class="pr-switch-btn{% if first %} on{% endif %}" data-skill="{{ key }}" type="button" role="tab">
+  <span class="pr-swico">
+    {% if svg == "listening" %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+    {% elif svg == "reading" %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+    {% else %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg>
+    {% endif %}
+  </span>
+  <span>
+    <span class="pr-swname">{{ name }}</span>
+    <span class="pr-swmeta">{% if st.total %}{{ st.done }}/{{ st.total }} done{% else %}No tests yet{% endif %}</span>
+  </span>
+</button>
