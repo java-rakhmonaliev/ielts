@@ -457,3 +457,47 @@
 .pf-stat .n .suf { font-size: .5em; color: var(--white); text-shadow: none; }
 .pf-stat .l { font-family: var(--font-ui); font-size: 13px; font-weight: 600; letter-spacing: .04em; color: rgba(var(--ink),.7); margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .pf-progress { display: none; } }
+
+/* ── Landing: format cards, benefits, features, FAQ ────── */
+.pf-formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 18px; margin-top: 36px; text-align: left; }
+.pf-format { position: relative; overflow: hidden; padding: clamp(26px,4vw,40px); border-radius: 26px; display: flex; flex-direction: column; }
+.pf-format::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(70% 60% at 100% 0%, var(--yellow-glow), transparent 60%); }
+.pf-format > * { position: relative; }
+.pf-format .tag { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); }
+.pf-format h3 { font-family: var(--font-display); font-size: clamp(30px,4.4vw,44px); text-transform: uppercase; line-height: 1; margin: 14px 0 8px; }
+.pf-format .sub { font-family: var(--font-ui); font-weight: 600; font-size: 15px; margin-bottom: 12px; }
+.pf-format p { color: rgba(var(--ink),.72); font-size: 14.5px; line-height: 1.6; margin-bottom: 26px; flex: 1; }
+.pf-format .pf-btn { align-self: flex-start; }
+
+/* Benefit cards (reuse .pf-card look, add a gold icon bubble) */
+.pf-bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 16px; margin-top: 36px; text-align: left; }
+.pf-benefit { padding: 28px 26px; border-radius: 20px; }
+.pf-benefit-ico { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; background: rgba(245,200,0,.12); color: var(--yellow); margin-bottom: 18px; }
+.pf-benefit-ico svg { width: 24px; height: 24px; }
+.pf-benefit h3 { font-family: var(--font-ui); font-weight: 700; font-size: 17px; line-height: 1.3; }
+.pf-benefit p { color: rgba(var(--ink),.7); font-size: 14px; line-height: 1.6; margin-top: 8px; }
+
+/* Feature strip (icon row) */
+.pf-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 16px; margin-top: 34px; text-align: center; }
+.pf-feature { padding: 26px 20px; border-radius: 20px; }
+.pf-feature-ico { width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center; margin: 0 auto 14px; background: rgba(245,200,0,.12); color: var(--yellow); }
+.pf-feature-ico svg { width: 26px; height: 26px; }
+.pf-feature h3 { font-family: var(--font-ui); font-weight: 700; font-size: 15.5px; }
+.pf-feature p { color: rgba(var(--ink),.66); font-size: 13.5px; line-height: 1.55; margin-top: 6px; }
+
+/* FAQ accordion (grid-rows height animation, no library) */
+.pf-faq { max-width: 820px; margin: 34px auto 0; text-align: left; display: grid; gap: 12px; }
+.pf-faq-item { border-radius: 16px; overflow: hidden; }
+.pf-faq-q { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 22px; background: transparent; border: 0; cursor: pointer; color: var(--white);
+  font-family: var(--font-ui); font-weight: 600; font-size: clamp(15px,2vw,17px); text-align: left; }
+.pf-faq-q .ic { flex: none; width: 24px; height: 24px; position: relative; }
+.pf-faq-q .ic::before, .pf-faq-q .ic::after { content: ''; position: absolute; inset: 0; margin: auto; background: var(--yellow); border-radius: 2px; transition: transform .3s var(--ease-liquid), opacity .3s var(--ease); }
+.pf-faq-q .ic::before { width: 14px; height: 2px; }
+.pf-faq-q .ic::after { width: 2px; height: 14px; }
+.pf-faq-item.open .pf-faq-q .ic::after { transform: rotate(90deg); opacity: 0; }
+.pf-faq-a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease-liquid); }
+.pf-faq-item.open .pf-faq-a { grid-template-rows: 1fr; }
+.pf-faq-a > div { overflow: hidden; }
+.pf-faq-a p { padding: 0 22px 20px; color: rgba(var(--ink),.72); font-size: 14.5px; line-height: 1.65; }

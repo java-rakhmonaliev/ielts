@@ -147,10 +147,22 @@
     })(t0);
   }
 
+  /* ── FAQ accordion ───────────────────────────────────── */
+  function initFaq() {
+    document.querySelectorAll(".pf-faq-q").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var item = btn.closest(".pf-faq-item");
+        var open = item.classList.toggle("open");
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    });
+  }
+
   function ready() {
     initExplode();
     initProgress();
     initTilt();
+    initFaq();
     if (document.querySelector("[data-celebrate]")) setTimeout(burstConfetti, 350);
     if (reduce || !("IntersectionObserver" in window)) { revealAll(); return; }
     initStagger();
