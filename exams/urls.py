@@ -20,6 +20,8 @@ urlpatterns = [
     path("my/", portal.dashboard, name="dashboard"),
     path("my/profile/", portal.profile, name="profile"),
     path("my/speaking/", portal.speaking, name="speaking"),
+    # CD Offline — the supervised exam at the centre, booked over Telegram.
+    path("offline/", portal.offline_info, name="offline"),
     # Single-skill practice catalogue (instant results, first of each free).
     # Specific routes first — the generic <skill>/<id>/start/ must come last so
     # it doesn't swallow /writing/<id>/start/ etc.

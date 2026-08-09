@@ -1,0 +1,86 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}CD Offline — Wunderkind IELTS{% endblock %}
+
+{% block extra_head %}
+<style>
+  .of-hero { text-align:center; padding:6px 0 8px; }
+  .of-eyebrow { display:inline-flex; align-items:center; gap:10px; font-family:var(--font-ui); font-size:12px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--yellow); }
+  .of-eyebrow::before, .of-eyebrow::after { content:''; width:20px; height:1px; background:var(--yellow); }
+  .of-title { font-family:var(--font-display); font-size:clamp(38px,8vw,72px); line-height:.95; text-transform:uppercase; margin:14px 0 6px; }
+  .of-lead { color:rgba(250,250,245,.7); max-width:52ch; margin:0 auto; }
+
+  .of-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin:32px 0; }
+  .of-item { display:flex; gap:14px; padding:20px; border:1px solid var(--hairline); border-radius:18px; background:var(--black-mid); }
+  .of-ico { flex:none; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:rgba(245,200,0,.10); color:var(--yellow); }
+  .of-ico svg { width:22px; height:22px; }
+  .of-item h3 { font-family:var(--font-ui); font-weight:700; font-size:15px; }
+  .of-item p { font-size:13.5px; color:var(--muted); margin-top:3px; }
+
+  .of-steps { border:1px solid var(--hairline); border-radius:18px; background:var(--black-mid); padding:clamp(22px,4vw,30px); margin-bottom:30px; }
+  .of-steps ol { list-style:none; counter-reset:s; display:grid; gap:16px; }
+  .of-steps li { counter-increment:s; display:flex; gap:14px; align-items:flex-start; }
+  .of-steps li::before { content:counter(s); flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-family:var(--font-display); font-size:18px; color:var(--yellow); background:rgba(245,200,0,.10); }
+  .of-steps li b { font-family:var(--font-ui); }
+  .of-steps li span { color:var(--muted); font-size:14px; }
+
+  .of-book { text-align:center; padding:34px 24px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <a class="pf-backlink" href="{% url 'exams:dashboard' %}">← Back to your tests</a>
+
+  <div class="of-hero">
+    <div class="of-eyebrow">CD Offline</div>
+    <h1 class="of-title">Sit the exam<br>at our centre</h1>
+    <p class="of-lead">A full, supervised computer-delivered IELTS mock — all four skills, Speaking included — on our machines, invigilated end to end. Book a seat and come in.</p>
+  </div>
+
+  <div class="of-grid">
+    <div class="of-item">
+      <span class="of-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.2-7-10a7 7 0 0 1 14 0c0 4.8-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg></span>
+      <div><h3>Where</h3><p>{{ address|default:"Our centre" }}</p></div>
+    </div>
+    <div class="of-item">
+      <span class="of-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></span>
+      <div><h3>All four skills</h3><p>Listening, Reading, Writing and a live Speaking interview, supervised.</p></div>
+    </div>
+    <div class="of-item">
+      <span class="of-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
+      <div><h3>{% if price %}Price{% else %}Pay at the centre{% endif %}</h3><p>{% if price %}{{ price }}{% else %}Settle when you arrive — ask us for details.{% endif %}</p></div>
+    </div>
+    <div class="of-item">
+      <span class="of-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M13 9h4M13 13h4M6 17h12"/></svg></span>
+      <div><h3>Bring your passport</h3><p>Photo ID is required to sit. Arrive 15 minutes early.</p></div>
+    </div>
+  </div>
+
+  <div class="of-steps">
+    <ol>
+      <li><div><b>Book your seat</b><br><span>Message us on Telegram with the date you'd like — we'll confirm a slot.</span></div></li>
+      <li><div><b>Come to the centre</b><br><span>Arrive early with your passport; we'll get you set up at a machine.</span></div></li>
+      <li><div><b>Sit the full exam</b><br><span>Invigilated, all four skills. Your Speaking is a live interview.</span></div></li>
+      <li><div><b>Get your results</b><br><span>Once marked, they appear in “My tests” and we ping you on Telegram.</span></div></li>
+    </ol>
+  </div>
+
+  <div class="pf-cta of-book" style="margin:0;">
+    <h2 class="pf-title" style="font-size:28px;">Ready to book?</h2>
+    <p class="pf-lead pf-center" style="margin-top:8px;">Tell us your preferred date and we'll lock in a seat.</p>
+    <div class="pf-hero-actions">
+      {% if booking_url %}
+        <a class="pf-btn pf-btn--gold pf-btn--lg" href="{{ booking_url }}" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          Book on Telegram
+        </a>
+      {% elif bot_username %}
+        <a class="pf-btn pf-btn--gold pf-btn--lg" href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">Book on Telegram</a>
+      {% else %}
+        <span class="pf-lead">Message us on Telegram to book your offline sitting.</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

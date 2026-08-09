@@ -1351,6 +1351,19 @@ class PortalPracticeTests(TestCase):
         self.assertContains(r, "first Listening, Reading and Writing are free")
         self.assertNotContains(r, "🔒 Pro")
 
+    def test_offline_page_requires_login(self):
+        r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 302)   # login_required bounces anon users
+        self.assertIn(reverse("exams:login"), r.headers["Location"])
+
+    @override_settings(OFFLINE_BOOKING_URL="https://t.me/wunderkindlc")
+    def test_offline_page_shows_booking_for_logged_in_student(self):
+        self._student()
+        r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
+        self.assertContains(r, "CD Offline")
+        self.assertContains(r, "Book on Telegram")
+        self.assertContains(r, "https://t.me/wunderkindlc")
+
     def test_listening_take_scores_and_shows_result(self):
         student = self._student()
         r = self.client.post(reverse("exams:practice_start", args=["listening", self.l1.id]), HTTP_HOST="localhost")

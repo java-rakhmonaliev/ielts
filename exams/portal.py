@@ -274,6 +274,20 @@ def start_mock(request, mock_id):
 
 
 @login_required
+def offline_info(request):
+    """CD Offline: the supervised, in-centre exam. Booked by hand over Telegram,
+    so this is an info page (address, price, what to bring) with a book button.
+    Login-gated so only registered students reach it."""
+    return render(request, "portal/offline.html", {
+        "booking_url": getattr(settings, "OFFLINE_BOOKING_URL", "")
+                       or getattr(settings, "PRO_UPGRADE_URL", ""),
+        "address": getattr(settings, "OFFLINE_ADDRESS", ""),
+        "price": getattr(settings, "OFFLINE_PRICE", ""),
+        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
+    })
+
+
+@login_required
 def speaking(request):
     """Book a Speaking slot (Pro), and see your booking + band once graded."""
     student = _student_for(request)
