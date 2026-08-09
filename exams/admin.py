@@ -30,6 +30,7 @@ from .models import (
     OfflineBooking,
     OfflineExam,
     OfflineSpeakingSlot,
+    PaymentRequest,
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
@@ -819,6 +820,55 @@ class OfflineBookingAdmin(admin.ModelAdmin):
     autocomplete_fields = ("student",)
     raw_id_fields = ("exam", "speaking_slot")
     list_filter = ("exam__date",)
+
+
+@admin.register(PaymentRequest)
+class PaymentRequestAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Payments</b> — manual, bot-confirmed Pro upgrades. Students pay card-to-card and send a "
+        "receipt to the bot; approve it here (or with the buttons in the Telegram chat). Approving a "
+        "Pro payment grants the student Pro and notifies them."
+    )
+    list_display = ("student", "purpose", "amount", "status", "created_at", "decided_at")
+    list_filter = ("status", "purpose")
+    search_fields = ("student__full_name", "student__contact")
+    autocomplete_fields = ("student",)
+    actions = ("approve_payments", "reject_payments")
+
+    @admin.action(description="Approve — grant Pro & notify")
+    def approve_payments(self, request, queryset):
+        from django.utils import timezone
+        n = 0
+        for pr in queryset.exclude(status=PaymentRequest.Status.APPROVED).select_related("student"):
+            pr.status = PaymentRequest.Status.APPROVED
+            pr.decided_at = timezone.now()
+            pr.save(update_fields=["status", "decided_at"])
+            s = pr.student
+            if pr.purpose == PaymentRequest.Purpose.PRO and not s.is_pro:
+                s.is_pro = True
+                s.pro_since = timezone.now()
+                s.save(update_fields=["is_pro", "pro_since"])
+            if getattr(settings, "TELEGRAM_BOT_TOKEN", "") and s.telegram_id:
+                from .services import telegram as tg
+                base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+                link = f"\n{base}/my/" if base else ""
+                tg.notify_async([(s.telegram_id, f"🎉 You're Pro! Unlimited mocks and drills are unlocked.{link}")])
+            n += 1
+        self.message_user(request, f"Approved {n} payment(s).")
+
+    @admin.action(description="Reject & notify")
+    def reject_payments(self, request, queryset):
+        from django.utils import timezone
+        n = 0
+        for pr in queryset.exclude(status=PaymentRequest.Status.REJECTED).select_related("student"):
+            pr.status = PaymentRequest.Status.REJECTED
+            pr.decided_at = timezone.now()
+            pr.save(update_fields=["status", "decided_at"])
+            if getattr(settings, "TELEGRAM_BOT_TOKEN", "") and pr.student.telegram_id:
+                from .services import telegram as tg
+                tg.notify_async([(pr.student.telegram_id, "We couldn't confirm your payment yet. Please re-check and send the receipt again, or message us.")])
+            n += 1
+        self.message_user(request, f"Rejected {n} payment(s).")
 
 
 # Enrollment has no admin page — Pro (and the first-free rule) is the access

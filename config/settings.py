@@ -103,7 +103,12 @@ PRO_UPGRADE_URL = env("PRO_UPGRADE_URL", default="")
 # CD Offline (supervised exam at the centre): students book a venue + time from
 # the portal (see OfflineExam). Optionally notify a Telegram admin chat on each
 # booking — set to your admin/group chat id; blank disables the admin ping.
+# The admin chat is also where Pro payment receipts land with Approve/Reject.
 TELEGRAM_ADMIN_CHAT_ID = env("TELEGRAM_ADMIN_CHAT_ID", default="")
+
+# Card students pay to for the manual, bot-confirmed Pro upgrade (Uzcard/Humo).
+# Shown in the bot's payment instructions; blank omits it.
+PAYMENT_CARD = env("PAYMENT_CARD", default="")
 
 # Telegram bot used for passwordless phone verification (see exams/services/
 # telegram.py). Token is secret — set in .env / the server env, never committed.

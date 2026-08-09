@@ -50,6 +50,38 @@ def send_message(chat_id, text, reply_markup=None):
     return _call("sendMessage", **params)
 
 
+def send_photo(chat_id, photo, caption=None, reply_markup=None):
+    """Re-send a photo by its Telegram file_id (used to forward a receipt to the
+    admin chat with Approve/Reject buttons)."""
+    params = {"chat_id": chat_id, "photo": photo}
+    if caption is not None:
+        params["caption"] = caption
+    if reply_markup is not None:
+        params["reply_markup"] = reply_markup
+    return _call("sendPhoto", **params)
+
+
+def answer_callback_query(callback_query_id, text=""):
+    return _call("answerCallbackQuery", callback_query_id=callback_query_id, text=text)
+
+
+def edit_message_reply_markup(chat_id, message_id, reply_markup=None):
+    params = {"chat_id": chat_id, "message_id": message_id}
+    if reply_markup is not None:
+        params["reply_markup"] = reply_markup
+    return _call("editMessageReplyMarkup", **params)
+
+
+def pro_instructions_text(amount, card):
+    lines = ["💛 Upgrade to Pro"]
+    if amount:
+        lines.append(f"Amount: {amount}")
+    if card:
+        lines.append(f"Card: {card}")
+    lines += ["", "Pay to the card above, then send a photo of your receipt here — we'll approve it and unlock Pro."]
+    return "\n".join(lines)
+
+
 def deep_link(token):
     username = getattr(settings, "TELEGRAM_BOT_USERNAME", "")
     return f"https://t.me/{username}?start={token}"
@@ -80,11 +112,22 @@ def process_update(update):
     from either the webhook or the long-polling command."""
     from ..models import TelegramAuth  # lazy: avoid import-order issues
 
+    # An admin tapping Approve/Reject on a receipt.
+    callback = update.get("callback_query")
+    if callback:
+        _handle_payment_callback(callback)
+        return
+
     message = update.get("message") or {}
     frm = message.get("from") or {}
     tg_id = frm.get("id")
     chat_id = (message.get("chat") or {}).get("id")
     if tg_id is None or chat_id is None:
+        return
+
+    # A photo from a student who has a payment awaiting a receipt = their receipt.
+    if message.get("photo"):
+        _handle_payment_receipt(tg_id, chat_id, message["photo"])
         return
 
     contact = message.get("contact")
@@ -128,3 +171,107 @@ def process_update(update):
         return
 
     send_message(chat_id, "Open the website and tap “Continue with Telegram” to verify your number.")
+
+
+# ---------------------------------------------------------------------------
+# Manual, bot-confirmed payments (Pro upgrade). The student pays card-to-card
+# and sends a receipt photo here; the admin chat gets it with Approve/Reject
+# buttons; Approve grants Pro. No payment gateway. See exams/models.PaymentRequest.
+# ---------------------------------------------------------------------------
+def _handle_payment_receipt(tg_id, chat_id, photos):
+    from django.conf import settings
+    from ..models import PaymentRequest, Student
+
+    student = Student.objects.filter(telegram_id=tg_id).first()
+    pr = (
+        student.payment_requests.filter(status=PaymentRequest.Status.AWAITING).order_by("-created_at").first()
+        if student else None
+    )
+    if pr is None:
+        send_message(chat_id, "Thanks! If you're paying for Pro, tap “Upgrade to Pro” on the website first, then send the receipt here.")
+        return
+
+    file_id = (photos[-1] or {}).get("file_id", "") if photos else ""  # last = largest size
+    pr.receipt_file_id = file_id
+    pr.status = PaymentRequest.Status.REVIEW
+    pr.save(update_fields=["receipt_file_id", "status"])
+    send_message(chat_id, "✅ Got your receipt — we're checking it now. You'll get a message the moment it's approved.")
+
+    admin_chat = getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "")
+    if not admin_chat:
+        return
+    caption = (
+        f"💳 Pro payment — {student.full_name}\n"
+        f"{student.contact or ''}\n"
+        f"Amount: {pr.amount or '—'}"
+    )
+    keyboard = {"inline_keyboard": [[
+        {"text": "✅ Approve", "callback_data": f"pay:ok:{pr.id}"},
+        {"text": "✖️ Reject", "callback_data": f"pay:no:{pr.id}"},
+    ]]}
+    try:
+        if file_id:
+            send_photo(admin_chat, file_id, caption=caption, reply_markup=keyboard)
+        else:
+            send_message(admin_chat, caption, reply_markup=keyboard)
+    except Exception:
+        pass
+
+
+def _handle_payment_callback(callback):
+    from django.conf import settings
+    from django.utils import timezone
+    from ..models import PaymentRequest
+
+    cq_id = callback.get("id")
+    data = callback.get("data") or ""
+    frm = callback.get("from") or {}
+    msg = callback.get("message") or {}
+    chat = msg.get("chat") or {}
+
+    # Only the configured admin chat may decide.
+    admin_chat = str(getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "") or "")
+    if admin_chat and admin_chat not in (str(chat.get("id")), str(frm.get("id"))):
+        answer_callback_query(cq_id, "Not allowed.")
+        return
+
+    parts = data.split(":")
+    if len(parts) != 3 or parts[0] != "pay":
+        answer_callback_query(cq_id, "")
+        return
+    _, verdict, pid = parts
+    pr = PaymentRequest.objects.filter(pk=pid).select_related("student").first()
+    if pr is None:
+        answer_callback_query(cq_id, "Not found.")
+        return
+    if pr.status in (PaymentRequest.Status.APPROVED, PaymentRequest.Status.REJECTED):
+        answer_callback_query(cq_id, f"Already {pr.get_status_display().lower()}.")
+        return
+
+    student = pr.student
+    if verdict == "ok":
+        pr.status = PaymentRequest.Status.APPROVED
+        pr.decided_at = timezone.now()
+        pr.save(update_fields=["status", "decided_at"])
+        if pr.purpose == PaymentRequest.Purpose.PRO and not student.is_pro:
+            student.is_pro = True
+            student.pro_since = timezone.now()
+            student.save(update_fields=["is_pro", "pro_since"])
+        answer_callback_query(cq_id, "Approved ✓")
+        if student.telegram_id:
+            base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+            link = f"\n{base}/my/" if base else ""
+            send_message(student.telegram_id, f"🎉 You're Pro! Unlimited mocks and drills are unlocked.{link}")
+    else:
+        pr.status = PaymentRequest.Status.REJECTED
+        pr.decided_at = timezone.now()
+        pr.save(update_fields=["status", "decided_at"])
+        answer_callback_query(cq_id, "Rejected")
+        if student.telegram_id:
+            send_message(student.telegram_id, "We couldn't confirm your payment yet. Please re-check and send the receipt again, or message us.")
+
+    # Strip the buttons so it can't be actioned twice.
+    try:
+        edit_message_reply_markup(chat.get("id"), msg.get("message_id"), None)
+    except Exception:
+        pass

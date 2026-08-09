@@ -19,8 +19,9 @@
         {% if pro_price %}{{ pro_price }} / month.{% endif %} Book examiner sessions and unlock every mock and drill.
       </p>
       <div class="pf-hero-actions">
-        {% if upgrade_url %}<a class="pf-btn pf-btn--gold pf-btn--lg" href="{{ upgrade_url }}" target="_blank" rel="noopener">Upgrade to Pro</a>
-        {% else %}<span class="pf-lead">Message us on Telegram to upgrade.</span>{% endif %}
+        <form method="post" action="{% url 'exams:start_pro_payment' %}">{% csrf_token %}
+          <button class="pf-btn pf-btn--gold pf-btn--lg" type="submit">Upgrade to Pro</button>
+        </form>
       </div>
     </div>
   {% else %}

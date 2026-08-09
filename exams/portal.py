@@ -39,6 +39,7 @@ from .models import (
     OfflineBooking,
     OfflineExam,
     OfflineSpeakingSlot,
+    PaymentRequest,
     SkillAttempt,
     SpeakingBooking,
     SpeakingSlot,
@@ -274,6 +275,47 @@ def start_mock(request, mock_id):
     # then drop into the shared Listening -> Reading -> Writing chain.
     request.session[SESSION_KEY] = session.id
     return redirect("exams:listening", session_id=session.id)
+
+
+@login_required
+@require_http_methods(["POST"])
+def start_pro_payment(request):
+    """Kick off the bot-confirmed Pro upgrade: open (or reuse) a pending payment
+    and DM the student the amount + card on Telegram. They reply with a receipt
+    photo; an admin approves it (see services/telegram.py)."""
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    if student.is_pro:
+        return redirect("exams:dashboard")
+
+    amount = getattr(settings, "PRO_PRICE", "")
+    card = getattr(settings, "PAYMENT_CARD", "")
+    tg_id = student.telegram_id
+    can_dm = bool(getattr(settings, "TELEGRAM_BOT_TOKEN", "") and tg_id)
+
+    ctx = {
+        "amount": amount, "card": card, "can_dm": can_dm,
+        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
+    }
+    if not can_dm:
+        return render(request, "portal/pay_pending.html", ctx)
+
+    pr = (
+        student.payment_requests
+        .filter(purpose=PaymentRequest.Purpose.PRO,
+                status__in=[PaymentRequest.Status.AWAITING, PaymentRequest.Status.REVIEW])
+        .first()
+    )
+    if pr is None:
+        pr = PaymentRequest.objects.create(
+            student=student, purpose=PaymentRequest.Purpose.PRO, amount=amount)
+    elif pr.amount != amount:
+        pr.amount = amount
+        pr.save(update_fields=["amount"])
+
+    tg.notify_async([(tg_id, tg.pro_instructions_text(amount, card))])
+    return render(request, "portal/pay_pending.html", ctx)
 
 
 @login_required

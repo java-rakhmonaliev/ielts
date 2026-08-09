@@ -1249,6 +1249,87 @@ class FreemiumTests(TestCase):
         self.assertIsNotNone(student.pro_since)
 
 
+class PaymentFlowTests(TestCase):
+    """Bot-confirmed Pro upgrade: student starts it, sends a receipt to the bot,
+    an admin approves it (in Telegram or the admin) -> Pro is granted."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def _student(self, tg=900001, pro=False):
+        User = get_user_model()
+        u = User.objects.create_user(username=f"tg{tg}", is_active=True)
+        u.set_unusable_password(); u.save()
+        s = Student.objects.create(user=u, full_name="Payer", telegram_id=tg, is_pro=pro)
+        self.client.force_login(u)
+        return s
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", PRO_PRICE="99 000", PAYMENT_CARD="8600 1234 5678 9012")
+    def test_start_pro_payment_opens_request_and_dms_instructions(self):
+        from exams.models import PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student()
+        with patch.object(tg, "notify_async") as mock_notify:
+            r = self.client.post(reverse("exams:start_pro_payment"), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        pr = PaymentRequest.objects.get(student=student)
+        self.assertEqual(pr.status, PaymentRequest.Status.AWAITING)
+        self.assertTrue(mock_notify.called)
+        chat_id, text = mock_notify.call_args[0][0][0]
+        self.assertEqual(chat_id, 900001)
+        self.assertIn("8600 1234 5678 9012", text)
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", TELEGRAM_ADMIN_CHAT_ID="555")
+    def test_receipt_photo_moves_to_review_and_pings_admin(self):
+        from exams.models import PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(tg=900002)
+        pr = PaymentRequest.objects.create(student=student, purpose="pro", amount="99 000")
+        with patch.object(tg, "_call") as mock_call:
+            tg.process_update({"message": {
+                "from": {"id": 900002}, "chat": {"id": 900002},
+                "photo": [{"file_id": "small"}, {"file_id": "BIG"}],
+            }})
+        pr.refresh_from_db()
+        self.assertEqual(pr.status, PaymentRequest.Status.REVIEW)
+        self.assertEqual(pr.receipt_file_id, "BIG")
+        # The admin got a sendPhoto with Approve/Reject buttons.
+        methods = [c.args[0] for c in mock_call.call_args_list]
+        self.assertIn("sendPhoto", methods)
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", TELEGRAM_ADMIN_CHAT_ID="555")
+    def test_admin_approve_callback_grants_pro(self):
+        from exams.models import PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(tg=900003)
+        pr = PaymentRequest.objects.create(
+            student=student, purpose="pro", amount="99 000", status=PaymentRequest.Status.REVIEW)
+        with patch.object(tg, "_call"):
+            tg.process_update({"callback_query": {
+                "id": "cq1", "data": f"pay:ok:{pr.id}",
+                "from": {"id": 555}, "message": {"chat": {"id": 555}, "message_id": 7},
+            }})
+        pr.refresh_from_db(); student.refresh_from_db()
+        self.assertEqual(pr.status, PaymentRequest.Status.APPROVED)
+        self.assertTrue(student.is_pro)
+
+    @override_settings(TELEGRAM_BOT_TOKEN="x", TELEGRAM_ADMIN_CHAT_ID="555")
+    def test_non_admin_cannot_approve(self):
+        from exams.models import PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(tg=900004)
+        pr = PaymentRequest.objects.create(
+            student=student, purpose="pro", status=PaymentRequest.Status.REVIEW)
+        with patch.object(tg, "_call"):
+            tg.process_update({"callback_query": {
+                "id": "cq2", "data": f"pay:ok:{pr.id}",
+                "from": {"id": 111}, "message": {"chat": {"id": 111}, "message_id": 7},
+            }})
+        pr.refresh_from_db(); student.refresh_from_db()
+        self.assertEqual(pr.status, PaymentRequest.Status.REVIEW)   # untouched
+        self.assertFalse(student.is_pro)
+
+
 class SpeakingBookingTests(TestCase):
     """Pro students book a Speaking slot; the examiner records the band, which
     then shows on the student's page. Free students are prompted to upgrade."""

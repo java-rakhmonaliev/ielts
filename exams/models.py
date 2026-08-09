@@ -311,6 +311,35 @@ class OfflineBooking(models.Model):
         return f"{self.student.full_name} — {self.exam}"
 
 
+class PaymentRequest(models.Model):
+    """A manual, bot-confirmed payment. The student pays card-to-card and sends a
+    receipt to the Telegram bot; an admin approves it (in Telegram or the admin),
+    which grants what was paid for. No payment gateway / merchant account."""
+
+    class Purpose(models.TextChoices):
+        PRO = "pro", "Pro upgrade"
+
+    class Status(models.TextChoices):
+        AWAITING = "awaiting", "Awaiting receipt"
+        REVIEW = "review", "Under review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="payment_requests")
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, default=Purpose.PRO)
+    amount = models.CharField(max_length=60, blank=True, help_text="What the student was asked to pay, shown as-is.")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.AWAITING)
+    receipt_file_id = models.CharField(max_length=200, blank=True, help_text="Telegram photo id of the receipt.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.get_purpose_display()} ({self.status})"
+
+
 class SkillAttempt(models.Model):
     """A single-skill practice a student takes from the portal catalog: one whole
     Listening or Reading test (auto-scored instantly), or one Writing prompt
