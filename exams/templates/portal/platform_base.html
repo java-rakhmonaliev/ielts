@@ -22,6 +22,7 @@
       <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">My tests</a>
       <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}" href="{% url 'exams:practice_catalog' %}">Practice</a>
       <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">Speaking</a>
+      <a class="pf-navlink{% if v == 'exams:offline' %} active{% endif %}" href="{% url 'exams:offline' %}">CD Offline</a>
       <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">Profile</a>
       {% endwith %}
       <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
