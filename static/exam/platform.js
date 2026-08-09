@@ -22,7 +22,7 @@
 
   /* ── Scroll reveal + staggered children ──────────────── */
   function revealAll() {
-    document.querySelectorAll(".pf-reveal, .pf-stagger").forEach(function (el) { el.classList.add("in"); });
+    document.querySelectorAll(".pf-reveal, .pf-stagger, .pf-underline").forEach(function (el) { el.classList.add("in"); });
     document.querySelectorAll("[data-countup]").forEach(setFinal);
   }
 
@@ -97,7 +97,7 @@
       });
     }, { threshold: 0.16, rootMargin: "0px 0px -8% 0px" });
 
-    document.querySelectorAll(".pf-reveal, .pf-stagger").forEach(function (el) { io.observe(el); });
+    document.querySelectorAll(".pf-reveal, .pf-stagger, .pf-underline").forEach(function (el) { io.observe(el); });
     document.querySelectorAll("[data-countup]").forEach(function (el) {
       if (!el.closest(".pf-reveal, .pf-stagger")) io.observe(el);
     });

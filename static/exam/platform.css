@@ -399,3 +399,13 @@
   .pf-explode-stage { position: static; height: auto; padding: 40px 0; }
   .pf-xc { position: relative !important; inset: auto !important; transform: none !important; opacity: 1 !important; margin: 8px auto; }
 }
+
+/* Hand-drawn underline that draws itself when scrolled into view. Wrap a
+   keyword in <span class="pf-underline">word<svg…><path pathLength="1"…/></svg></span>.
+   platform.js adds .in via the same reveal observer. */
+.pf-underline { position: relative; display: inline-block; white-space: nowrap; }
+.pf-underline > svg { position: absolute; left: -3%; bottom: -.16em; width: 106%; height: .5em; overflow: visible; color: var(--yellow); pointer-events: none; }
+.pf-underline > svg path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .9s var(--ease-liquid) .1s; }
+.pf-underline.in > svg path { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) { .pf-underline > svg path { transition: none; stroke-dashoffset: 0; } }
