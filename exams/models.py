@@ -236,6 +236,81 @@ class SpeakingBooking(models.Model):
         return f"{self.student.full_name} — {self.slot}"
 
 
+class OfflineExam(models.Model):
+    """A supervised, in-centre CD exam a student can book: a venue on a date at a
+    time, with a price and its own Speaking slots. This is the CD Offline flow —
+    pick a venue + time (like IELTS Zone), confirm a Speaking slot, book a seat."""
+
+    venue = models.CharField(
+        max_length=200,
+        help_text='e.g. "Amir Temur Branch, 1st floor — Morning shift"',
+    )
+    maps_url = models.URLField(blank=True, help_text="Google Maps link to the venue.")
+    date = models.DateField()
+    start_time = models.TimeField(help_text="Main test start time.")
+    price = models.CharField(max_length=60, blank=True, help_text='Shown as-is, e.g. "UZS 150,000".')
+    fmt = models.CharField("format", max_length=60, default="IELTS on computer")
+    results_note = models.CharField(max_length=120, default="Results expected in 1 to 2 days")
+    capacity = models.PositiveIntegerField(default=20, help_text="Total seats for this sitting.")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["date", "start_time"]
+
+    def __str__(self):
+        return f"{self.venue} — {self.date:%d %b %Y} {self.start_time:%H:%M}"
+
+    @property
+    def booked_count(self):
+        return self.bookings.count()
+
+    @property
+    def seats_left(self):
+        return max(0, self.capacity - self.booked_count)
+
+    @property
+    def is_full(self):
+        return self.booked_count >= self.capacity
+
+
+class OfflineSpeakingSlot(models.Model):
+    """A Speaking interview time offered for a given offline exam (the student
+    picks one on the confirm page)."""
+
+    exam = models.ForeignKey(OfflineExam, on_delete=models.CASCADE, related_name="speaking_slots")
+    starts_at = models.DateTimeField()
+    capacity = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["starts_at"]
+
+    def __str__(self):
+        return f"{self.starts_at:%d %b %Y %H:%M}"
+
+    @property
+    def booked_count(self):
+        return self.bookings.count()
+
+    @property
+    def is_full(self):
+        return self.booked_count >= self.capacity
+
+
+class OfflineBooking(models.Model):
+    exam = models.ForeignKey(OfflineExam, on_delete=models.CASCADE, related_name="bookings")
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="offline_bookings")
+    speaking_slot = models.ForeignKey(
+        OfflineSpeakingSlot, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("exam", "student")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.exam}"
+
+
 class SkillAttempt(models.Model):
     """A single-skill practice a student takes from the portal catalog: one whole
     Listening or Reading test (auto-scored instantly), or one Writing prompt

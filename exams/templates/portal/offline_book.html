@@ -1,0 +1,101 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Book {{ exam.venue }} — Wunderkind IELTS{% endblock %}
+
+{% block extra_head %}
+<style>
+  .ob-head { border:1px solid var(--hairline); border-radius:20px; background:var(--black-mid); padding:22px 24px; }
+  .ob-head h1 { font-family:var(--font-ui); font-weight:700; font-size:22px; line-height:1.25; }
+  .ob-maps { display:inline-flex; align-items:center; gap:5px; font-size:13px; color:var(--muted); margin-top:6px; }
+  .ob-maps:hover { color:var(--yellow); }
+  .ob-head-meta { display:flex; gap:26px; flex-wrap:wrap; margin-top:16px; font-size:13.5px; color:rgba(var(--ink),.82); }
+  .ob-head-meta span { display:inline-flex; align-items:center; gap:8px; }
+  .ob-head-meta svg { width:17px; height:17px; color:var(--yellow); }
+
+  .ob-sec { margin-top:34px; }
+  .ob-sec h2 { font-family:var(--font-ui); font-weight:700; font-size:20px; }
+  .ob-sec p.hint { color:var(--muted); font-size:14px; margin-top:6px; max-width:60ch; }
+  .ob-row { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+    border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:18px 20px; margin-top:14px; }
+  .ob-big { font-family:var(--font-ui); font-weight:700; font-size:22px; }
+  .ob-sub { color:var(--muted); font-size:13.5px; margin-top:3px; }
+  .ob-fixed { font-size:12px; color:var(--muted); border:1px solid var(--hairline); border-radius:999px; padding:8px 14px; }
+  select.ob-select { font:inherit; font-size:14px; color:var(--white); background:var(--input-bg);
+    border:1px solid var(--hairline); border-radius:12px; padding:11px 14px; cursor:pointer; }
+
+  .ob-pay { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
+    border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:20px 22px; margin-top:14px; }
+  .ob-price { font-family:var(--font-ui); font-weight:700; font-size:22px; }
+  .ob-agree { display:flex; align-items:center; gap:10px; font-size:14px; color:rgba(var(--ink),.85); flex:1; min-width:220px; }
+  .ob-agree input { width:18px; height:18px; accent-color: var(--yellow); }
+  .ob-agree a { color:var(--yellow); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <a class="pf-backlink" href="{% url 'exams:offline' %}">← All exams</a>
+
+  <div class="ob-head">
+    <h1>{{ exam.venue }}</h1>
+    {% if exam.maps_url %}<a class="ob-maps" href="{{ exam.maps_url }}" target="_blank" rel="noopener">Open location in Google Maps ↗</a>{% endif %}
+    <div class="ob-head-meta">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>{{ exam.results_note }}</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>{{ exam.fmt }}</span>
+    </div>
+  </div>
+
+  {% if existing %}
+    <div class="pf-ok" style="margin-top:24px;">You've already booked this sitting. <a href="{% url 'exams:offline_booked' existing.id %}" style="color:var(--yellow);">View your booking →</a></div>
+  {% else %}
+
+  {% if error %}<div class="pf-error" style="margin-top:24px;">{{ error }}</div>{% endif %}
+
+  <form method="post" action="{% url 'exams:offline_book' exam.id %}">
+    {% csrf_token %}
+
+    <div class="ob-sec">
+      <h2>Your main test time</h2>
+      <div class="ob-row">
+        <div>
+          <div class="ob-big">{{ exam.start_time|time:"g:i A" }}</div>
+          <div class="ob-sub">{{ exam.date|date:"l, j F Y" }}</div>
+        </div>
+        <span class="ob-fixed">Fixed for this sitting</span>
+      </div>
+    </div>
+
+    {% if slots %}
+    <div class="ob-sec">
+      <h2>Confirm your Speaking test</h2>
+      <p class="hint">Held at the same venue, before or after your main test. Pick a time that suits you.</p>
+      <div class="ob-row">
+        <div>
+          <div class="ob-big">Speaking interview</div>
+          <div class="ob-sub">Live, with an examiner</div>
+        </div>
+        <select name="speaking_slot" class="ob-select" required>
+          <option value="" disabled selected>Choose a time…</option>
+          {% for s in slots %}
+            <option value="{{ s.id }}"{% if s.is_full %} disabled{% endif %}>{{ s.starts_at|date:"j M, g:i A" }}{% if s.is_full %} — full{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="ob-sec">
+      <h2>Price</h2>
+      <div class="ob-pay">
+        <div class="ob-price">{{ exam.price|default:"Ask at the centre" }}</div>
+        <label class="ob-agree">
+          <input type="checkbox" name="agree" value="1"> I have read and agree to the <a href="#" onclick="return false;">Terms &amp; Conditions</a>
+        </label>
+        <button class="pf-btn pf-btn--gold pf-btn--lg" type="submit">Book place</button>
+      </div>
+      <p class="hint" style="margin-top:12px;">Bring your passport and arrive 15 minutes early. Pay at the centre unless told otherwise.</p>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

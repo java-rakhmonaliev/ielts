@@ -27,6 +27,9 @@ from .models import (
     ExamSession,
     ListeningResult,
     MockExam,
+    OfflineBooking,
+    OfflineExam,
+    OfflineSpeakingSlot,
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
@@ -784,6 +787,38 @@ class SpeakingBookingAdmin(admin.ModelAdmin):
                 base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
                 link = f"\nSee it: {base}/my/speaking/" if base else ""
                 tg.notify_async([(tg_id, f"🎤 Your Speaking result is ready — Band {obj.band}.{link}")])
+
+
+class OfflineSpeakingSlotInline(admin.TabularInline):
+    model = OfflineSpeakingSlot
+    extra = 2
+
+
+@admin.register(OfflineExam)
+class OfflineExamAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>CD Offline sittings</b> — the in-centre exams students book from the CD Offline page. "
+        "Set the venue, date, main test time, price and seats; add the <b>Speaking slots</b> below. "
+        "See who booked on <b>Offline bookings</b>."
+    )
+    list_display = ("venue", "date", "start_time", "price", "seats_left", "capacity", "is_active")
+    list_editable = ("is_active",)
+    list_filter = ("is_active", "date")
+    search_fields = ("venue",)
+    inlines = (OfflineSpeakingSlotInline,)
+
+    @admin.display(description="Seats left")
+    def seats_left(self, obj):
+        return obj.seats_left
+
+
+@admin.register(OfflineBooking)
+class OfflineBookingAdmin(admin.ModelAdmin):
+    help_intro = "<b>Offline bookings</b> — who reserved which CD Offline sitting (and their Speaking time)."
+    list_display = ("student", "exam", "speaking_slot", "created_at")
+    autocomplete_fields = ("student",)
+    raw_id_fields = ("exam", "speaking_slot")
+    list_filter = ("exam__date",)
 
 
 # Enrollment has no admin page — Pro (and the first-free rule) is the access

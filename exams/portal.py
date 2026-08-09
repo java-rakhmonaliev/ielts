@@ -36,6 +36,9 @@ from .models import (
     Enrollment,
     ExamSession,
     MockExam,
+    OfflineBooking,
+    OfflineExam,
+    OfflineSpeakingSlot,
     SkillAttempt,
     SpeakingBooking,
     SpeakingSlot,
@@ -274,17 +277,91 @@ def start_mock(request, mock_id):
 
 
 @login_required
-def offline_info(request):
-    """CD Offline: the supervised, in-centre exam. Booked by hand over Telegram,
-    so this is an info page (address, price, what to bring) with a book button.
-    Login-gated so only registered students reach it."""
-    return render(request, "portal/offline.html", {
-        "booking_url": getattr(settings, "OFFLINE_BOOKING_URL", "")
-                       or getattr(settings, "PRO_UPGRADE_URL", ""),
-        "address": getattr(settings, "OFFLINE_ADDRESS", ""),
-        "price": getattr(settings, "OFFLINE_PRICE", ""),
-        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
+def offline_list(request):
+    """CD Offline: choose a venue + time. Lists upcoming in-centre sittings the
+    student can book (like the IELTS Zone 'Available Exams' page)."""
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    today = timezone.localdate()
+    exams = (
+        OfflineExam.objects.filter(is_active=True, date__gte=today)
+        .prefetch_related("speaking_slots", "bookings")
+    )
+    mine = set(OfflineBooking.objects.filter(student=student).values_list("exam_id", flat=True))
+    items = [{"exam": e, "booked": e.id in mine} for e in exams]
+    my_bookings = (
+        OfflineBooking.objects.filter(student=student)
+        .select_related("exam", "speaking_slot").order_by("exam__date")
+    )
+    return _no_store(render(request, "portal/offline_list.html", {
+        "items": items,
+        "my_bookings": my_bookings,
+    }))
+
+
+@login_required
+def offline_book(request, exam_id):
+    """Confirm page for one sitting: main test time, pick a Speaking slot, agree
+    to the terms, book the seat. Booking a full/second sitting is refused."""
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    exam = get_object_or_404(OfflineExam, pk=exam_id, is_active=True)
+    existing = OfflineBooking.objects.filter(exam=exam, student=student).first()
+    slots = list(exam.speaking_slots.all())
+    error = ""
+
+    if request.method == "POST" and existing is None:
+        slot = None
+        slot_id = request.POST.get("speaking_slot")
+        if slot_id:
+            slot = OfflineSpeakingSlot.objects.filter(pk=slot_id, exam=exam).first()
+        if not request.POST.get("agree"):
+            error = "Please tick the box to agree to the terms."
+        elif exam.is_full:
+            error = "This sitting just filled up — please choose another."
+        elif slots and slot is None:
+            error = "Please pick a Speaking time."
+        else:
+            booking = OfflineBooking.objects.create(exam=exam, student=student, speaking_slot=slot)
+            _notify_offline_booking(booking)
+            return redirect("exams:offline_booked", booking_id=booking.id)
+
+    return render(request, "portal/offline_book.html", {
+        "exam": exam,
+        "slots": slots,
+        "existing": existing,
+        "error": error,
     })
+
+
+@login_required
+def offline_booked(request, booking_id):
+    student = _student_for(request)
+    booking = get_object_or_404(
+        OfflineBooking.objects.select_related("exam", "speaking_slot"),
+        pk=booking_id, student=student,
+    )
+    return render(request, "portal/offline_booked.html", {"booking": booking})
+
+
+def _notify_offline_booking(booking):
+    """Confirm the seat to the student on Telegram, and ping the admin chat if one
+    is configured. Best-effort, off the request thread."""
+    if not getattr(settings, "TELEGRAM_BOT_TOKEN", ""):
+        return
+    exam = booking.exam
+    when = f"{exam.date:%a %d %b %Y} at {exam.start_time:%H:%M}"
+    items = []
+    tg_id = getattr(booking.student, "telegram_id", None)
+    if tg_id:
+        items.append((tg_id, f"✅ Booked: {exam.venue}\n🗓 {when}\n🪪 Bring your passport, arrive 15 min early."))
+    admin_chat = getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "")
+    if admin_chat:
+        spk = f"\nSpeaking: {booking.speaking_slot.starts_at:%d %b %H:%M}" if booking.speaking_slot else ""
+        items.append((admin_chat, f"🆕 CD Offline booking\n{booking.student.full_name} · {booking.student.contact or ''}\n{exam.venue}\n{when}{spk}"))
+    tg.notify_async(items)
 
 
 @login_required

@@ -100,12 +100,10 @@ PRO_PRICE = env("PRO_PRICE", default="")
 # link, https://t.me/yourusername). Blank hides the link and just shows how.
 PRO_UPGRADE_URL = env("PRO_UPGRADE_URL", default="")
 
-# CD Offline (supervised exam at the centre): where the "Book on Telegram"
-# button sends a student to arrange a sitting, the centre address, and price.
-# All optional — blanks fall back to generic copy.
-OFFLINE_BOOKING_URL = env("OFFLINE_BOOKING_URL", default="")
-OFFLINE_ADDRESS = env("OFFLINE_ADDRESS", default="Wunderkind LC · Fergana, Uzbekistan")
-OFFLINE_PRICE = env("OFFLINE_PRICE", default="")
+# CD Offline (supervised exam at the centre): students book a venue + time from
+# the portal (see OfflineExam). Optionally notify a Telegram admin chat on each
+# booking — set to your admin/group chat id; blank disables the admin ping.
+TELEGRAM_ADMIN_CHAT_ID = env("TELEGRAM_ADMIN_CHAT_ID", default="")
 
 # Telegram bot used for passwordless phone verification (see exams/services/
 # telegram.py). Token is secret — set in .env / the server env, never committed.

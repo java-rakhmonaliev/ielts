@@ -1,0 +1,49 @@
+{% extends "portal/platform_base.html" %}
+
+{% block title %}Booking confirmed — Wunderkind IELTS{% endblock %}
+
+{% block extra_head %}
+<style>
+  .bk-wrap { max-width: 620px; margin: 0 auto; text-align: center; }
+  .bk-check { width: 74px; height: 74px; border-radius: 999px; margin: 6px auto 18px; display: grid; place-items: center;
+    background: rgba(110,231,168,.12); border: 1px solid rgba(110,231,168,.4); color: #6ee7a8; }
+  .bk-check svg { width: 34px; height: 34px; }
+  .bk-title { font-family: var(--font-display); font-size: clamp(34px,7vw,56px); text-transform: uppercase; line-height: .95; }
+  .bk-card { text-align: left; border: 1px solid var(--hairline); border-radius: 20px; background: var(--black-mid); padding: 24px; margin-top: 26px; }
+  .bk-venue { font-family: var(--font-ui); font-weight: 700; font-size: 20px; }
+  .bk-maps { display:inline-flex; align-items:center; gap:5px; font-size:13px; color:var(--muted); margin-top:5px; }
+  .bk-maps:hover { color: var(--yellow); }
+  .bk-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 16px; margin-top: 20px; }
+  .bk-item .l { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .bk-item .v { font-family: var(--font-ui); font-weight: 700; font-size: 17px; margin-top: 4px; }
+  .bk-note { color: var(--muted); font-size: 14px; margin-top: 22px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-page">
+  <div class="bk-wrap">
+    <div class="bk-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg></div>
+    <div class="pf-label pf-center">CD Offline</div>
+    <h1 class="bk-title">You're booked</h1>
+    <p class="pf-lead pf-center">Your seat is reserved{% if booking.student.telegram_id %} — we've sent the details to your Telegram{% endif %}.</p>
+
+    <div class="bk-card">
+      <div class="bk-venue">{{ booking.exam.venue }}</div>
+      {% if booking.exam.maps_url %}<a class="bk-maps" href="{{ booking.exam.maps_url }}" target="_blank" rel="noopener">Open location in Google Maps ↗</a>{% endif %}
+      <div class="bk-grid">
+        <div class="bk-item"><div class="l">Date</div><div class="v">{{ booking.exam.date|date:"l, j M Y" }}</div></div>
+        <div class="bk-item"><div class="l">Main test</div><div class="v">{{ booking.exam.start_time|time:"g:i A" }}</div></div>
+        {% if booking.speaking_slot %}<div class="bk-item"><div class="l">Speaking</div><div class="v">{{ booking.speaking_slot.starts_at|date:"j M, g:i A" }}</div></div>{% endif %}
+        {% if booking.exam.price %}<div class="bk-item"><div class="l">Price</div><div class="v">{{ booking.exam.price }}</div></div>{% endif %}
+      </div>
+    </div>
+
+    <p class="bk-note">🪪 Bring your passport and arrive 15 minutes early. Results {{ booking.exam.results_note|lower }} and land in “My tests”, with a Telegram ping.</p>
+    <div class="pf-hero-actions" style="justify-content:center;margin-top:24px;">
+      <a class="pf-btn pf-btn--ghost" href="{% url 'exams:offline' %}">Browse more exams</a>
+      <a class="pf-btn pf-btn--gold" href="{% url 'exams:dashboard' %}">Go to my tests</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

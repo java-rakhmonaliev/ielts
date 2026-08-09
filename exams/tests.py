@@ -1366,13 +1366,46 @@ class PortalPracticeTests(TestCase):
         self.assertEqual(r.status_code, 302)   # login_required bounces anon users
         self.assertIn(reverse("exams:login"), r.headers["Location"])
 
-    @override_settings(OFFLINE_BOOKING_URL="https://t.me/wunderkindlc")
-    def test_offline_page_shows_booking_for_logged_in_student(self):
+    def test_offline_list_shows_available_exams(self):
+        from datetime import date, time, timedelta
+        from exams.models import OfflineExam
         self._student()
+        OfflineExam.objects.create(
+            venue="Amir Temur Branch — Morning shift", date=date.today() + timedelta(days=3),
+            start_time=time(10, 0), price="UZS 150,000", capacity=20)
         r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
-        self.assertContains(r, "CD Offline")
-        self.assertContains(r, "Book on Telegram")
-        self.assertContains(r, "https://t.me/wunderkindlc")
+        self.assertContains(r, "Available exams")
+        self.assertContains(r, "Amir Temur Branch — Morning shift")
+        self.assertContains(r, "UZS 150,000")
+        self.assertContains(r, "Book now")
+
+    def test_offline_booking_creates_a_reservation(self):
+        from datetime import date, datetime, time, timedelta
+        from django.utils import timezone as tz
+        from exams.models import OfflineExam, OfflineSpeakingSlot, OfflineBooking
+        student = self._student()
+        exam = OfflineExam.objects.create(
+            venue="Chilonzor Branch", date=date.today() + timedelta(days=5),
+            start_time=time(9, 0), price="UZS 150,000", capacity=2)
+        slot = OfflineSpeakingSlot.objects.create(
+            exam=exam, starts_at=tz.make_aware(datetime.combine(exam.date, time(16, 0))))
+
+        # Must agree to terms.
+        r = self.client.post(reverse("exams:offline_book", args=[exam.id]),
+                             {"speaking_slot": slot.id}, HTTP_HOST="localhost")
+        self.assertContains(r, "agree to the terms")
+        self.assertFalse(OfflineBooking.objects.filter(exam=exam, student=student).exists())
+
+        # Agree + pick a speaking slot -> booked, redirected to confirmation.
+        r = self.client.post(reverse("exams:offline_book", args=[exam.id]),
+                             {"agree": "1", "speaking_slot": slot.id}, HTTP_HOST="localhost")
+        booking = OfflineBooking.objects.get(exam=exam, student=student)
+        self.assertEqual(booking.speaking_slot_id, slot.id)
+        self.assertRedirects(r, reverse("exams:offline_booked", args=[booking.id]),
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse("exams:offline_booked", args=[booking.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "booked")
+        self.assertContains(page, "Chilonzor Branch")
 
     def test_listening_take_scores_and_shows_result(self):
         student = self._student()
