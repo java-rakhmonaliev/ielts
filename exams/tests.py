@@ -1098,6 +1098,29 @@ class PortalAccountTests(TestCase):
         self.assertContains(shown, "Overall Band Score")
         self.assertContains(shown, "Test Report Form")
 
+    @override_settings(TELEGRAM_BOT_TOKEN="x", SITE_URL="https://wunderkindlc.uz")
+    def test_publishing_notifies_the_student_on_telegram(self):
+        from exams.services import telegram as tg
+        User = get_user_model()
+        u = User.objects.create_user(username="tg55", is_active=True)
+        u.set_unusable_password(); u.save()
+        student = Student.objects.create(user=u, full_name="Tg", telegram_id=55555)
+        session = ExamSession.objects.create(
+            student=student, mock_exam=self.exam, status=ExamSession.Status.COMPLETED)
+        boss = User.objects.create_superuser("boss7", "b7@example.com", "pw-12345-xyz")
+        admin = Client(); admin.force_login(boss)
+        with patch.object(tg, "notify_async") as mock_notify:
+            admin.post("/admin/exams/examsession/", {
+                "action": "publish_results", "_selected_action": [str(session.pk)],
+            }, HTTP_HOST="localhost")
+        session.refresh_from_db()
+        self.assertTrue(session.results_published)
+        self.assertTrue(mock_notify.called)
+        items = mock_notify.call_args[0][0]
+        self.assertEqual(items[0][0], 55555)               # chat id = telegram_id
+        self.assertIn("ready", items[0][1].lower())
+        self.assertIn(f"/my/result/{session.id}/", items[0][1])
+
     def test_cannot_view_another_students_result(self):
         mine = self._approved_student(email="me@example.com", name="Me")
         other_user = get_user_model().objects.create_user(
@@ -1426,17 +1449,15 @@ class WritingAITests(TestCase):
         self.assertEqual(self.writing.task1_band, Decimal("6.0"))
         self.assertEqual(self.writing.task2_band, Decimal("6.5"))
 
-    def test_ai_feedback_never_reaches_the_student(self):
+    def test_writing_feedback_reaches_student_only_when_published(self):
         from exams.services import writing_ai
         with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
             writing_ai.assess_writing(self.writing)
-        # A published result the student can view.
         self.writing.task1_band = Decimal("6.0")
         self.writing.task2_band = Decimal("6.5")
         self.writing.save()
         self.session.speaking_band = Decimal("7.0")
         self.session.status = ExamSession.Status.COMPLETED
-        self.session.results_published = True
         self.session.save()
         ListeningResult.objects.create(session=self.session, score=30, answers={})
         ReadingResult.objects.create(session=self.session, score=30, answers={})
@@ -1448,9 +1469,17 @@ class WritingAITests(TestCase):
         self.student.save()
         client = Client()
         client.force_login(user)
+
+        # Before publishing: the pending page, no feedback leaked.
+        r = client.get(reverse("exams:result", args=[self.session.id]), HTTP_HOST="localhost")
+        self.assertNotContains(r, "Solid mid-band")
+
+        # Published: the Writing tab now shows the evaluation to the student.
+        self.session.results_published = True
+        self.session.save(update_fields=["results_published"])
         r = client.get(reverse("exams:result", args=[self.session.id]), HTTP_HOST="localhost")
         self.assertContains(r, "Overall Band Score")
-        self.assertNotContains(r, "Solid mid-band")     # the AI note stays internal
+        self.assertContains(r, "Solid mid-band")
 
 
 class MultipleAcceptedAnswersTests(TestCase):

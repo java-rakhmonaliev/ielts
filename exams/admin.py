@@ -429,10 +429,22 @@ class ExamSessionAdmin(admin.ModelAdmin):
 
     @admin.action(description="Publish results to the student")
     def publish_results(self, request, queryset):
+        from .services import telegram as tg
+        sessions = list(queryset.select_related("student", "mock_exam"))
         n = queryset.update(results_published=True)
+        # Tell each student on Telegram that their results are ready.
+        items = []
+        if getattr(settings, "TELEGRAM_BOT_TOKEN", ""):
+            base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+            for s in sessions:
+                tg_id = getattr(s.student, "telegram_id", None)
+                if tg_id:
+                    link = f"\nView them: {base}/my/result/{s.id}/" if base else ""
+                    items.append((tg_id, f"✅ Your IELTS results for “{s.mock_exam.title}” are ready!{link}"))
+            tg.notify_async(items)
         self.message_user(
             request,
-            f"Published {n} result(s) — the student can now see their bands on their page.",
+            f"Published {n} result(s). Notified {len(items)} student(s) on Telegram.",
         )
 
     @admin.action(description="Hide results from the student (unpublish)")

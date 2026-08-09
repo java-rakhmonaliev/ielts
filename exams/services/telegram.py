@@ -55,6 +55,25 @@ def deep_link(token):
     return f"https://t.me/{username}?start={token}"
 
 
+def notify_async(items):
+    """Send (chat_id, text) messages in a background thread — used to tell
+    students their results are out without blocking the admin request. Best
+    effort; no DB access in the thread (the messages are pre-built)."""
+    import threading
+
+    if not items:
+        return
+
+    def _target():
+        for chat_id, text in items:
+            try:
+                send_message(chat_id, text)
+            except Exception:
+                pass
+
+    threading.Thread(target=_target, daemon=True).start()
+
+
 def process_update(update):
     """Handle one Telegram update: the `/start <token>` that links a chat to a
     pending verification, and the shared contact that completes it. Safe to call

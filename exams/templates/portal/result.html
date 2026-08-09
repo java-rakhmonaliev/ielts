@@ -2,33 +2,127 @@
 
 {% block title %}Your result — Wunderkind IELTS{% endblock %}
 
+{% block extra_head %}
+<style>
+  .rz-head { text-align: center; margin-bottom: 26px; }
+  .rz-eyebrow { font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--yellow); }
+  .rz-title { font-family: var(--font-display); font-size: clamp(30px,6vw,52px); line-height: .95; text-transform: uppercase; margin: 8px 0 2px; }
+  .rz-sub { font-size: 13px; color: var(--muted); }
+  .rz-overall { display: inline-flex; align-items: center; gap: 14px; margin-top: 20px; padding: 14px 26px; border: 1px solid var(--border); border-radius: 999px; background: rgba(245,200,0,.07); }
+  .rz-overall .lab { font-family: var(--font-ui); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .rz-overall .val { font-family: var(--font-display); font-size: 44px; color: var(--yellow); line-height: 1; }
+
+  .rz-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-top: 30px; }
+  .rz-tab { text-align: center; padding: 18px 10px; border-radius: 16px; border: 1px solid var(--hairline); background: var(--black-mid); cursor: pointer; transition: border-color .18s, transform .18s, background .18s; }
+  .rz-tab:hover { transform: translateY(-2px); border-color: var(--border); }
+  .rz-tab.on { border-color: var(--yellow); background: rgba(245,200,0,.08); }
+  .rz-tab .n { font-family: var(--font-ui); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .rz-tab .b { font-family: var(--font-display); font-size: 34px; line-height: 1; margin-top: 6px; }
+  .rz-tab .hint { font-size: 11px; color: var(--muted); margin-top: 6px; opacity:.8; }
+
+  .rz-panel { display: none; margin-top: 22px; }
+  .rz-panel.on { display: block; animation: rzfade .25s ease; }
+  @keyframes rzfade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .rz-panel-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 12px; }
+  .rz-panel-head h2 { font-family: var(--font-display); font-size: 26px; text-transform: uppercase; }
+  .rz-panel-head .s { font-size: 13px; color: var(--muted); }
+
+  .rz-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden; background: var(--black-mid); }
+  .rz-table th, .rz-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  .rz-table th { font-family: var(--font-ui); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .rz-table tr:last-child td { border-bottom: none; }
+  .rz-num { width: 42px; color: var(--muted); }
+  .rz-mark { width: 26px; text-align: center; font-weight: 700; }
+  .rz-correct .rz-mark { color: #6ee7a8; } .rz-wrong .rz-mark, .rz-blank .rz-mark { color: #ff9d94; } .rz-partial .rz-mark { color: var(--yellow); }
+  .rz-fb { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: 16px; padding: 20px; line-height: 1.6; white-space: pre-wrap; color: rgba(250,250,245,.9); }
+  .rz-essay { margin-top: 14px; }
+  .rz-essay summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
+  .rz-essay .body { white-space: pre-wrap; color: rgba(250,250,245,.8); margin-top: 10px; line-height: 1.6; }
+  .rz-taskbands { display:flex; gap:10px; margin-bottom:14px; }
+  .rz-taskbands span { font-size:13px; color:var(--muted); background:var(--black-mid); border:1px solid var(--hairline); padding:6px 12px; border-radius:999px; }
+  .rz-note { color: var(--muted); font-size: 14px; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="pf-page">
   <a class="pf-backlink" href="{% url 'exams:dashboard' %}">← Back to your tests</a>
 
-  <div class="pf-trf">
-    <div class="pf-trf-head">
-      <div class="pf-trf-eyebrow">Test Report Form</div>
-      <div class="pf-trf-title">{{ session.mock_exam.title }}</div>
-      <div class="pf-trf-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
-    </div>
-    <div class="pf-skills">
-      {% for name, band in skills %}
-      <div class="pf-skill">
-        <span class="pf-skill-name">{{ name }}</span>
-        <span class="pf-skill-band">{{ band }}</span>
-      </div>
-      {% endfor %}
-    </div>
-    <div class="pf-overall">
-      <span class="pf-overall-label">Overall Band Score</span>
-      <span class="pf-overall-band">{{ overall }}</span>
-    </div>
+  <div class="rz-head">
+    <div class="rz-eyebrow">Test Report Form</div>
+    <div class="rz-title">{{ session.mock_exam.title }}</div>
+    <div class="rz-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
+    <div class="rz-overall"><span class="lab">Overall Band Score</span><span class="val">{{ overall }}</span></div>
   </div>
 
-  <p class="pf-page-sub" style="font-size:12.5px;margin-top:16px;">
-    Bands are on the IELTS 0–9 scale; the overall is the average of the four skills, rounded to the
-    nearest half band. This is a mock result for practice, not an official IELTS score.
+  <div class="rz-tabs">
+    {% for s in skills %}
+    <button class="rz-tab" data-skill="{{ s.key }}">
+      <div class="n">{{ s.name }}</div>
+      <div class="b">{{ s.band }}</div>
+      <div class="hint">tap for detail</div>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% for s in skills %}
+  <section class="rz-panel" id="panel-{{ s.key }}">
+    <div class="rz-panel-head">
+      <h2>{{ s.name }}</h2>
+      <span class="s">Band {{ s.band }}{% if s.score %} · {{ s.score }}{% endif %}</span>
+    </div>
+
+    {% if s.kind == "sheet" %}
+      {% if s.rows %}
+      <table class="rz-table">
+        <thead><tr><th class="rz-num">Q</th><th></th><th>Your answer</th><th>Correct answer</th></tr></thead>
+        <tbody>
+          {% for row in s.rows %}
+          <tr class="rz-{{ row.status }}">
+            <td class="rz-num">{{ row.label }}</td>
+            <td class="rz-mark">{% if row.status == 'correct' %}✓{% elif row.status == 'partial' %}~{% elif row.status == 'blank' %}–{% else %}✗{% endif %}</td>
+            <td>{{ row.given|default:"—" }}</td>
+            <td>{{ row.correct }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="rz-note">No answer sheet available.</p>{% endif %}
+
+    {% elif s.kind == "writing" %}
+      <div class="rz-taskbands"><span>Task 1: {{ s.task1_band }}</span><span>Task 2: {{ s.task2_band }}</span></div>
+      {% if s.feedback %}<div class="rz-fb">{{ s.feedback }}</div>{% else %}<p class="rz-note">Your writing was marked — no written feedback was recorded.</p>{% endif %}
+      <details class="rz-essay"><summary>Your Task 1</summary><div class="body">{{ s.task1_text|default:"(no response)" }}</div></details>
+      <details class="rz-essay"><summary>Your Task 2</summary><div class="body">{{ s.task2_text|default:"(no response)" }}</div></details>
+
+    {% else %}
+      <p class="rz-note">Your Speaking band, assessed in your interview. Speaking has no written answer sheet.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <p class="pf-page-sub" style="font-size:12.5px;margin-top:20px;">
+    Bands are on the IELTS 0–9 scale; the overall is the average of the four skills. A mock result for practice, not an official IELTS score.
   </p>
 </div>
+
+<script>
+(function () {
+  var tabs = document.querySelectorAll(".rz-tab");
+  var panels = document.querySelectorAll(".rz-panel");
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () {
+      var key = t.getAttribute("data-skill");
+      var isOpen = t.classList.contains("on");
+      tabs.forEach(function (x) { x.classList.remove("on"); });
+      panels.forEach(function (p) { p.classList.remove("on"); });
+      if (!isOpen) {
+        t.classList.add("on");
+        var p = document.getElementById("panel-" + key);
+        if (p) p.classList.add("on");
+      }
+    });
+  });
+})();
+</script>
 {% endblock %}

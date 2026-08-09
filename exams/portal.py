@@ -563,21 +563,55 @@ def profile(request):
 def result(request, session_id):
     student = _student_for(request)
     session = get_object_or_404(
-        ExamSession.objects.select_related("mock_exam"), pk=session_id
+        ExamSession.objects.select_related(
+            "mock_exam__listening_test", "mock_exam__reading_test",
+            "listening_result", "reading_result", "writing_result",
+        ),
+        pk=session_id,
     )
     if session.student_id != (student.id if student else None):
         return redirect("exams:dashboard")
     if not session.results_published:
         return render(request, "portal/result_pending.html", {"session": session})
 
+    def fmt(v):
+        return bands.fmt(v) if v is not None else "—"
+
+    lr = getattr(session, "listening_result", None)
+    rr = getattr(session, "reading_result", None)
+    wr = getattr(session, "writing_result", None)
+
+    # Each skill carries its own detail: Listening/Reading -> answer sheet;
+    # Writing -> band + AI evaluation & feedback; Speaking -> band only. Shown
+    # only when the skill's tab is opened (see the template).
     skills = [
-        ("Listening", session.listening_band),
-        ("Reading", session.reading_band),
-        ("Writing", session.writing_band),
-        ("Speaking", None if session.speaking_band is None else float(session.speaking_band)),
+        {
+            "key": "listening", "name": "Listening", "band": fmt(session.listening_band),
+            "kind": "sheet", "score": f"{lr.score}/40" if lr else None,
+            "rows": build_answer_sheet(session.mock_exam.listening_test.extracted_data, lr.answers) if lr else [],
+        },
+        {
+            "key": "reading", "name": "Reading", "band": fmt(session.reading_band),
+            "kind": "sheet", "score": f"{rr.score}/40" if rr else None,
+            "rows": build_answer_sheet(session.mock_exam.reading_test.extracted_data, rr.answers) if rr else [],
+        },
+        {
+            "key": "writing", "name": "Writing", "band": fmt(session.writing_band),
+            "kind": "writing",
+            "feedback": (wr.ai_feedback if wr else "") or "",
+            "task1_band": fmt(wr.task1_band) if wr else "—",
+            "task2_band": fmt(wr.task2_band) if wr else "—",
+            "task1_text": wr.task1_text if wr else "",
+            "task2_text": wr.task2_text if wr else "",
+        },
+        {
+            "key": "speaking", "name": "Speaking",
+            "band": fmt(float(session.speaking_band)) if session.speaking_band is not None else "—",
+            "kind": "band",
+        },
     ]
     return render(request, "portal/result.html", {
         "session": session,
-        "skills": [(name, bands.fmt(b) if b is not None else "—") for name, b in skills],
-        "overall": bands.fmt(session.overall_band) if session.overall_band is not None else "—",
+        "skills": skills,
+        "overall": fmt(session.overall_band),
     })
