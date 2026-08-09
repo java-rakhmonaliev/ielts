@@ -2,36 +2,6 @@
 
 {% block title %}Book {{ exam.venue }} — Wunderkind IELTS{% endblock %}
 
-{% block extra_head %}
-<style>
-  .ob-head { border:1px solid var(--hairline); border-radius:20px; background:var(--black-mid); padding:22px 24px; }
-  .ob-head h1 { font-family:var(--font-ui); font-weight:700; font-size:22px; line-height:1.25; }
-  .ob-maps { display:inline-flex; align-items:center; gap:5px; font-size:13px; color:var(--muted); margin-top:6px; }
-  .ob-maps:hover { color:var(--yellow); }
-  .ob-head-meta { display:flex; gap:26px; flex-wrap:wrap; margin-top:16px; font-size:13.5px; color:rgba(var(--ink),.82); }
-  .ob-head-meta span { display:inline-flex; align-items:center; gap:8px; }
-  .ob-head-meta svg { width:17px; height:17px; color:var(--yellow); }
-
-  .ob-sec { margin-top:34px; }
-  .ob-sec h2 { font-family:var(--font-ui); font-weight:700; font-size:20px; }
-  .ob-sec p.hint { color:var(--muted); font-size:14px; margin-top:6px; max-width:60ch; }
-  .ob-row { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
-    border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:18px 20px; margin-top:14px; }
-  .ob-big { font-family:var(--font-ui); font-weight:700; font-size:22px; }
-  .ob-sub { color:var(--muted); font-size:13.5px; margin-top:3px; }
-  .ob-fixed { font-size:12px; color:var(--muted); border:1px solid var(--hairline); border-radius:999px; padding:8px 14px; }
-  select.ob-select { font:inherit; font-size:14px; color:var(--white); background:var(--input-bg);
-    border:1px solid var(--hairline); border-radius:12px; padding:11px 14px; cursor:pointer; }
-
-  .ob-pay { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
-    border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:20px 22px; margin-top:14px; }
-  .ob-price { font-family:var(--font-ui); font-weight:700; font-size:22px; }
-  .ob-agree { display:flex; align-items:center; gap:10px; font-size:14px; color:rgba(var(--ink),.85); flex:1; min-width:220px; }
-  .ob-agree input { width:18px; height:18px; accent-color: var(--yellow); }
-  .ob-agree a { color:var(--yellow); }
-</style>
-{% endblock %}
-
 {% block content %}
 <div class="pf-page">
   <a class="pf-backlink" href="{% url 'exams:offline' %}">← All exams</a>

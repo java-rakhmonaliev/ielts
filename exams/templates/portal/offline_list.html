@@ -98,7 +98,7 @@
           {% elif it.exam.is_full %}
             <span class="pf-btn pf-btn--ghost" style="opacity:.6;cursor:default;">Full</span>
           {% else %}
-            <a class="pf-btn pf-btn--gold" href="{% url 'exams:offline_book' it.exam.id %}">Book now</a>
+            <a class="pf-btn pf-btn--gold" href="{% url 'exams:offline_book' it.exam.id %}" data-sheet>Book now</a>
           {% endif %}
         </div>
       </div>

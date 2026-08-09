@@ -514,3 +514,55 @@
   }
   .pf-navlink { color: var(--white); }
 }
+
+/* ── Booking form (was inline in offline_book.html; global so it stays styled
+   when the confirm form is injected into a draggable sheet) ────────────── */
+.ob-head { border:1px solid var(--hairline); border-radius:20px; background:var(--black-mid); padding:22px 24px; }
+.ob-head h1 { font-family:var(--font-ui); font-weight:700; font-size:22px; line-height:1.25; }
+.ob-maps { display:inline-flex; align-items:center; gap:5px; font-size:13px; color:var(--muted); margin-top:6px; }
+.ob-maps:hover { color:var(--yellow); }
+.ob-head-meta { display:flex; gap:26px; flex-wrap:wrap; margin-top:16px; font-size:13.5px; color:rgba(var(--ink),.82); }
+.ob-head-meta span { display:inline-flex; align-items:center; gap:8px; }
+.ob-head-meta svg { width:17px; height:17px; color:var(--yellow); }
+.ob-sec { margin-top:28px; }
+.ob-sec h2 { font-family:var(--font-ui); font-weight:700; font-size:20px; }
+.ob-sec p.hint { color:var(--muted); font-size:14px; margin-top:6px; max-width:60ch; }
+.ob-row { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:18px 20px; margin-top:14px; }
+.ob-big { font-family:var(--font-ui); font-weight:700; font-size:22px; }
+.ob-sub { color:var(--muted); font-size:13.5px; margin-top:3px; }
+.ob-fixed { font-size:12px; color:var(--muted); border:1px solid var(--hairline); border-radius:999px; padding:8px 14px; }
+select.ob-select { font:inherit; font-size:14px; color:var(--white); background:var(--input-bg);
+  border:1px solid var(--hairline); border-radius:12px; padding:11px 14px; cursor:pointer; }
+.ob-pay { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
+  border:1px solid var(--hairline); border-radius:16px; background:var(--black-mid); padding:20px 22px; margin-top:14px; }
+.ob-price { font-family:var(--font-ui); font-weight:700; font-size:22px; }
+.ob-agree { display:flex; align-items:center; gap:10px; font-size:14px; color:rgba(var(--ink),.85); flex:1; min-width:220px; }
+.ob-agree input { width:18px; height:18px; accent-color: var(--yellow); }
+.ob-agree a { color:var(--yellow); }
+
+/* ── "Materialize" entrance — glass resolves from blur+scale (apple-design §12) */
+.pf-materialize > * { opacity: 0; transform: scale(.94) translateY(16px); filter: blur(9px);
+  will-change: opacity, transform, filter;
+  transition: opacity .6s var(--ease-liquid), transform .6s var(--ease-liquid), filter .6s var(--ease-liquid);
+  transition-delay: calc(var(--i, 0) * 85ms); }
+.pf-materialize.in > * { opacity: 1; transform: none; filter: blur(0); }
+
+/* ── Draggable bottom-sheet ──────────────────────────────── */
+.pf-scrim { position: fixed; inset: 0; z-index: 1500; background: rgba(0,0,0,.5);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; }
+.pf-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1600; max-height: 92vh; overflow: hidden;
+  display: flex; flex-direction: column; border-radius: 26px 26px 0 0; will-change: transform;
+  background: var(--black-mid); border-top: 1px solid var(--glass-hi);
+  box-shadow: 0 -20px 60px rgba(0,0,0,.5); margin: 0 auto; max-width: 720px; }
+.pf-sheet-grab { position: relative; flex: none; height: 34px; border: 0; background: transparent; cursor: grab; touch-action: none; }
+.pf-sheet-grab::before { content: ''; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: 44px; height: 5px; border-radius: 999px; background: var(--hairline); }
+.pf-sheet-grab:active { cursor: grabbing; }
+.pf-sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 clamp(18px,4vw,28px) clamp(22px,4vw,30px); }
+.pf-sheet-body .ob-sec:first-child { margin-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-materialize > * { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+  .pf-scrim { opacity: 1 !important; }
+}

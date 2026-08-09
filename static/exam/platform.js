@@ -20,14 +20,15 @@
     });
   }
 
-  /* ── Scroll reveal + staggered children ──────────────── */
+  /* ── Scroll reveal + staggered/materialized children ─── */
+  var REVEAL_SEL = ".pf-reveal, .pf-stagger, .pf-materialize, .pf-underline";
   function revealAll() {
-    document.querySelectorAll(".pf-reveal, .pf-stagger, .pf-underline").forEach(function (el) { el.classList.add("in"); });
+    document.querySelectorAll(REVEAL_SEL).forEach(function (el) { el.classList.add("in"); });
     document.querySelectorAll("[data-countup]").forEach(setFinal);
   }
 
   function initStagger() {
-    document.querySelectorAll(".pf-stagger").forEach(function (w) {
+    document.querySelectorAll(".pf-stagger, .pf-materialize").forEach(function (w) {
       Array.prototype.forEach.call(w.children, function (c, i) { c.style.setProperty("--i", i); });
     });
   }
@@ -158,11 +159,108 @@
     });
   }
 
+  /* ── A velocity-aware spring (animates from the current value, accepts a
+     release velocity, interruptible) — apple-design §4/§5. ─────────────── */
+  function spring(from, to, velocity, onUpdate, onDone, opts) {
+    opts = opts || {};
+    var stiffness = opts.stiffness || 240, damping = opts.damping || 28, mass = opts.mass || 1;
+    var x = from, v = velocity || 0, last = performance.now(), raf;
+    function step(now) {
+      var dt = Math.min(0.064, (now - last) / 1000); last = now;
+      var a = (-stiffness * (x - to) - damping * v) / mass;
+      v += a * dt; x += v * dt;
+      if (Math.abs(v) < 0.6 && Math.abs(x - to) < 0.6) { onUpdate(to); if (onDone) onDone(); return; }
+      onUpdate(x); raf = requestAnimationFrame(step);
+    }
+    raf = requestAnimationFrame(step);
+    return function cancel() { cancelAnimationFrame(raf); };
+  }
+
+  /* ── Draggable bottom-sheet (booking confirm) ───────────
+     Progressive enhancement: a link with [data-sheet] fetches its target,
+     drops the confirm form into a sheet that springs up. Drag the grab handle
+     to dismiss — 1:1 tracking, rubber-band at the top, release velocity handed
+     to the spring, momentum decides open-vs-close. Falls back to navigation. */
+  function rubber(over) { return (over * 0.55 * 300) / (300 + 0.55 * Math.abs(over)); }
+
+  function openSheet(bodyHTML) {
+    var scrim = document.createElement("div"); scrim.className = "pf-scrim";
+    var sheet = document.createElement("div"); sheet.className = "pf-sheet";
+    sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
+    sheet.innerHTML =
+      '<button class="pf-sheet-grab" aria-label="Close">​</button>' +
+      '<div class="pf-sheet-body">' + bodyHTML + '</div>';
+    document.body.appendChild(scrim); document.body.appendChild(sheet);
+    document.documentElement.style.overflow = "hidden";
+
+    var H = sheet.offsetHeight, y = H, cancelSpring = null;
+    function set(v) { y = v; sheet.style.transform = "translateY(" + v + "px)"; scrim.style.opacity = Math.max(0, 1 - v / H); }
+    set(H);
+    function close(vel) {
+      if (cancelSpring) cancelSpring();
+      cancelSpring = spring(y, H, vel || 0, set, function () {
+        document.documentElement.style.overflow = ""; scrim.remove(); sheet.remove();
+      }, { stiffness: 260, damping: 30 });
+    }
+    function openTo() { if (cancelSpring) cancelSpring(); cancelSpring = spring(y, 0, 0, set, null, { stiffness: 240, damping: 26 }); }
+    requestAnimationFrame(openTo);
+    scrim.addEventListener("click", function () { close(0); });
+    document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { close(0); document.removeEventListener("keydown", esc); } });
+
+    // Drag on the grab handle (and header area)
+    var grab = sheet.querySelector(".pf-sheet-grab");
+    var dragging = false, startPtr = 0, startY = 0, hist = [];
+    function onDown(e) {
+      dragging = true; if (cancelSpring) cancelSpring();
+      startPtr = e.clientY; startY = y; hist = [[performance.now(), e.clientY]];
+      grab.setPointerCapture && grab.setPointerCapture(e.pointerId);
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      var dy = e.clientY - startPtr, ny = startY + dy;
+      if (ny < 0) ny = -rubber(-ny);           // resist past the top
+      set(ny);
+      hist.push([performance.now(), e.clientY]); if (hist.length > 5) hist.shift();
+    }
+    function onUp() {
+      if (!dragging) return; dragging = false;
+      var vel = 0;
+      if (hist.length > 1) { var a = hist[0], b = hist[hist.length - 1]; var dt = (b[0] - a[0]) / 1000; if (dt > 0) vel = (b[1] - a[1]) / dt; }
+      var projected = y + vel * 0.1;            // momentum projection (§6)
+      if (projected > H * 0.4 || vel > 900) close(vel); else openTo();
+    }
+    grab.addEventListener("pointerdown", onDown);
+    grab.addEventListener("pointermove", onMove);
+    grab.addEventListener("pointerup", onUp);
+    grab.addEventListener("pointercancel", onUp);
+    return sheet;
+  }
+
+  function initSheets() {
+    if (reduce || !window.fetch) return; // no-JS/reduced -> the link just navigates
+    document.querySelectorAll("a[data-sheet]").forEach(function (link) {
+      link.addEventListener("click", function (e) {
+        e.preventDefault();
+        fetch(link.href, { headers: { "X-Requested-With": "fetch" } })
+          .then(function (r) { return r.text(); })
+          .then(function (html) {
+            var doc = new DOMParser().parseFromString(html, "text/html");
+            var page = doc.querySelector(".pf-page");
+            if (!page) { window.location.href = link.href; return; }
+            var back = page.querySelector(".pf-backlink"); if (back) back.remove();
+            openSheet(page.innerHTML);
+          })
+          .catch(function () { window.location.href = link.href; });
+      });
+    });
+  }
+
   function ready() {
     initExplode();
     initProgress();
     initTilt();
     initFaq();
+    initSheets();
     if (document.querySelector("[data-celebrate]")) setTimeout(burstConfetti, 350);
     if (reduce || !("IntersectionObserver" in window)) { revealAll(); return; }
     initStagger();
@@ -176,9 +274,9 @@
       });
     }, { threshold: 0.16, rootMargin: "0px 0px -8% 0px" });
 
-    document.querySelectorAll(".pf-reveal, .pf-stagger, .pf-underline").forEach(function (el) { io.observe(el); });
+    document.querySelectorAll(REVEAL_SEL).forEach(function (el) { io.observe(el); });
     document.querySelectorAll("[data-countup]").forEach(function (el) {
-      if (!el.closest(".pf-reveal, .pf-stagger")) io.observe(el);
+      if (!el.closest(".pf-reveal, .pf-stagger, .pf-materialize")) io.observe(el);
     });
   }
 
