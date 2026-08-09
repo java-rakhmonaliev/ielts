@@ -111,6 +111,10 @@ class ListeningTest(models.Model):
         blank=True,
         help_text="When the current extraction began — used to spot one that died.",
     )
+    published = models.BooleanField(
+        default=False,
+        help_text="Show in the student practice catalogue. Off = internal/draft.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -30,6 +30,7 @@ from .models import (
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    Sitting,
     Student,
     WritingResult,
 )
@@ -37,7 +38,9 @@ from .services.answer_sheet import build_answer_sheet
 from .services.scoring import block_question_numbers, score_answers, word_count
 
 SESSION_KEY = "exam_session_id"
-MOCK_EXAM_KEY = "mock_exam_id"
+# A supervised sitting the browser has unlocked (via its exam code) but not yet
+# started. Its mock is what the pre-test then launches.
+SITTING_KEY = "sitting_id"
 
 # Practice drills keep their own browser-session keys, separate from the mock
 # exam's, so a student can have a mock and a drill in flight independently.
@@ -91,12 +94,16 @@ def _session_ctx(request, session, part):
 # ---------------------------------------------------------------------------
 @require_http_methods(["GET", "POST"])
 def home(request):
+    """Supervised school entry: a class types the code of their Sitting."""
     error = ""
     if request.method == "POST":
         code = (request.POST.get("exam_code") or "").strip()
-        exam = MockExam.objects.filter(is_active=True, password=code).first() if code else None
-        if exam:
-            request.session[MOCK_EXAM_KEY] = exam.id
+        sitting = (
+            Sitting.objects.filter(is_active=True, code=code).select_related("mock_exam").first()
+            if code else None
+        )
+        if sitting:
+            request.session[SITTING_KEY] = sitting.id
             return redirect("exams:start")
         error = "That exam code wasn't recognised. Check it and try again."
     return render(request, "exam/home.html", {"error": error})
@@ -107,10 +114,14 @@ def home(request):
 # ---------------------------------------------------------------------------
 @require_http_methods(["GET", "POST"])
 def start(request):
-    exam_id = request.session.get(MOCK_EXAM_KEY)
-    exam = MockExam.objects.filter(pk=exam_id, is_active=True).first() if exam_id else None
-    if not exam:
+    sitting_id = request.session.get(SITTING_KEY)
+    sitting = (
+        Sitting.objects.filter(pk=sitting_id, is_active=True).select_related("mock_exam").first()
+        if sitting_id else None
+    )
+    if not sitting:
         return redirect("exams:home")
+    exam = sitting.mock_exam
 
     error = ""
     if request.method == "POST":
@@ -122,7 +133,10 @@ def start(request):
             error = "Please confirm you understand this is a timed test."
         else:
             student = Student.objects.create(full_name=full_name)
-            session = ExamSession.objects.create(student=student, mock_exam=exam)
+            # Belongs to this supervised sitting — its own ranking bucket.
+            session = ExamSession.objects.create(
+                student=student, mock_exam=exam, sitting=sitting
+            )
             request.session[SESSION_KEY] = session.id
             return redirect("exams:listening", session_id=session.id)
 

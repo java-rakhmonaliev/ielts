@@ -28,13 +28,13 @@ table and a band-distribution diagram, then the normal filtered changelist
     </style>
     <div class="wk-folders">
       {% for f in session_folders %}
-        <a class="wk-folder" href="?mock_exam__id__exact={{ f.pk }}">
+        <a class="wk-folder" href="{{ f.url }}">
           <span class="wk-folder-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.4a2 2 0 0 1 1.4.6l1 1a2 2 0 0 0 1.4.6H19a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           </span>
           <span class="wk-folder-body">
             <span class="wk-folder-name">{{ f.title }}</span>
-            <span class="wk-folder-count">{{ f.count }} student{{ f.count|pluralize }}</span>
+            <span class="wk-folder-count">{{ f.subtitle }} · {{ f.count }} student{{ f.count|pluralize }}</span>
           </span>
         </a>
       {% empty %}
@@ -42,14 +42,14 @@ table and a band-distribution diagram, then the normal filtered changelist
           <div class="wk-empty-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.4a2 2 0 0 1 1.4.6l1 1a2 2 0 0 0 1.4.6H19a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           </div>
-          <h3>No mock tests yet</h3>
-          <p>Create a mock exam and share its code — sessions appear here as students sit it.</p>
+          <h3>No sittings yet</h3>
+          <p>Create a <b>Sitting</b> (a class administration of a mock, with its own code) — sessions appear here as students sit it. Self-serve platform attempts show in their own folder.</p>
         </div>
       {% endfor %}
     </div>
   {% else %}
     <p style="margin:12px 0;">
-      <a href="{% url 'admin:exams_examsession_changelist' %}">&larr; All mock tests</a>
+      <a href="{% url 'admin:exams_examsession_changelist' %}">&larr; All sittings</a>
     </p>
 
     {% if folder_stats %}

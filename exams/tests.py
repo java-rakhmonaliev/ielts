@@ -20,6 +20,7 @@ from .models import (
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    Sitting,
     SkillAttempt,
     SpeakingBooking,
     SpeakingSlot,
@@ -62,9 +63,12 @@ def _make_exam():
     lt = ListeningTest.objects.create(title="L", password="lp", extracted_data=L_DATA)
     rt = ReadingTest.objects.create(title="R", password="rp", extracted_data=R_DATA)
     wp = WritingPrompt.objects.create(title="W", task1_question="Describe the chart.", task2_question="Discuss.")
-    return MockExam.objects.create(
-        title="Full Mock", password="EXAM2026", listening_test=lt, reading_test=rt, writing_prompt=wp
+    exam = MockExam.objects.create(
+        title="Full Mock", published=True, listening_test=lt, reading_test=rt, writing_prompt=wp
     )
+    # The supervised entry code lives on a Sitting now, not the mock.
+    Sitting.objects.create(mock_exam=exam, name="Test sitting", code="EXAM2026")
+    return exam
 
 
 class ScoringServiceTests(TestCase):
@@ -719,47 +723,44 @@ class AdminUiTests(TestCase):
         self.assertIn("wk-logo", body)
         self.assertIn("favicon.png", body)
 
-    def test_exam_sessions_open_as_a_folder_per_mock_test(self):
-        """No mock selected -> a folder per mock (with a student count) and no
-        student rows. Opening a folder -> the filtered table plus a way back."""
+    def test_exam_sessions_open_as_a_folder_per_sitting(self):
+        """No sitting selected -> a folder per supervised sitting (with a student
+        count). Opening one -> the filtered table plus a way back."""
         listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
         reading = ReadingTest.objects.create(
             title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
         )
         prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
-        mock1 = MockExam.objects.create(
-            title="Mock Test 1", password="c1", listening_test=listening,
+        mock = MockExam.objects.create(
+            title="Cambridge 21", listening_test=listening,
             reading_test=reading, writing_prompt=prompt,
         )
-        mock2 = MockExam.objects.create(
-            title="Mock Test 2", password="c2", listening_test=listening,
-            reading_test=reading, writing_prompt=prompt,
-        )
+        march = Sitting.objects.create(mock_exam=mock, name="March class", code="MAR")
+        april = Sitting.objects.create(mock_exam=mock, name="April class", code="APR")
         s1 = Student.objects.create(full_name="Aisha")
         s2 = Student.objects.create(full_name="Bek")
-        ExamSession.objects.create(student=s1, mock_exam=mock1)
-        ExamSession.objects.create(student=s2, mock_exam=mock1)
-        ExamSession.objects.create(student=s1, mock_exam=mock2)
+        ExamSession.objects.create(student=s1, mock_exam=mock, sitting=march)
+        ExamSession.objects.create(student=s2, mock_exam=mock, sitting=march)
+        ExamSession.objects.create(student=s1, mock_exam=mock, sitting=april)
 
         landing = self.client.get("/admin/exams/examsession/", HTTP_HOST="localhost")
         body = landing.content.decode()
         self.assertIn("wk-folder", body)
-        self.assertIn("Mock Test 1", body)
-        self.assertIn("Mock Test 2", body)
-        self.assertIn("2 students", body)   # Mock Test 1
-        self.assertIn("1 student", body)    # Mock Test 2 (singular)
-        # The landing is folders only, not the flat student list.
-        self.assertNotIn("Aisha", body)
+        self.assertIn("March class", body)
+        self.assertIn("April class", body)
+        self.assertIn("2 students", body)   # March
+        self.assertIn("1 student", body)    # April (singular)
+        self.assertNotIn("Aisha", body)     # folders only, no rows
 
         opened = self.client.get(
-            f"/admin/exams/examsession/?mock_exam__id__exact={mock1.pk}",
+            f"/admin/exams/examsession/?sitting__id__exact={march.pk}",
             HTTP_HOST="localhost",
         )
         obody = opened.content.decode()
-        self.assertIn("Aisha", obody)             # this mock's students show
+        self.assertIn("Aisha", obody)
         self.assertIn("Bek", obody)
-        self.assertNotIn("wk-folder", obody)      # not the folder grid
-        self.assertIn("All mock tests", obody)    # a link back to the folders
+        self.assertNotIn("wk-folder", obody)
+        self.assertIn("All sittings", obody)
 
     def test_open_folder_ranks_students_and_shows_a_distribution(self):
         listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
@@ -768,14 +769,15 @@ class AdminUiTests(TestCase):
         )
         prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
         mock = MockExam.objects.create(
-            title="Ranked Mock", password="c", listening_test=listening,
+            title="Ranked Mock", listening_test=listening,
             reading_test=reading, writing_prompt=prompt,
         )
+        self.sitting = Sitting.objects.create(mock_exam=mock, name="Class", code="RANK")
 
         def sit(name, l_raw, r_raw, speaking=None, t1=None, t2=None):
             s = ExamSession.objects.create(
                 student=Student.objects.create(full_name=name),
-                mock_exam=mock, speaking_band=speaking,
+                mock_exam=mock, sitting=self.sitting, speaking_band=speaking,
             )
             ListeningResult.objects.create(session=s, score=l_raw, answers={})
             ReadingResult.objects.create(session=s, score=r_raw, answers={})
@@ -788,7 +790,7 @@ class AdminUiTests(TestCase):
         sit("Low", 16, 15, Decimal("5.0"))                                    # avg 5.0 (partial)
 
         r = self.client.get(
-            f"/admin/exams/examsession/?mock_exam__id__exact={mock.pk}",
+            f"/admin/exams/examsession/?sitting__id__exact={self.sitting.pk}",
             HTTP_HOST="localhost",
         )
         body = r.content.decode()
@@ -1163,7 +1165,7 @@ class FreemiumTests(TestCase):
         rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
         wp = WritingPrompt.objects.create(title="W", task1_question="q", task2_question="q")
         return MockExam.objects.create(
-            title=title, password=title[:5], listening_test=lt, reading_test=rt, writing_prompt=wp,
+            title=title, published=True, listening_test=lt, reading_test=rt, writing_prompt=wp,
         )
 
     def _student(self, name="Stu", pro=False, tg=900001):
@@ -1287,10 +1289,10 @@ class PortalPracticeTests(TestCase):
 
     def setUp(self):
         self.client = Client()
-        self.l1 = ListeningTest.objects.create(title="L1", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED)
-        self.l2 = ListeningTest.objects.create(title="L2", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED)
-        self.r1 = ReadingTest.objects.create(title="R1", password="p", extracted_data=R_DATA, status=ReadingTest.Status.GENERATED)
-        self.wp = WritingPrompt.objects.create(title="WP1", task1_question="Describe", task2_question="Discuss")
+        self.l1 = ListeningTest.objects.create(title="L1", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED, published=True)
+        self.l2 = ListeningTest.objects.create(title="L2", password="p", extracted_data=L_DATA, status=ListeningTest.Status.GENERATED, published=True)
+        self.r1 = ReadingTest.objects.create(title="R1", password="p", extracted_data=R_DATA, status=ReadingTest.Status.GENERATED, published=True)
+        self.wp = WritingPrompt.objects.create(title="WP1", task1_question="Describe", task2_question="Discuss", published=True)
 
     def _student(self, pro=False, tg=700001):
         User = get_user_model()

@@ -72,8 +72,10 @@ class ReadingTestAdmin(admin.ModelAdmin):
         "status_badge",
         "question_progress",
         "duration_minutes",
+        "published",
         "created_at",
     )
+    list_editable = ("published",)
     search_fields = ("title", "slug")
     readonly_fields = (
         "slug",

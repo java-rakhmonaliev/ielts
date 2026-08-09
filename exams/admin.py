@@ -30,6 +30,7 @@ from .models import (
     PracticeAttempt,
     PracticeDrill,
     ReadingResult,
+    Sitting,
     SpeakingBooking,
     SpeakingSlot,
     Student,
@@ -45,15 +46,29 @@ from .models import (
 class MockExamAdmin(admin.ModelAdmin):
     help_intro = (
         "<b>Mock exams</b> are the full test a student sits — Listening → Reading → Writing, "
-        "timed, in one sitting.<br>"
-        "<b>To create one:</b> choose a Listening test, a Reading test, and a Writing prompt "
-        "(build those first), then set an <b>exam code</b> in the Password field. Share that code "
-        "with students — they enter it on the site to begin. Students never see their score; you "
-        "review every attempt under <b>Exam sessions</b>."
+        "timed, in one sitting. They are reusable <b>content</b>.<br>"
+        "<b>For a class:</b> create a <b>Sitting</b> of this mock (its own code) — students type that "
+        "code on /exam and their results rank within that sitting.<br>"
+        "<b>For self-serve platform students:</b> tick <b>Published</b> and they can take it from their "
+        "dashboard (first mock free, rest Pro). Students never see a score until you Publish results."
     )
-    list_display = ("title", "listening_test", "reading_test", "writing_prompt", "is_active", "created_at")
+    list_display = ("title", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
+    list_editable = ("published",)
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
+
+
+@admin.register(Sitting)
+class SittingAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Sittings</b> are one supervised administration of a mock to a class. Create one per "
+        "class: pick the mock, name it (e.g. 'March morning class'), and set the <b>code</b> the "
+        "students type on the /exam page. Each sitting is its own results/ranking bucket, so you can "
+        "run the same mock for many classes without their results mixing."
+    )
+    list_display = ("name", "mock_exam", "code", "is_active", "created_at")
+    search_fields = ("name", "code", "mock_exam__title")
+    autocomplete_fields = ("mock_exam",)
 
 
 @admin.register(WritingPrompt)
@@ -61,9 +76,11 @@ class WritingPromptAdmin(admin.ModelAdmin):
     help_intro = (
         "<b>Writing prompts</b> hold the two tasks a student writes.<br>"
         "<b>To create one:</b> write the Task 1 question (attach a chart / graph / map image if the "
-        "task needs one) and the Task 2 essay question. Then attach the prompt to a <b>Mock exam</b>."
+        "task needs one) and the Task 2 essay question. Tick <b>Published</b> to offer it in the "
+        "student Writing practice catalogue, or attach it to a <b>Mock exam</b>."
     )
-    list_display = ("title", "created_at")
+    list_display = ("title", "published", "created_at")
+    list_editable = ("published",)
 
 
 class PracticeDrillForm(forms.ModelForm):
@@ -251,44 +268,60 @@ class ExamSessionAdmin(admin.ModelAdmin):
     change_list_template = "admin/exams/examsession/change_list.html"
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
-        # The folder links filter by ?mock_exam__id__exact=; allow it even though
-        # it is no longer a registered list_filter.
-        if lookup == "mock_exam__id__exact":
+        # The folder links filter by sitting; allow those even though they aren't
+        # registered list_filters.
+        if lookup in ("sitting__id__exact", "sitting__isnull"):
             return True
         return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     def changelist_view(self, request, extra_context=None):
-        """When no mock test is selected, offer a folder per mock test instead of
-        one long mixed list. Opening a folder filters to that test and adds a
-        ranked results table and a band-distribution diagram above the list."""
+        """No sitting selected -> a folder per supervised sitting (a class that
+        sat a mock together), plus one 'Platform (self-serve)' folder for
+        individual attempts. Opening a folder ranks just that group — so classes
+        never merge, and self-serve users never swell a class ranking."""
         extra_context = extra_context or {}
-        mock_id = request.GET.get("mock_exam__id__exact")
-        folder_open = mock_id is not None
+        sitting_id = request.GET.get("sitting__id__exact")
+        platform = request.GET.get("sitting__isnull")
+        folder_open = sitting_id is not None or platform is not None
         extra_context["folder_open"] = folder_open
         # This template renders the instruction panel itself, at the very top;
         # tell the shared changelist template not to render it a second time.
         extra_context["suppress_global_help"] = True
         if not folder_open:
-            folders = MockExam.objects.annotate(
-                n_sessions=Count("sessions")
-            ).order_by("title")
-            extra_context["session_folders"] = [
-                {"title": m.title, "count": m.n_sessions, "pk": m.pk}
-                for m in folders
-            ]
+            folders = []
+            sittings = (
+                Sitting.objects.annotate(n_sessions=Count("sessions"))
+                .select_related("mock_exam").order_by("-created_at")
+            )
+            for s in sittings:
+                folders.append({
+                    "title": s.name, "subtitle": s.mock_exam.title,
+                    "count": s.n_sessions, "url": f"?sitting__id__exact={s.pk}",
+                })
+            platform_count = ExamSession.objects.filter(sitting__isnull=True).count()
+            if platform_count:
+                folders.append({
+                    "title": "Platform (self-serve)", "subtitle": "individual attempts",
+                    "count": platform_count, "url": "?sitting__isnull=1",
+                })
+            extra_context["session_folders"] = folders
+        elif platform is not None:
+            extra_context["folder_stats"] = self._folder_stats(
+                ExamSession.objects.filter(sitting__isnull=True))
         else:
-            extra_context["folder_stats"] = self._folder_stats(mock_id)
+            extra_context["folder_stats"] = self._folder_stats(
+                ExamSession.objects.filter(sitting_id=sitting_id))
         return super().changelist_view(request, extra_context=extra_context)
 
     # Skills in report order; matches ExamSession.bands_by_skill keys.
     SKILL_NAMES = ("Listening", "Reading", "Writing", "Speaking")
 
-    def _folder_stats(self, mock_id):
+    def _folder_stats(self, sessions_qs):
         """Ranking (best average first) and per-skill band distribution for one
-        mock test. Ranks on the mean of whatever skills are marked, so a session
-        counts even before writing or speaking is in."""
+        group of sessions. Ranks on the mean of whatever skills are marked, so a
+        session counts even before writing or speaking is in."""
         sessions = list(
-            ExamSession.objects.filter(mock_exam__id=mock_id).select_related(
+            sessions_qs.select_related(
                 "student", "listening_result", "reading_result", "writing_result",
             )
         )

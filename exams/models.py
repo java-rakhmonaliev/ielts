@@ -89,6 +89,10 @@ class WritingPrompt(models.Model):
         help_text="Optional image for Task 1 (chart/graph/diagram/map). Uploaded — no link needed.",
     )
     task2_question = models.TextField(help_text="Task 2 essay prompt.")
+    published = models.BooleanField(
+        default=False,
+        help_text="Show this in the student Writing practice catalogue. Off = internal/draft.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -106,7 +110,14 @@ class MockExam(models.Model):
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     password = models.CharField(
         max_length=100,
-        help_text="Exam code the student enters on the home page to begin.",
+        blank=True,
+        help_text="Legacy exam code. School sittings now carry their own code (see Sittings); "
+                  "leave blank for a self-serve platform mock.",
+    )
+    published = models.BooleanField(
+        default=False,
+        help_text="Offer this mock to self-serve platform students. Off = internal/draft or "
+                  "school-only (given out via a Sitting).",
     )
     listening_test = models.ForeignKey(
         "listening.ListeningTest", on_delete=models.PROTECT, related_name="mock_exams"
@@ -130,6 +141,29 @@ class MockExam(models.Model):
         if not self.slug:
             self.slug = _unique_slug(MockExam, self.title, "mock-exam", self.pk)
         super().save(*args, **kwargs)
+
+
+class Sitting(models.Model):
+    """One supervised administration of a mock to a group — 'Cambridge 21, March
+    class'. The exam code students type belongs here, not on the mock, so the same
+    mock can be run for many classes without their results merging: each Sitting
+    is its own results/ranking bucket. Platform self-serve attempts have no
+    Sitting (they're individual)."""
+
+    mock_exam = models.ForeignKey(MockExam, on_delete=models.PROTECT, related_name="sittings")
+    name = models.CharField(max_length=200, help_text="e.g. 'March morning class'.")
+    code = models.CharField(
+        max_length=100, unique=True,
+        help_text="The exam code this class types on the /exam page to begin.",
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} — {self.mock_exam.title}"
 
 
 class Enrollment(models.Model):
@@ -277,6 +311,11 @@ class ExamSession(models.Model):
 
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="sessions")
     mock_exam = models.ForeignKey(MockExam, on_delete=models.CASCADE, related_name="sessions")
+    # Set for a supervised school sitting (ranking is per-sitting); null for a
+    # self-serve platform attempt (individual — never merged into a class).
+    sitting = models.ForeignKey(
+        Sitting, on_delete=models.SET_NULL, null=True, blank=True, related_name="sessions"
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.IN_PROGRESS
     )

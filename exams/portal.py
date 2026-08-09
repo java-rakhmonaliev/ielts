@@ -205,8 +205,15 @@ def dashboard(request):
         Enrollment.objects.filter(student=student).values_list("mock_exam_id", flat=True)
     )
 
+    # Self-serve catalogue = published mocks, plus any the student was enrolled
+    # in or has already started (so a school/granted mock still shows for them).
+    mock_ids = set(
+        MockExam.objects.filter(is_active=True, published=True).values_list("id", flat=True)
+    )
+    mock_ids |= enrolled_ids | set(sessions.keys())
+
     in_progress, done, to_sit, locked = [], [], [], []
-    for mock in MockExam.objects.filter(is_active=True).order_by("created_at"):
+    for mock in MockExam.objects.filter(id__in=mock_ids, is_active=True).order_by("created_at"):
         session = sessions.get(mock.id)
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
@@ -353,11 +360,11 @@ def practice_catalog(request):
         "student": student,
         "is_pro": student.is_pro,
         "listening": _catalog_items(student, "listening",
-            ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED).order_by("-created_at")),
+            ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED, published=True).order_by("-created_at")),
         "reading": _catalog_items(student, "reading",
-            ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED).order_by("-created_at")),
+            ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True).order_by("-created_at")),
         "writing": _catalog_items(student, "writing",
-            WritingPrompt.objects.all().order_by("-created_at")),
+            WritingPrompt.objects.filter(published=True).order_by("-created_at")),
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
     })
@@ -375,7 +382,7 @@ def practice_start(request, skill, test_id):
     if student is None or skill not in ("listening", "reading"):
         return redirect("exams:practice_catalog")
     model = ListeningTest if skill == "listening" else ReadingTest
-    test = get_object_or_404(model, pk=test_id, status=model.Status.GENERATED)
+    test = get_object_or_404(model, pk=test_id, status=model.Status.GENERATED, published=True)
 
     attempt = _existing_attempt(student, skill, test)
     if attempt and attempt.completed:
@@ -441,7 +448,7 @@ def practice_writing_start(request, prompt_id):
     student = _student_for(request)
     if student is None:
         return redirect("admin:index")
-    prompt = get_object_or_404(WritingPrompt, pk=prompt_id)
+    prompt = get_object_or_404(WritingPrompt, pk=prompt_id, published=True)
     attempt = _existing_attempt(student, "writing", prompt)
     if attempt and attempt.completed:
         return redirect("exams:practice_result", attempt_id=attempt.id)
