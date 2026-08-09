@@ -1,49 +1,7 @@
 {% extends "admin/index.html" %}
 
-{% block content %}
-{# The page already carries an "Exam Studio" heading, so this is just the lead. #}
-<p class="wk-dash-lead">Build IELTS mock exams from PDFs, share a code with your students, and review their results — all from here.</p>
+{% comment %}Lean dashboard: no guide cards or explanations, no Recent actions.{% endcomment %}
 
-<div class="wk-guide">
-  <details class="wk-card wk-card--fold">
-    <summary><span class="wk-chev" aria-hidden="true"></span><h3>How it works</h3></summary>
-    <ol class="wk-steps-list">
-      <li><b>Build the tests.</b> Add a <b>Listening test</b> and a <b>Reading test</b>: upload the PDF (plus audio for listening), then click <b>⚡ Extract &amp; Generate</b> — the AI turns the PDF into a ready test.</li>
-      <li><b>Add a Writing prompt</b> — the Task 1 and Task 2 questions.</li>
-      <li><b>Create a Mock Exam.</b> Combine one listening test, one reading test, and one writing prompt, then set an <b>exam code</b>.</li>
-      <li><b>Share the exam code</b> with students. They open the site, enter it, and sit the full timed test (Listening → Reading → Writing).</li>
-      <li><b>Review results</b> under <b>Exam sessions</b> — scores and each student's writing. Students never see their own score.</li>
-    </ol>
-  </details>
+{% block content %}{{ block.super }}{% endblock %}
 
-  <details class="wk-card wk-card--fold">
-    <summary><span class="wk-chev" aria-hidden="true"></span><h3>What's in the menu</h3></summary>
-    <dl class="wk-glossary">
-      <dt>Mock exams <span class="wk-tag wk-tag-create">you create</span></dt>
-      <dd>The full test a student sits. Combine your tests + a writing prompt and set the exam code.</dd>
-
-      <dt>Listening&nbsp;tests · Reading&nbsp;tests <span class="wk-tag wk-tag-create">you create</span></dt>
-      <dd>Test content the AI builds from a PDF. Make these before a Mock Exam.</dd>
-
-      <dt>Writing prompts <span class="wk-tag wk-tag-create">you create</span></dt>
-      <dd>The two writing tasks (Task 1 can include a chart/graph/map image).</dd>
-
-      <dt>Exam sessions <span class="wk-tag wk-tag-review">you review</span></dt>
-      <dd>Each student's attempt and results. Open one to see the full breakdown.</dd>
-
-      <dt>Practice drills <span class="wk-tag wk-tag-create">optional</span></dt>
-      <dd>Single-skill practice with instant feedback for the student.</dd>
-
-      <dt>Students &amp; raw results <span class="wk-tag wk-tag-auto">automatic</span></dt>
-      <dd>Written for you as students take tests. Kept off this dashboard — you read them
-          in context inside an exam session.</dd>
-    </dl>
-  </details>
-</div>
-
-{{ block.super }}
-{% endblock %}
-
-{# Recent actions is noise on a single-instructor console — drop the panel and
-   let the app list use the full width. #}
 {% block sidebar %}{% endblock %}

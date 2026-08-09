@@ -710,7 +710,8 @@ class AdminUiTests(TestCase):
         self.assertIn("/admin/exams/mockexam/", body)
         self.assertIn("/admin/exams/examsession/", body)
         self.assertIn("/admin/exams/student/", body)
-        self.assertIn("/admin/exams/enrollment/", body)
+        # Enrollment has no admin page anymore (Pro is the access model).
+        self.assertNotIn("/admin/exams/enrollment/", body)
 
     def test_hidden_records_are_still_reachable_directly(self):
         """Hidden from the index, not removed — links and inlines still work."""

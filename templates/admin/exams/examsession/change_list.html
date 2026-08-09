@@ -8,12 +8,6 @@ table and a band-distribution diagram, then the normal filtered changelist
 {% endcomment %}
 
 {% block content %}
-  {% if cl.model_admin.help_intro %}
-    <details class="wk-help">
-      <summary><span class="wk-chev" aria-hidden="true"></span>About this page</summary>
-      <div class="wk-help-body">{{ cl.model_admin.help_intro|safe }}</div>
-    </details>
-  {% endif %}
   {% if session_folders %}
     <style>
       .wk-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:18px 0;}

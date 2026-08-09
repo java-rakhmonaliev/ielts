@@ -758,17 +758,8 @@ class SpeakingBookingAdmin(admin.ModelAdmin):
     raw_id_fields = ("slot",)
 
 
-@admin.register(Enrollment)
-class EnrollmentAdmin(admin.ModelAdmin):
-    help_intro = (
-        "<b>Enrollments</b> are how a registered student is allowed to sit a mock — the access is "
-        "tied to their account, so there's no shareable code. After confirming a payment, add an "
-        "enrollment linking the <b>student</b> to the <b>mock</b>. They'll see it on their page and "
-        "can sit it once."
-    )
-    list_display = ("student", "mock_exam", "created_at")
-    search_fields = ("student__full_name", "mock_exam__title")
-    autocomplete_fields = ("student", "mock_exam")
+# Enrollment has no admin page — Pro (and the first-free rule) is the access
+# model now, so manual per-mock grants aren't part of the day-to-day UI.
 
 
 @admin.register(ListeningResult)
