@@ -113,12 +113,25 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
             "password": test.password,
             "slug": test.slug,
             "totalQuestions": settings.READING_TOTAL_QUESTIONS,
-            "durationMinutes": test.duration_minutes,
+            # A practice drill that serves only some passages gets a proportional
+            # timer (60 min / 3 passages = 20 min each), not the full paper's time.
+            "durationMinutes": _scaled_duration(test, data, "sections"),
             "testData": data,
             "session": session or None,
         }),
     }
     return render_to_string("reading/test_template.html", context)
+
+
+def _scaled_duration(test, data, key):
+    """Time proportional to how much of the paper is served. A drill limited to
+    a subset of sections/parts gets its share of the full duration (e.g. one of
+    three reading passages = 60/3 = 20 min); the whole paper keeps its full time."""
+    full = (test.extracted_data or {}).get(key, []) or []
+    shown = data.get(key, []) if isinstance(data, dict) else []
+    if full and shown and len(shown) < len(full):
+        return max(1, round(test.duration_minutes * len(shown) / len(full)))
+    return test.duration_minutes
 
 
 def _embeddable_json(data: dict) -> str:

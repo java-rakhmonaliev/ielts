@@ -418,3 +418,23 @@ class AdminActionsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         content = b"".join(response.streaming_content)
         self.assertIn(b"secret", content)
+
+
+class ScaledDurationTests(TestCase):
+    """A practice drill limited to some passages gets a proportional timer."""
+
+    def _test(self, sections=3, minutes=60):
+        from types import SimpleNamespace
+        data = {"sections": [{"section_number": i + 1} for i in range(sections)]}
+        return SimpleNamespace(extracted_data=data, duration_minutes=minutes), data
+
+    def test_one_passage_is_a_third_of_the_time(self):
+        from reading.services.html_generator import _scaled_duration
+        test, full = self._test()
+        self.assertEqual(_scaled_duration(test, {"sections": full["sections"][:1]}, "sections"), 20)
+        self.assertEqual(_scaled_duration(test, {"sections": full["sections"][:2]}, "sections"), 40)
+
+    def test_full_paper_keeps_full_time(self):
+        from reading.services.html_generator import _scaled_duration
+        test, full = self._test()
+        self.assertEqual(_scaled_duration(test, full, "sections"), 60)
