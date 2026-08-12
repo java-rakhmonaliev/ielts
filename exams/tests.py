@@ -1687,6 +1687,18 @@ class PortalPracticeTests(TestCase):
         self.assertContains(page, "be specific")   # the quoted fix is rendered
 
     @override_settings(GEMINI_API_KEY="x")
+    def test_no_rewrite_offer_when_already_band7(self):
+        student = self._student(tg=700005)
+        self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
+        attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
+        t1 = self._fake_mark("task1_academic", "", "x", 1); t1["overall_band"] = 7.5
+        t2 = self._fake_mark("task2", "", "y", 1); t2["overall_band"] = 8.0
+        attempt.ai_detail = {"task1": t1, "task2": t2}
+        attempt.task1_text = "x"; attempt.task2_text = "y"; attempt.completed = True; attempt.save()
+        page = self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertNotContains(page, "Band-7 rewrite")   # already 7+ — no offer
+
+    @override_settings(GEMINI_API_KEY="x")
     def test_band7_rewrite_on_demand(self):
         from exams.services import writing_examiner as examiner
         student = self._student(tg=700004)

@@ -750,6 +750,15 @@ def _mark_writing_attempt(attempt):
                            or detail.get("task1", {}).get("examiner_note") or "")
 
 
+def _below_band7(mark):
+    """A task is worth rewriting only if it's under Band 7 — no point 'improving'
+    a 7+ essay down to a Band-7 model answer."""
+    try:
+        return bool(mark) and float(mark.get("overall_band") or 0) < 7
+    except (TypeError, ValueError):
+        return False
+
+
 @login_required
 def practice_result(request, attempt_id):
     student = _student_for(request)
@@ -769,7 +778,8 @@ def practice_result(request, attempt_id):
             ],
             "has_mark": bool(d.get("task1") or d.get("task2")),
             "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
-            "can_rewrite": bool(getattr(settings, "GEMINI_API_KEY", "")),
+            "can_rewrite": bool(getattr(settings, "GEMINI_API_KEY", ""))
+                           and (_below_band7(d.get("task1")) or _below_band7(d.get("task2"))),
             "rewrite_url": reverse("exams:practice_rewrite", args=[attempt.id]),
         }
     return render(request, "portal/practice_result.html", ctx)
@@ -788,12 +798,12 @@ def practice_rewrite(request, attempt_id):
     detail = dict(attempt.ai_detail or {})
     prompt = attempt.writing_prompt
     try:
-        if attempt.task1_text.strip() and "rewrite1" not in detail:
+        if attempt.task1_text.strip() and "rewrite1" not in detail and _below_band7(detail.get("task1")):
             detail["rewrite1"] = examiner.rewrite_to_band7(
                 "task1_academic", getattr(prompt, "task1_question", ""), attempt.task1_text,
                 word_count(attempt.task1_text), marking=detail.get("task1"),
                 image=_task1_image_bytes(prompt))
-        if attempt.task2_text.strip() and "rewrite2" not in detail:
+        if attempt.task2_text.strip() and "rewrite2" not in detail and _below_band7(detail.get("task2")):
             detail["rewrite2"] = examiner.rewrite_to_band7(
                 "task2", getattr(prompt, "task2_question", ""), attempt.task2_text,
                 word_count(attempt.task2_text), marking=detail.get("task2"))
@@ -915,7 +925,8 @@ def result(request, session_id):
             ],
             "has_mark": bool(d.get("task1") or d.get("task2")),
             "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
-            "can_rewrite": bool(getattr(settings, "ANTHROPIC_API_KEY", "")),
+            "can_rewrite": bool(getattr(settings, "ANTHROPIC_API_KEY", ""))
+                           and (_below_band7(d.get("task1")) or _below_band7(d.get("task2"))),
             "rewrite_url": reverse("exams:mock_rewrite", args=[session.id]),
         }
 
@@ -946,12 +957,12 @@ def mock_rewrite(request, session_id):
     prompt = session.mock_exam.writing_prompt
     detail = dict(wr.ai_detail or {})
     try:
-        if (wr.task1_text or "").strip() and "rewrite1" not in detail:
+        if (wr.task1_text or "").strip() and "rewrite1" not in detail and _below_band7(detail.get("task1")):
             detail["rewrite1"] = examiner.rewrite_to_band7(
                 "task1_academic", getattr(prompt, "task1_question", ""), wr.task1_text,
                 wr.task1_word_count, marking=detail.get("task1"),
                 image=_task1_image_bytes(prompt), provider="claude")
-        if (wr.task2_text or "").strip() and "rewrite2" not in detail:
+        if (wr.task2_text or "").strip() and "rewrite2" not in detail and _below_band7(detail.get("task2")):
             detail["rewrite2"] = examiner.rewrite_to_band7(
                 "task2", getattr(prompt, "task2_question", ""), wr.task2_text,
                 wr.task2_word_count, marking=detail.get("task2"), provider="claude")
