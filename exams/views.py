@@ -41,6 +41,8 @@ SESSION_KEY = "exam_session_id"
 # A supervised sitting the browser has unlocked (via its exam code) but not yet
 # started. Its mock is what the pre-test then launches.
 SITTING_KEY = "sitting_id"
+# Or a mock unlocked directly by its own access password (no Sitting needed).
+MOCK_KEY = "exam_mock_id"
 
 # Practice drills keep their own browser-session keys, separate from the mock
 # exam's, so a student can have a mock and a drill in flight independently.
@@ -99,11 +101,22 @@ def home(request):
     if request.method == "POST":
         code = (request.POST.get("exam_code") or "").strip()
         sitting = (
-            Sitting.objects.filter(is_active=True, code=code).select_related("mock_exam").first()
+            Sitting.objects.filter(is_active=True, code__iexact=code).select_related("mock_exam").first()
             if code else None
         )
         if sitting:
             request.session[SITTING_KEY] = sitting.id
+            request.session.pop(MOCK_KEY, None)
+            return redirect("exams:start")
+        # Fallback: a mock's own access password, so a mock can be sat without
+        # setting up a Sitting. (Blank passwords never match.)
+        mock = (
+            MockExam.objects.filter(is_active=True, password=code).exclude(password="").first()
+            if code else None
+        )
+        if mock:
+            request.session[MOCK_KEY] = mock.id
+            request.session.pop(SITTING_KEY, None)
             return redirect("exams:start")
         error = "That exam code wasn't recognised. Check it and try again."
     return render(request, "exam/home.html", {"error": error})
@@ -119,9 +132,14 @@ def start(request):
         Sitting.objects.filter(pk=sitting_id, is_active=True).select_related("mock_exam").first()
         if sitting_id else None
     )
-    if not sitting:
+    if sitting:
+        exam = sitting.mock_exam
+    else:
+        # Entered by a mock's own password (no Sitting).
+        mock_id = request.session.get(MOCK_KEY)
+        exam = MockExam.objects.filter(pk=mock_id, is_active=True).first() if mock_id else None
+    if exam is None:
         return redirect("exams:home")
-    exam = sitting.mock_exam
 
     error = ""
     if request.method == "POST":

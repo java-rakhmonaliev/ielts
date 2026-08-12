@@ -103,6 +103,25 @@ class HomeAndPretestTests(TestCase):
         r = self.client.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
         self.assertRedirects(r, reverse("exams:start"))
 
+    def test_home_accepts_case_insensitive_code(self):
+        r = self.client.post(reverse("exams:home"), {"exam_code": "exam2026"})
+        self.assertRedirects(r, reverse("exams:start"))
+
+    def test_home_accepts_a_mock_password_without_a_sitting(self):
+        # A mock can be sat by its own password even with no Sitting set up.
+        self.exam.password = "mock5"
+        self.exam.save(update_fields=["password"])
+        r = self.client.post(reverse("exams:home"), {"exam_code": "mock5"})
+        self.assertRedirects(r, reverse("exams:start"))
+        start = self.client.post(reverse("exams:start"), {"full_name": "Pw User", "consent": "on"})
+        session = ExamSession.objects.get(student__full_name="Pw User")
+        self.assertEqual(session.mock_exam, self.exam)
+        self.assertIsNone(session.sitting)   # no Sitting — self-serve style
+
+    def test_home_blank_password_never_matches(self):
+        r = self.client.post(reverse("exams:home"), {"exam_code": ""})
+        self.assertContains(r, "recognised")
+
     def test_start_without_verified_code_redirects_home(self):
         r = self.client.get(reverse("exams:start"))
         self.assertRedirects(r, reverse("exams:home"))
