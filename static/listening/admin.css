@@ -1616,9 +1616,10 @@ body::after {
 }
 
 /* ── Glass panels ─────────────────────────────────────────────────────── */
-.dashboard .module, fieldset.module, .module, .wk-card,
-#content-related .module, #changelist .results,
-.login #container, .submit-row, .object-tools .wk-help {
+/* Glass panels — MAIN CONTENT ONLY (the sidebar keeps its clean flat styling,
+   otherwise every nav section boxes up and reads as 'connected'). */
+#content-main .module, .dashboard .module, #content-main fieldset.module, .wk-card,
+#content-related .module, #changelist .results, .login #container {
   position: relative;
   background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02)) !important;
   -webkit-backdrop-filter: blur(35px) saturate(150%); backdrop-filter: blur(35px) saturate(150%);
