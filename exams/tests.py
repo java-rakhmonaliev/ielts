@@ -1770,11 +1770,21 @@ class ExamFlowGuardTests(TestCase):
 
     def test_flow_goes_straight_into_listening(self):
         """No briefing/confirmation screen between the pretest and the exam."""
-        r = self.client.post(reverse("exams:start"), {"full_name": "Bob", "consent": "on"})
+        fresh = Client()
+        fresh.post(reverse("exams:home"), {"exam_code": "EXAM2026"})
+        r = fresh.post(reverse("exams:start"), {"full_name": "Bob", "consent": "on"})
         session = ExamSession.objects.latest("started_at")
         self.assertRedirects(
             r, reverse("exams:listening", args=[session.id]), fetch_redirect_response=False
         )
+
+    def test_second_start_without_reentering_code_is_refused(self):
+        """The entry code is consumed at start, so pressing Back can't spawn a
+        second session for the same student."""
+        before = ExamSession.objects.count()
+        r = self.client.post(reverse("exams:start"), {"full_name": "Dupe", "consent": "on"})
+        self.assertRedirects(r, reverse("exams:home"))
+        self.assertEqual(ExamSession.objects.count(), before)
 
     def test_finished_section_cannot_be_reopened(self):
         ListeningResult.objects.create(session=self.session, score=10, answers={})

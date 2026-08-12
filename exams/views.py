@@ -100,22 +100,26 @@ def home(request):
     error = ""
     if request.method == "POST":
         code = (request.POST.get("exam_code") or "").strip()
-        sitting = (
-            Sitting.objects.filter(is_active=True, code__iexact=code).select_related("mock_exam").first()
-            if code else None
+        # Match case-insensitively, but only when the match is unambiguous — codes
+        # that differ only by case (or a password shared by two mocks) must not
+        # silently route a class into the wrong exam/sitting, so [:2] + a length
+        # check rejects ambiguous input rather than picking one arbitrarily.
+        sittings = (
+            list(Sitting.objects.filter(is_active=True, code__iexact=code).select_related("mock_exam")[:2])
+            if code else []
         )
-        if sitting:
-            request.session[SITTING_KEY] = sitting.id
+        if len(sittings) == 1:
+            request.session[SITTING_KEY] = sittings[0].id
             request.session.pop(MOCK_KEY, None)
             return redirect("exams:start")
-        # Fallback: a mock's own access password, so a mock can be sat without
-        # setting up a Sitting. (Blank passwords never match.)
-        mock = (
-            MockExam.objects.filter(is_active=True, password=code).exclude(password="").first()
-            if code else None
+        # Fallback: a published mock's own access password, so a mock can be sat
+        # without a Sitting. (Blank passwords never match; drafts are excluded.)
+        mocks = (
+            list(MockExam.objects.filter(is_active=True, published=True, password__iexact=code).exclude(password="")[:2])
+            if code else []
         )
-        if mock:
-            request.session[MOCK_KEY] = mock.id
+        if len(mocks) == 1:
+            request.session[MOCK_KEY] = mocks[0].id
             request.session.pop(SITTING_KEY, None)
             return redirect("exams:start")
         error = "That exam code wasn't recognised. Check it and try again."
@@ -156,6 +160,9 @@ def start(request):
                 student=student, mock_exam=exam, sitting=sitting
             )
             request.session[SESSION_KEY] = session.id
+            # Consume the entry codes so pressing Back can't spawn a 2nd session.
+            request.session.pop(SITTING_KEY, None)
+            request.session.pop(MOCK_KEY, None)
             return redirect("exams:listening", session_id=session.id)
 
     return render(request, "exam/pretest.html", {"exam": exam, "error": error})
