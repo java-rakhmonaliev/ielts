@@ -692,22 +692,62 @@ def practice_writing_submit(request):
     t2 = payload.get("task2_text") or ""
     attempt.task1_text = t1
     attempt.task2_text = t2
-    # Immediate AI band + feedback (practice, so the student sees it now).
-    if getattr(settings, "ANTHROPIC_API_KEY", "") and (t1 or t2):
-        prompt = attempt.writing_prompt
-        try:
-            b1, b2, feedback = writing_ai.assess_texts(
-                getattr(prompt, "task1_question", ""), getattr(prompt, "task2_question", ""),
-                t1, t2, word_count(t1), word_count(t2),
-            )
-            attempt.band = writing_ai.writing_band(b1, b2)
-            attempt.ai_feedback = feedback
-        except writing_ai.WritingAIError:
-            attempt.ai_feedback = ""
+    # Structured examiner marking, shown immediately (practice).
+    _mark_writing_attempt(attempt)
     attempt.completed = True
     attempt.save()
     request.session.pop(SKILL_KEY, None)
     return JsonResponse({"next": reverse("exams:practice_result", args=[attempt.id])})
+
+
+def _task1_image_bytes(prompt):
+    """(bytes, mime) of the Task-1 visual, or None — so the examiner can check the
+    figures the candidate reported against the chart."""
+    field = getattr(prompt, "task1_image", None)
+    if not field:
+        return None
+    try:
+        import mimetypes
+        field.open("rb")
+        data = field.read()
+        field.close()
+        mime = mimetypes.guess_type(field.name)[0] or "image/png"
+        return (data, mime)
+    except Exception:
+        return None
+
+
+def _mark_writing_attempt(attempt):
+    """Run the structured examiner on both tasks and store bands + detail on the
+    attempt. Best effort — leaves the attempt un-banded if the examiner is down."""
+    from .services import writing_examiner as examiner
+    t1, t2 = attempt.task1_text, attempt.task2_text
+    if not (getattr(settings, "GEMINI_API_KEY", "") and (t1.strip() or t2.strip())):
+        return
+    prompt = attempt.writing_prompt
+    detail, b1, b2 = {}, None, None
+    try:
+        if t1.strip():
+            m1 = examiner.mark_essay("task1_academic", getattr(prompt, "task1_question", ""),
+                                     t1, word_count(t1), image=_task1_image_bytes(prompt))
+            detail["task1"] = m1
+            b1 = m1["overall_band"]
+        if t2.strip():
+            m2 = examiner.mark_essay("task2", getattr(prompt, "task2_question", ""),
+                                     t2, word_count(t2))
+            detail["task2"] = m2
+            b2 = m2["overall_band"]
+    except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured):
+        pass
+    attempt.ai_detail = detail
+    if b1 is not None and b2 is not None:
+        attempt.band = bands.writing_band(b1, b2)          # Task 2 counts double
+    elif b2 is not None:
+        attempt.band = bands.round_half_band(b2)
+    elif b1 is not None:
+        attempt.band = bands.round_half_band(b1)
+    attempt.ai_feedback = (detail.get("task2", {}).get("examiner_note")
+                           or detail.get("task1", {}).get("examiner_note") or "")
 
 
 @login_required
@@ -720,7 +760,47 @@ def practice_result(request, attempt_id):
         ctx["rows"] = build_answer_sheet(test.extracted_data, attempt.answers)
         pct = round(100 * attempt.score / attempt.total) if attempt.total else 0
         ctx["pct"] = pct
+    elif attempt.skill == "writing":
+        d = attempt.ai_detail or {}
+        ctx["writing"] = {
+            "tasks": [
+                {"n": 1, "label": "Task 1", "mark": d.get("task1"), "text": attempt.task1_text, "rewrite": d.get("rewrite1")},
+                {"n": 2, "label": "Task 2", "mark": d.get("task2"), "text": attempt.task2_text, "rewrite": d.get("rewrite2")},
+            ],
+            "has_mark": bool(d.get("task1") or d.get("task2")),
+            "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
+            "can_rewrite": bool(getattr(settings, "GEMINI_API_KEY", "")),
+        }
     return render(request, "portal/practice_result.html", ctx)
+
+
+@login_required
+@require_http_methods(["POST"])
+def practice_rewrite(request, attempt_id):
+    """Generate the Band-7 rewrite of the essays on demand, store it, and return
+    ok — the result page reloads to render it."""
+    student = _student_for(request)
+    attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student, skill="writing")
+    from .services import writing_examiner as examiner
+    if not getattr(settings, "GEMINI_API_KEY", ""):
+        return JsonResponse({"error": "The rewrite service isn't available."}, status=503)
+    detail = dict(attempt.ai_detail or {})
+    prompt = attempt.writing_prompt
+    try:
+        if attempt.task1_text.strip() and "rewrite1" not in detail:
+            detail["rewrite1"] = examiner.rewrite_to_band7(
+                "task1_academic", getattr(prompt, "task1_question", ""), attempt.task1_text,
+                word_count(attempt.task1_text), marking=detail.get("task1"),
+                image=_task1_image_bytes(prompt))
+        if attempt.task2_text.strip() and "rewrite2" not in detail:
+            detail["rewrite2"] = examiner.rewrite_to_band7(
+                "task2", getattr(prompt, "task2_question", ""), attempt.task2_text,
+                word_count(attempt.task2_text), marking=detail.get("task2"))
+    except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured) as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+    attempt.ai_detail = detail
+    attempt.save(update_fields=["ai_detail"])
+    return JsonResponse({"ok": True})
 
 
 @login_required

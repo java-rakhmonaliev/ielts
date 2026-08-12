@@ -1651,23 +1651,62 @@ class PortalPracticeTests(TestCase):
         self.assertTrue(SkillAttempt.objects.filter(student=student, listening_test=self.l2).exists())
 
     @override_settings(ANTHROPIC_API_KEY="x")
-    def test_writing_practice_gives_instant_ai_band(self):
-        from exams.services import writing_ai
+    def _fake_mark(self, task_type, question, body, wc, image=None):
+        first = "Task Achievement" if task_type == "task1_academic" else "Task Response"
+        return {
+            "overall_band": 6.0, "examiner_note": "Good structure overall.",
+            "criteria": [
+                {"name": first, "band": 6.0, "summary": "Addresses the task.",
+                 "strengths": ["Clear introduction"], "issues": [{"quote": "aaa", "problem": "vague", "fix": "be specific"}]},
+                {"name": "Coherence and Cohesion", "band": 6.0, "summary": "Organised.", "strengths": [], "issues": []},
+                {"name": "Lexical Resource", "band": 6.5, "summary": "Adequate.", "strengths": [], "issues": []},
+                {"name": "Grammatical Range and Accuracy", "band": 6.0, "summary": "Mixed.", "strengths": [], "issues": []},
+            ],
+        }
+
+    @override_settings(GEMINI_API_KEY="x")
+    def test_writing_practice_gives_structured_examiner_feedback(self):
+        from exams.services import writing_examiner as examiner
         student = self._student(tg=700003)
         self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
         attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
-        with patch.object(writing_ai, "assess_texts", return_value=(Decimal("6.0"), Decimal("6.5"), "Good structure.")):
+        with patch.object(examiner, "mark_essay", side_effect=self._fake_mark):
             sub = self.client.post(
                 reverse("exams:practice_writing_submit"),
-                data=json.dumps({"task1_text": "aaa", "task2_text": "bbb"}),
+                data=json.dumps({"task1_text": "aaa words", "task2_text": "bbb words"}),
                 content_type="application/json", HTTP_HOST="localhost",
             )
         self.assertEqual(sub.status_code, 200)
         attempt.refresh_from_db()
         self.assertTrue(attempt.completed)
-        self.assertIn("Good structure", attempt.ai_feedback)
         self.assertIsNotNone(attempt.band)
-        self.assertContains(self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost"), "Good structure")
+        self.assertIn("task1", attempt.ai_detail)
+        self.assertIn("Good structure", attempt.ai_feedback)
+        page = self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "Task Achievement")
+        self.assertContains(page, "be specific")   # the quoted fix is rendered
+
+    @override_settings(GEMINI_API_KEY="x")
+    def test_band7_rewrite_on_demand(self):
+        from exams.services import writing_examiner as examiner
+        student = self._student(tg=700004)
+        self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
+        attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
+        attempt.task1_text = "aaa"; attempt.task2_text = "bbb"; attempt.completed = True
+        attempt.ai_detail = {  # marking already done — the rewrite button follows it
+            "task1": self._fake_mark("task1_academic", "", "aaa", 2),
+            "task2": self._fake_mark("task2", "", "bbb", 2),
+        }
+        attempt.save()
+        fake = {"improved_essay": "A markedly better essay.",
+                "changes": [{"aspect": "Lexical", "before": "aaa", "after": "eloquent phrasing", "why": "stronger word choice"}]}
+        with patch.object(examiner, "rewrite_to_band7", return_value=fake):
+            r = self.client.post(reverse("exams:practice_rewrite", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        attempt.refresh_from_db()
+        self.assertIn("rewrite1", attempt.ai_detail)
+        page = self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "markedly better essay")
 
 
 class WritingAITests(TestCase):

@@ -237,6 +237,9 @@ AI_PROVIDER = env("AI_PROVIDER", default="gemini")
 
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-3.5-flash")
+# Fallback chain for the structured writing examiner — tries each in order (a
+# retired model 404s, a spent free-tier quota 429s; falling through rides both).
+GEMINI_MODELS = env.list("GEMINI_MODELS", default=[GEMINI_MODEL])
 
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5")

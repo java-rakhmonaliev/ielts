@@ -39,6 +39,7 @@ urlpatterns = [
     path("my/practice/take/<int:attempt_id>/", portal.practice_take, name="skill_take"),
     path("my/practice/submit/", portal.practice_skill_submit, name="practice_skill_submit"),
     path("my/practice/result/<int:attempt_id>/", portal.practice_result, name="practice_result"),
+    path("my/practice/rewrite/<int:attempt_id>/", portal.practice_rewrite, name="practice_rewrite"),
     path("my/practice/<str:skill>/<int:test_id>/start/", portal.practice_start, name="practice_start"),
     path("my/start/<int:mock_id>/", portal.start_mock, name="start_mock"),
     path("my/result/<int:session_id>/", portal.result, name="result"),

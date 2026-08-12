@@ -466,6 +466,9 @@ class SkillAttempt(models.Model):
     total = models.IntegerField(null=True, blank=True)
     band = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     ai_feedback = models.TextField(blank=True)             # writing
+    # Structured examiner output for writing: per-task marking (4 criteria with
+    # bands + quoted issues + examiner note) and, when requested, a Band-7 rewrite.
+    ai_detail = models.JSONField(default=dict, blank=True)
     completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

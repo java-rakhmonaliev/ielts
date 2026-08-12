@@ -17,9 +17,41 @@
   .pr-correct .pr-mark { color: #6ee7a8; } .pr-wrong .pr-mark, .pr-blank .pr-mark { color: #ff9d94; }
   .pr-partial .pr-mark { color: var(--yellow); }
   .pr-fb { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 20px; margin-top: 18px; line-height: 1.6; white-space: pre-wrap; color: rgba(var(--ink),.9); }
-  .pr-essay { margin-top: 16px; }
+  .pr-essay { margin-top: 14px; }
   .pr-essay summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
   .pr-essay .body { white-space: pre-wrap; color: rgba(var(--ink),.8); margin-top: 10px; line-height: 1.6; }
+
+  /* ── Structured writing feedback ── */
+  .wf-task { border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--black-mid); padding: clamp(18px,3vw,26px); margin-top: 18px; }
+  .wf-head { display: flex; align-items: center; justify-content: space-between; }
+  .wf-head h2 { font-family: var(--font-display); font-size: 26px; text-transform: uppercase; }
+  .wf-band { font-family: var(--font-display); font-size: 34px; color: var(--yellow); line-height: 1; }
+  .wf-crit { display: grid; gap: 16px; margin-top: 16px; }
+  .wf-c { border: 1px solid var(--hairline); border-radius: 14px; padding: 16px; background: rgba(255,255,255,.02); }
+  .wf-c-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .wf-c-name { font-family: var(--font-ui); font-weight: 700; font-size: 14.5px; }
+  .wf-c-band { font-family: var(--font-mono); font-weight: 600; color: var(--yellow); }
+  .wf-bar { height: 6px; border-radius: 999px; background: var(--hairline); margin: 9px 0 12px; overflow: hidden; }
+  .wf-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--yellow-dim), var(--yellow)); border-radius: 999px; }
+  .wf-c-sum { font-size: 14px; line-height: 1.6; color: rgba(var(--ink),.85); }
+  .wf-str { margin: 10px 0 0; padding-left: 18px; }
+  .wf-str li { font-size: 13.5px; color: #9fe6bf; line-height: 1.5; }
+  .wf-issue { margin-top: 12px; border-left: 2px solid #ff9d94; padding-left: 12px; }
+  .wf-quote { font-style: italic; color: rgba(var(--ink),.9); font-size: 13.5px; }
+  .wf-prob { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .wf-fix { font-size: 13.5px; color: #9fe6bf; margin-top: 3px; }
+  .wf-note { margin-top: 16px; border: 1px solid var(--border); background: rgba(245,200,0,.06); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.6; }
+
+  .wf-rewrite { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(245,200,0,.05); padding: clamp(18px,3vw,26px); margin-top: 18px; }
+  .wf-rewrite h3 { font-family: var(--font-ui); font-weight: 700; font-size: 16px; color: var(--yellow); }
+  .wf-essay { white-space: pre-wrap; line-height: 1.7; margin-top: 12px; color: rgba(var(--ink),.92); font-size: 15px; }
+  .wf-changes { display: grid; gap: 10px; margin-top: 16px; }
+  .wf-change { border: 1px solid var(--hairline); border-radius: 12px; padding: 12px 14px; background: var(--black-mid); }
+  .wf-change .aspect { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .wf-change .ba { font-size: 14px; margin-top: 5px; line-height: 1.55; }
+  .wf-change .ba s { color: #ff9d94; }
+  .wf-change .ba b { color: #9fe6bf; }
+  .wf-change .why { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
 </style>
 {% endblock %}
 
@@ -38,14 +70,63 @@
   </div>
 
   {% if attempt.skill == 'writing' %}
-    {% if attempt.ai_feedback %}
-      <div class="pr-fb">{{ attempt.ai_feedback }}</div>
+    {% if writing.has_mark %}
+      {% for t in writing.tasks %}{% if t.mark %}
+      <section class="wf-task">
+        <div class="wf-head"><h2>{{ t.label }}</h2><span class="wf-band">{{ t.mark.overall_band }}</span></div>
+        <div class="wf-crit">
+          {% for c in t.mark.criteria %}
+          <div class="wf-c">
+            <div class="wf-c-top"><span class="wf-c-name">{{ c.name }}</span><span class="wf-c-band">{{ c.band }}</span></div>
+            <div class="wf-bar"><i style="width:{% widthratio c.band 9 100 %}%"></i></div>
+            <p class="wf-c-sum">{{ c.summary }}</p>
+            {% if c.strengths %}<ul class="wf-str">{% for s in c.strengths %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+            {% for i in c.issues %}
+            <div class="wf-issue">
+              <div class="wf-quote">“{{ i.quote }}”</div>
+              <div class="wf-prob">{{ i.problem }}</div>
+              <div class="wf-fix">→ {{ i.fix }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% if t.mark.examiner_note %}<div class="wf-note">{{ t.mark.examiner_note }}</div>{% endif %}
+      </section>
+      {% endif %}{% endfor %}
+
+      {% if writing.has_rewrite %}
+        {% for t in writing.tasks %}{% if t.rewrite %}
+        <section class="wf-rewrite">
+          <h3>{{ t.label }} — rewritten to Band 7</h3>
+          <div class="wf-essay">{{ t.rewrite.improved_essay }}</div>
+          {% if t.rewrite.changes %}
+          <div class="wf-changes">
+            {% for ch in t.rewrite.changes %}
+            <div class="wf-change">
+              <div class="aspect">{{ ch.aspect }}</div>
+              <div class="ba"><s>{{ ch.before }}</s> &nbsp;→&nbsp; <b>{{ ch.after }}</b></div>
+              <div class="why">{{ ch.why }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </section>
+        {% endif %}{% endfor %}
+      {% elif writing.can_rewrite %}
+        <button id="wf-rewrite-btn" class="pf-btn pf-btn--gold pf-btn--lg" style="margin-top:20px;"
+                data-url="{% url 'exams:practice_rewrite' attempt.id %}">✨ Show a Band-7 rewrite of my essays</button>
+        <div id="wf-rewrite-msg" class="pf-page-sub" style="margin-top:10px;"></div>
+      {% endif %}
+
     {% else %}
       <div class="pr-fb">Your answer was saved. Automatic marking isn't available right now — try again shortly.</div>
     {% endif %}
+
     <details class="pr-essay"><summary>Your Task 1</summary><div class="body">{{ attempt.task1_text|default:"(no response)" }}</div></details>
     <details class="pr-essay"><summary>Your Task 2</summary><div class="body">{{ attempt.task2_text|default:"(no response)" }}</div></details>
-    <p class="pf-page-sub" style="font-size:12.5px;margin-top:16px;">This is an AI estimate for practice, not an official IELTS score.</p>
+    <p class="pf-page-sub" style="font-size:12.5px;margin-top:16px;">An AI examiner estimate for practice, not an official IELTS score.</p>
+
   {% else %}
     <table class="pr-table">
       <thead><tr><th class="pr-num">Q</th><th></th><th>Your answer</th><th>Correct answer</th></tr></thead>
@@ -62,4 +143,23 @@
     </table>
   {% endif %}
 </div>
+
+<script>
+(function () {
+  var btn = document.getElementById("wf-rewrite-btn");
+  if (!btn) return;
+  var msg = document.getElementById("wf-rewrite-msg");
+  var csrf = "{{ csrf_token }}";
+  btn.addEventListener("click", function () {
+    btn.disabled = true; msg.textContent = "Writing a Band-7 version — this can take a moment…";
+    fetch(btn.getAttribute("data-url"), { method: "POST", headers: { "X-CSRFToken": csrf } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (res.ok && res.d.ok) { window.location.reload(); }
+        else { btn.disabled = false; msg.textContent = (res.d && res.d.error) || "Couldn't generate a rewrite right now — try again shortly."; }
+      })
+      .catch(function () { btn.disabled = false; msg.textContent = "Network error — please try again."; });
+  });
+})();
+</script>
 {% endblock %}
