@@ -663,9 +663,14 @@ def practice_writing_take(request, attempt_id):
     if attempt.completed:
         return redirect("exams:practice_result", attempt_id=attempt.id)
     request.session[SKILL_KEY] = attempt.id
+    prompt = attempt.writing_prompt
     return _no_store(render(request, "portal/practice_writing.html", {
         "attempt": attempt,
-        "prompt": attempt.writing_prompt,
+        "prompt": prompt,
+        "tasks": [
+            {"n": 1, "question": prompt.task1_question, "image": getattr(prompt, "task1_image", None), "min": 150},
+            {"n": 2, "question": prompt.task2_question, "image": None, "min": 250},
+        ],
         "submit_url": reverse("exams:practice_writing_submit"),
     }))
 
