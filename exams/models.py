@@ -680,6 +680,9 @@ class WritingResult(models.Model):
         verbose_name="AI Task 2 band",
     )
     ai_feedback = models.TextField(blank=True)
+    # Structured examiner output (4 criteria + quoted issues per task, and a
+    # Band-7 rewrite when requested) — shown on the result page.
+    ai_detail = models.JSONField(default=dict, blank=True)
     ai_assessed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):

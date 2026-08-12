@@ -1,0 +1,69 @@
+{% comment %}Structured writing examiner feedback. Vars: wf {tasks, has_mark,
+has_rewrite, can_rewrite, rewrite_url}. Used by practice + mock result pages.{% endcomment %}
+{% if wf.has_mark %}
+  {% for t in wf.tasks %}{% if t.mark %}
+  <section class="wf-task">
+    <div class="wf-head"><h3>{{ t.label }}</h3><span class="wf-band">{{ t.mark.overall_band }}</span></div>
+    <div class="wf-crit">
+      {% for c in t.mark.criteria %}
+      <div class="wf-c">
+        <div class="wf-c-top"><span class="wf-c-name">{{ c.name }}</span><span class="wf-c-band">{{ c.band }}</span></div>
+        <div class="wf-bar"><i style="width:{% widthratio c.band 9 100 %}%"></i></div>
+        <p class="wf-c-sum">{{ c.summary }}</p>
+        {% if c.strengths %}<ul class="wf-str">{% for s in c.strengths %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+        {% for i in c.issues %}
+        <div class="wf-issue">
+          <div class="wf-quote">“{{ i.quote }}”</div>
+          <div class="wf-prob">{{ i.problem }}</div>
+          <div class="wf-fix">→ {{ i.fix }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if t.mark.examiner_note %}<div class="wf-note">{{ t.mark.examiner_note }}</div>{% endif %}
+  </section>
+  {% endif %}{% endfor %}
+
+  {% if wf.has_rewrite %}
+    {% for t in wf.tasks %}{% if t.rewrite %}
+    <section class="wf-rewrite">
+      <h4>{{ t.label }} — rewritten to Band 7</h4>
+      <div class="wf-essay">{{ t.rewrite.improved_essay }}</div>
+      {% if t.rewrite.changes %}
+      <div class="wf-changes">
+        {% for ch in t.rewrite.changes %}
+        <div class="wf-change">
+          <div class="aspect">{{ ch.aspect }}</div>
+          <div class="ba"><s>{{ ch.before }}</s> &nbsp;→&nbsp; <b>{{ ch.after }}</b></div>
+          <div class="why">{{ ch.why }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}{% endfor %}
+  {% elif wf.can_rewrite %}
+    <button id="wf-rewrite-btn" class="pf-btn pf-btn--gold pf-btn--lg" style="margin-top:20px;"
+            data-url="{{ wf.rewrite_url }}">✨ Show a Band-7 rewrite of my essays</button>
+    <div id="wf-rewrite-msg" class="pf-page-sub" style="margin-top:10px;"></div>
+    <script>
+    (function () {
+      var btn = document.getElementById("wf-rewrite-btn");
+      if (!btn) return;
+      var msg = document.getElementById("wf-rewrite-msg");
+      var csrf = "{{ csrf_token }}";
+      btn.addEventListener("click", function () {
+        btn.disabled = true; msg.textContent = "Writing a Band-7 version — this can take a moment…";
+        fetch(btn.getAttribute("data-url"), { method: "POST", headers: { "X-CSRFToken": csrf } })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (res.ok && res.d.ok) { window.location.reload(); }
+            else { btn.disabled = false; msg.textContent = (res.d && res.d.error) || "Couldn't generate a rewrite right now — try again shortly."; }
+          })
+          .catch(function () { btn.disabled = false; msg.textContent = "Network error — please try again."; });
+      });
+    })();
+    </script>
+  {% endif %}
+{% endif %}

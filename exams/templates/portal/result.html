@@ -97,6 +97,8 @@
           <span class="rz-spin" aria-hidden="true"></span>
           Your Writing is being assessed by AI right now — this page will update in a moment. Refresh in a minute to see your band and feedback.
         </div>
+      {% elif wf.has_mark %}
+        {% include "portal/_writing_feedback.html" %}
       {% else %}
       <div class="rz-taskbands"><span>Task 1: {{ s.task1_band }}</span><span>Task 2: {{ s.task2_band }}</span></div>
       {% if s.feedback %}<div class="rz-fb">{{ s.feedback }}</div>{% else %}<p class="rz-note">Your writing was marked — no written feedback was recorded.</p>{% endif %}

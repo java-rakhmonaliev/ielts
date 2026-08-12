@@ -1739,6 +1739,45 @@ class WritingAITests(TestCase):
         # The examiner's real bands are untouched — it's only a suggestion.
         self.assertIsNone(self.writing.task1_band)
 
+    def _fake_mark(self, task_type, q, body, wc, image=None, provider="gemini"):
+        first = "Task Achievement" if task_type == "task1_academic" else "Task Response"
+        return {"overall_band": 6.5, "examiner_note": "Solid mid-band overall.", "criteria": [
+            {"name": first, "band": 6.5, "summary": "Addresses the task.", "strengths": ["Clear"], "issues": [{"quote": "x", "problem": "vague", "fix": "specific"}]},
+            {"name": "Coherence and Cohesion", "band": 6.0, "summary": "ok", "strengths": [], "issues": []},
+            {"name": "Lexical Resource", "band": 7.0, "summary": "ok", "strengths": [], "issues": []},
+            {"name": "Grammatical Range and Accuracy", "band": 6.5, "summary": "ok", "strengths": [], "issues": []},
+        ]}
+
+    @override_settings(ANTHROPIC_API_KEY="x")
+    def test_structured_assess_stores_criteria_and_bands(self):
+        from exams.services import writing_ai, writing_examiner
+        with patch.object(writing_examiner, "mark_essay", side_effect=self._fake_mark):
+            writing_ai.structured_assess(self.writing)
+        self.writing.refresh_from_db()
+        self.assertIn("task1", self.writing.ai_detail)
+        self.assertIn("Task Achievement", str(self.writing.ai_detail))
+        self.assertIsNotNone(self.writing.ai_task1_band)
+        self.assertIn("Solid mid-band", self.writing.ai_feedback)
+
+    @override_settings(ANTHROPIC_API_KEY="x")
+    def test_mock_band7_rewrite_endpoint(self):
+        from exams.services import writing_examiner
+        User = get_user_model()
+        u = User.objects.create_user(username="mockrw", is_active=True); u.set_unusable_password(); u.save()
+        self.student.user = u; self.student.save(update_fields=["user"])
+        self.session.results_published = True
+        self.session.save(update_fields=["results_published"])
+        self.writing.ai_detail = {"task1": self._fake_mark("task1_academic", "", "x", 1),
+                                  "task2": self._fake_mark("task2", "", "y", 1)}
+        self.writing.save(update_fields=["ai_detail"])
+        client = Client(); client.force_login(u)
+        fake = {"improved_essay": "A distinctly stronger essay.", "changes": []}
+        with patch.object(writing_examiner, "rewrite_to_band7", return_value=fake):
+            r = client.post(reverse("exams:mock_rewrite", args=[self.session.id]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        self.writing.refresh_from_db()
+        self.assertIn("rewrite1", self.writing.ai_detail)
+
     @override_settings(ANTHROPIC_API_KEY="test-key")
     def test_writing_submission_auto_triggers_assessment(self):
         from exams.services import writing_ai

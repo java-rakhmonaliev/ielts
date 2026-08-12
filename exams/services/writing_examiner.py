@@ -159,7 +159,22 @@ def _essay_block(task_type, question, body, word_count, has_image=False):
     )
 
 
-def _contents(text, image):
+def _strip_fences(text):
+    text = (text or "").strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    return text
+
+
+def _generate(text, image, system, schema, temperature, check, provider):
+    """Dispatch to the chosen backend. Isolated so tests can stub the call."""
+    if provider == "claude":
+        return _generate_claude(text, image, system, schema, temperature, check)
+    return _generate_gemini(text, image, system, schema, temperature, check)
+
+
+# ── Gemini backend ─────────────────────────────────────────────────────────
+def _gemini_contents(text, image):
     from google.genai import types
     if image is None:
         return text
@@ -167,69 +182,85 @@ def _contents(text, image):
     return [types.Part.from_bytes(data=data, mime_type=mime), text]
 
 
-def _salvage(schema, response):
-    try:
-        text = (response.text or "").strip()
-    except Exception:
-        return None
-    if text.startswith("```"):
-        text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
-    try:
-        return schema.model_validate_json(text)
-    except Exception:
-        return None
-
-
-def _client():
+def _generate_gemini(text, image, system, schema, temperature, check):
     from google import genai
-    if not settings.GEMINI_API_KEY:
-        raise ExaminerNotConfigured("GEMINI_API_KEY is not set.")
-    return genai.Client(api_key=settings.GEMINI_API_KEY)
-
-
-def _generate(contents, system, schema, temperature, check):
-    """Try each model in settings.GEMINI_MODELS until one returns a usable result.
-    Isolated so tests can stub the whole network call."""
     from google.genai import errors as genai_errors
     from google.genai import types
-    client = _client()
+    if not settings.GEMINI_API_KEY:
+        raise ExaminerNotConfigured("GEMINI_API_KEY is not set.")
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    contents = _gemini_contents(text, image)
     failures = []
     for model in settings.GEMINI_MODELS:
         try:
             response = client.models.generate_content(
                 model=model, contents=contents,
                 config=types.GenerateContentConfig(
-                    system_instruction=system,
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    temperature=temperature,
+                    system_instruction=system, response_mime_type="application/json",
+                    response_schema=schema, temperature=temperature,
                 ),
             )
         except genai_errors.APIError as exc:
             if exc.code in (401, 403):
-                raise ExaminerNotConfigured(
-                    f"Google rejected the GEMINI_API_KEY (HTTP {exc.code})."
-                ) from exc
+                raise ExaminerNotConfigured(f"Google rejected the GEMINI_API_KEY (HTTP {exc.code}).") from exc
             failures.append((model, exc.code))
             logger.warning("Gemini model %s failed (HTTP %s)", model, exc.code)
             continue
-
         try:
             result = response.parsed
         except Exception:
             result = None
         if result is None:
-            result = _salvage(schema, response)
+            try:
+                result = schema.model_validate_json(_strip_fences(response.text))
+            except Exception:
+                result = None
         if result is None or not check(result):
             failures.append((model, "unusable output"))
             continue
         return result
-
     if failures and all(code == 429 for _, code in failures):
-        raise ExaminerUnavailable(
-            "The writing examiner is over its quota right now — wait a minute and resubmit."
-        )
+        raise ExaminerUnavailable("The writing examiner is over its quota right now — wait a minute and resubmit.")
     raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.")
+
+
+# ── Claude backend ─────────────────────────────────────────────────────────
+def _claude_content(text, image):
+    if image is None:
+        return text
+    import base64
+    data, mime = image
+    return [
+        {"type": "image", "source": {"type": "base64", "media_type": mime,
+                                     "data": base64.standard_b64encode(data).decode()}},
+        {"type": "text", "text": text},
+    ]
+
+
+def _generate_claude(text, image, system, schema, temperature, check):
+    import json as _json
+    import anthropic
+    if not settings.ANTHROPIC_API_KEY:
+        raise ExaminerNotConfigured("ANTHROPIC_API_KEY is not set.")
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=1)
+    system = (system + "\n\nReturn ONLY a single JSON object matching this JSON Schema — "
+              "no prose, no markdown fences:\n" + _json.dumps(schema.model_json_schema()))
+    try:
+        message = client.messages.create(
+            model=settings.CLAUDE_MODEL, max_tokens=4096, temperature=temperature,
+            system=system, messages=[{"role": "user", "content": _claude_content(text, image)}],
+        )
+    except Exception as exc:
+        logger.warning("Claude examiner call failed: %s", exc)
+        raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.") from exc
+    out = _strip_fences("".join(b.text for b in message.content if getattr(b, "type", "") == "text"))
+    try:
+        result = schema.model_validate_json(out)
+    except Exception:
+        raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.")
+    if not check(result):
+        raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.")
+    return result
 
 
 def _order_criteria(raw):
@@ -245,14 +276,14 @@ def _order_criteria(raw):
     return slots
 
 
-def mark_essay(task_type, question, body, word_count, image=None):
+def mark_essay(task_type, question, body, word_count, image=None, provider="gemini"):
     """Returns {'overall_band', 'criteria', 'examiner_note'}."""
     block = _essay_block(task_type, question, body, word_count, has_image=image is not None)
     result = _generate(
-        contents=_contents(block, image),
+        text=block, image=image,
         system=MARKING_SYSTEM.format(first_criterion=_first_criterion(task_type)),
         schema=MarkingResult, temperature=0.2,
-        check=lambda r: len(r.criteria) >= 4,
+        check=lambda r: len(r.criteria) >= 4, provider=provider,
     )
     names = [_first_criterion(task_type)] + CRITERIA_TAIL
     criteria = []
@@ -267,7 +298,7 @@ def mark_essay(task_type, question, body, word_count, image=None):
             "examiner_note": result.examiner_note}
 
 
-def rewrite_to_band7(task_type, question, body, word_count, marking=None, image=None):
+def rewrite_to_band7(task_type, question, body, word_count, marking=None, image=None, provider="gemini"):
     """Returns {'improved_essay', 'changes'}."""
     prompt = _essay_block(task_type, question, body, word_count, has_image=image is not None)
     if marking:
@@ -275,9 +306,9 @@ def rewrite_to_band7(task_type, question, body, word_count, marking=None, image=
             f"- {c['name']} ({c['band']}): {c['summary']}" for c in marking["criteria"])
         prompt += f"\n\nEXAMINER FEEDBACK TO ADDRESS:\n{weaknesses}"
     result = _generate(
-        contents=_contents(prompt, image),
+        text=prompt, image=image,
         system=REWRITE_SYSTEM, schema=Rewrite, temperature=0.4,
-        check=lambda r: bool(r.improved_essay.strip()),
+        check=lambda r: bool(r.improved_essay.strip()), provider=provider,
     )
     return {"improved_essay": result.improved_essay.strip(),
             "changes": [c.model_dump() for c in result.changes]}

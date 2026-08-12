@@ -127,6 +127,62 @@ def writing_band(task1_band, task2_band):
     return bands.writing_band(task1_band, task2_band)
 
 
+def _task1_image_bytes(prompt):
+    field = getattr(prompt, "task1_image", None)
+    if not field:
+        return None
+    try:
+        import mimetypes
+        field.open("rb")
+        data = field.read()
+        field.close()
+        return (data, mimetypes.guess_type(field.name)[0] or "image/png")
+    except Exception:
+        return None
+
+
+def structured_assess(writing):
+    """Run the structured examiner (Claude) on both tasks and store the full
+    per-criterion analysis on the WritingResult, plus the band suggestions and a
+    short feedback note. Best effort — leaves fields unset if the examiner is down."""
+    from . import writing_examiner as examiner
+    prompt = getattr(writing.session.mock_exam, "writing_prompt", None)
+    detail, b1, b2 = {}, None, None
+    try:
+        if (writing.task1_text or "").strip():
+            m1 = examiner.mark_essay(
+                "task1_academic", getattr(prompt, "task1_question", ""),
+                writing.task1_text, writing.task1_word_count,
+                image=_task1_image_bytes(prompt), provider="claude")
+            detail["task1"] = m1
+            b1 = m1["overall_band"]
+        if (writing.task2_text or "").strip():
+            m2 = examiner.mark_essay(
+                "task2", getattr(prompt, "task2_question", ""),
+                writing.task2_text, writing.task2_word_count, provider="claude")
+            detail["task2"] = m2
+            b2 = m2["overall_band"]
+    except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured):
+        # Fall back to the lightweight text assessment so the examiner still
+        # gets a suggestion.
+        try:
+            return assess_writing(writing)
+        except WritingAIError:
+            return writing
+    writing.ai_detail = detail
+    if b1 is not None:
+        writing.ai_task1_band = _band(b1)
+    if b2 is not None:
+        writing.ai_task2_band = _band(b2)
+    notes = [detail.get("task1", {}).get("examiner_note", ""),
+             detail.get("task2", {}).get("examiner_note", "")]
+    writing.ai_feedback = "\n\n".join(n for n in notes if n)
+    writing.ai_assessed_at = timezone.now()
+    writing.save(update_fields=["ai_detail", "ai_task1_band", "ai_task2_band",
+                                "ai_feedback", "ai_assessed_at"])
+    return writing
+
+
 def assess_writing_async(writing_id):
     """Fire-and-forget assessment in a background thread, so a student's final
     submission is never blocked on the model call. Best-effort: any failure is
@@ -139,7 +195,7 @@ def assess_writing_async(writing_id):
     def _target():
         try:
             from ..models import WritingResult
-            assess_writing(WritingResult.objects.get(pk=writing_id))
+            structured_assess(WritingResult.objects.get(pk=writing_id))
         except Exception:
             pass
         finally:

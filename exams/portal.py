@@ -762,14 +762,15 @@ def practice_result(request, attempt_id):
         ctx["pct"] = pct
     elif attempt.skill == "writing":
         d = attempt.ai_detail or {}
-        ctx["writing"] = {
+        ctx["wf"] = {
             "tasks": [
-                {"n": 1, "label": "Task 1", "mark": d.get("task1"), "text": attempt.task1_text, "rewrite": d.get("rewrite1")},
-                {"n": 2, "label": "Task 2", "mark": d.get("task2"), "text": attempt.task2_text, "rewrite": d.get("rewrite2")},
+                {"label": "Task 1", "mark": d.get("task1"), "rewrite": d.get("rewrite1")},
+                {"label": "Task 2", "mark": d.get("task2"), "rewrite": d.get("rewrite2")},
             ],
             "has_mark": bool(d.get("task1") or d.get("task2")),
             "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
             "can_rewrite": bool(getattr(settings, "GEMINI_API_KEY", "")),
+            "rewrite_url": reverse("exams:practice_rewrite", args=[attempt.id]),
         }
     return render(request, "portal/practice_result.html", ctx)
 
@@ -903,10 +904,59 @@ def result(request, session_id):
     if not is_self_serve:
         present.append(session.speaking_band)
 
+    # Structured examiner feedback for the Writing panel (Claude — see writing_ai).
+    wf = None
+    if wr:
+        d = wr.ai_detail or {}
+        wf = {
+            "tasks": [
+                {"label": "Task 1", "mark": d.get("task1"), "rewrite": d.get("rewrite1")},
+                {"label": "Task 2", "mark": d.get("task2"), "rewrite": d.get("rewrite2")},
+            ],
+            "has_mark": bool(d.get("task1") or d.get("task2")),
+            "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
+            "can_rewrite": bool(getattr(settings, "ANTHROPIC_API_KEY", "")),
+            "rewrite_url": reverse("exams:mock_rewrite", args=[session.id]),
+        }
+
     return render(request, "portal/result.html", {
         "session": session,
         "skills": skills,
+        "wf": wf,
         "overall": fmt(bands.overall_present(present)),
         # The result auto-refreshes while the AI is still marking Writing.
         "writing_pending": bool(wr) and session.writing_band is None,
     })
+
+
+@login_required
+@require_http_methods(["POST"])
+def mock_rewrite(request, session_id):
+    """On-demand Band-7 rewrite of a mock's Writing tasks (Claude), stored on the
+    WritingResult; the result page reloads to render it."""
+    student = _student_for(request)
+    session = get_object_or_404(ExamSession, pk=session_id)
+    if session.student_id != (student.id if student else None) or not session.results_published:
+        return JsonResponse({"error": "Not available."}, status=404)
+    wr = getattr(session, "writing_result", None)
+    if wr is None or not getattr(settings, "ANTHROPIC_API_KEY", ""):
+        return JsonResponse({"error": "The rewrite service isn't available."}, status=503)
+    from .services import writing_examiner as examiner
+    from .services.writing_ai import _task1_image_bytes
+    prompt = session.mock_exam.writing_prompt
+    detail = dict(wr.ai_detail or {})
+    try:
+        if (wr.task1_text or "").strip() and "rewrite1" not in detail:
+            detail["rewrite1"] = examiner.rewrite_to_band7(
+                "task1_academic", getattr(prompt, "task1_question", ""), wr.task1_text,
+                wr.task1_word_count, marking=detail.get("task1"),
+                image=_task1_image_bytes(prompt), provider="claude")
+        if (wr.task2_text or "").strip() and "rewrite2" not in detail:
+            detail["rewrite2"] = examiner.rewrite_to_band7(
+                "task2", getattr(prompt, "task2_question", ""), wr.task2_text,
+                wr.task2_word_count, marking=detail.get("task2"), provider="claude")
+    except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured) as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+    wr.ai_detail = detail
+    wr.save(update_fields=["ai_detail"])
+    return JsonResponse({"ok": True})
