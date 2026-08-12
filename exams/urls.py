@@ -20,6 +20,8 @@ urlpatterns = [
     path("my/", portal.dashboard, name="dashboard"),
     path("my/profile/", portal.profile, name="profile"),
     path("my/speaking/", portal.speaking, name="speaking"),
+    # Redeem a school voucher for full access.
+    path("my/redeem/", portal.redeem_voucher, name="redeem_voucher"),
     # Bot-confirmed payments (manual card payment, no gateway).
     path("my/pro/pay/", portal.start_pro_payment, name="start_pro_payment"),
     path("my/mock/<int:mock_id>/pay/", portal.start_mock_payment, name="start_mock_payment"),

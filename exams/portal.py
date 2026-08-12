@@ -45,6 +45,8 @@ from .models import (
     SpeakingSlot,
     Student,
     TelegramAuth,
+    Voucher,
+    VoucherRedemption,
     WritingPrompt,
 )
 from .services import bands
@@ -223,9 +225,9 @@ def dashboard(request):
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
             continue
-        # The first mock is free; after that each online mock is bought on its
-        # own (Pro is practice-only and does not unlock mocks).
-        unlocked = mock.id in enrolled_ids or not has_any_session
+        # Full access (school voucher) opens every mock; otherwise the first is
+        # free and each additional online mock is bought on its own.
+        unlocked = student.full_access or mock.id in enrolled_ids or not has_any_session
         (to_sit if unlocked else locked).append(mock)
 
     return _no_store(render(request, "portal/dashboard.html", {
@@ -235,16 +237,20 @@ def dashboard(request):
         "done": done,
         "locked": locked,
         "is_pro": student.is_pro,
-        "first_is_free": not has_any_session,
+        "full_access": student.full_access,
+        "first_is_free": not has_any_session and not student.full_access,
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "mock_price": getattr(settings, "MOCK_PRICE", ""),
+        "voucher_msg": request.session.pop("voucher_msg", ""),
     }))
 
 
 def _can_start(student, mock):
-    """Whether the student may begin this mock: bought (enrolled), already
-    started it, or it's their first (free) mock. Pro is practice-only and does
-    NOT unlock mocks."""
+    """Whether the student may begin this mock: full-access (school voucher),
+    bought (enrolled), already started it, or it's their first (free) mock. Pro
+    is practice-only and does NOT unlock mocks."""
+    if student.full_access:
+        return True
     if Enrollment.objects.filter(student=student, mock_exam=mock).exists():
         return True
     if ExamSession.objects.filter(student=student, mock_exam=mock).exists():
@@ -314,6 +320,29 @@ def _pay_pending(request, amount, can_dm):
         "can_dm": can_dm,
         "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
     })
+
+
+@login_required
+@require_http_methods(["POST"])
+def redeem_voucher(request):
+    """Redeem a school voucher for full access (unlimited practice + all mocks)."""
+    student = _student_for(request)
+    if student is None:
+        return redirect("admin:index")
+    code = (request.POST.get("code") or "").strip()
+    voucher = Voucher.objects.filter(code__iexact=code).first() if code else None
+
+    if voucher and VoucherRedemption.objects.filter(voucher=voucher, student=student).exists():
+        request.session["voucher_msg"] = "You've already redeemed that code — you have full access."
+    elif voucher and voucher.is_redeemable():
+        VoucherRedemption.objects.get_or_create(voucher=voucher, student=student)
+        if not student.full_access:
+            student.full_access = True
+            student.save(update_fields=["full_access"])
+        request.session["voucher_msg"] = "🎉 Full access unlocked — every practice test and mock is now free."
+    else:
+        request.session["voucher_msg"] = "That code isn't valid. Check it and try again."
+    return redirect("exams:dashboard")
 
 
 @login_required
@@ -471,8 +500,9 @@ def speaking(request):
 # First attempt in each skill is free; the rest need Pro.
 # ---------------------------------------------------------------------------
 def _skill_unlocked(student, skill):
-    """The first attempt in a skill is free; after that it needs Pro."""
-    if student.is_pro:
+    """The first attempt in a skill is free; after that it needs Pro (or full
+    access from a school voucher)."""
+    if student.is_pro or student.full_access:
         return True
     return not student.skill_attempts.filter(skill=skill, completed=True).exists()
 
@@ -520,7 +550,9 @@ def practice_catalog(request):
         WritingPrompt.objects.filter(published=True).order_by("-created_at"))
     return _no_store(render(request, "portal/practice_catalog.html", {
         "student": student,
-        "is_pro": student.is_pro,
+        # "unlimited" = has everything (Pro or a school full-access voucher).
+        "is_pro": student.is_pro or student.full_access,
+        "full_access": student.full_access,
         "listening": listening,
         "reading": reading,
         "writing": writing,

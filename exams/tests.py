@@ -1270,6 +1270,72 @@ class FreemiumTests(TestCase):
         self.assertIsNotNone(student.pro_since)
 
 
+class VoucherTests(TestCase):
+    """A school voucher grants full access: unlimited practice AND every mock."""
+
+    def setUp(self):
+        self.client = Client()
+        self.m1 = self._mock("M1")
+        self.m2 = self._mock("M2")
+
+    def _mock(self, title):
+        lt = ListeningTest.objects.create(title="L", password="p", extracted_data=L_DATA)
+        rt = ReadingTest.objects.create(title="R", password="p", extracted_data=R_DATA)
+        wp = WritingPrompt.objects.create(title="W", task1_question="q", task2_question="q")
+        return MockExam.objects.create(
+            title=title, published=True, listening_test=lt, reading_test=rt, writing_prompt=wp)
+
+    def _student(self, tg=910001):
+        User = get_user_model()
+        u = User.objects.create_user(username=f"tg{tg}", is_active=True)
+        u.set_unusable_password(); u.save()
+        s = Student.objects.create(user=u, full_name="Voucher Stu", telegram_id=tg)
+        self.client.force_login(u)
+        return s
+
+    def test_redeem_grants_full_access_and_unlocks_all_mocks(self):
+        from exams.models import Voucher
+        student = self._student()
+        Voucher.objects.create(code="WKLC2026", label="Cohort")
+        # Use the one free mock, so m2 would normally be locked.
+        self.client.post(reverse("exams:start_mock", args=[self.m1.id]), HTTP_HOST="localhost")
+        # Redeem (case-insensitive).
+        r = self.client.post(reverse("exams:redeem_voucher"), {"code": "wklc2026"}, HTTP_HOST="localhost")
+        self.assertRedirects(r, reverse("exams:dashboard"), fetch_redirect_response=False)
+        student.refresh_from_db()
+        self.assertTrue(student.full_access)
+        # m2 is now startable despite the free mock being used.
+        self.client.post(reverse("exams:start_mock", args=[self.m2.id]), HTTP_HOST="localhost")
+        self.assertTrue(ExamSession.objects.filter(student=student, mock_exam=self.m2).exists())
+
+    def test_invalid_code_grants_nothing(self):
+        student = self._student(tg=910002)
+        self.client.post(reverse("exams:redeem_voucher"), {"code": "nope"}, HTTP_HOST="localhost")
+        student.refresh_from_db()
+        self.assertFalse(student.full_access)
+
+    def test_maxed_out_voucher_is_not_redeemable(self):
+        from exams.models import Voucher, VoucherRedemption
+        student = self._student(tg=910003)
+        v = Voucher.objects.create(code="ONE", max_uses=1)
+        VoucherRedemption.objects.create(voucher=v, student=Student.objects.create(full_name="Other"))
+        self.client.post(reverse("exams:redeem_voucher"), {"code": "ONE"}, HTTP_HOST="localhost")
+        student.refresh_from_db()
+        self.assertFalse(student.full_access)
+
+    def test_full_access_unlocks_practice_beyond_the_first(self):
+        from exams.models import Voucher
+        student = self._student(tg=910004)
+        lt = ListeningTest.objects.create(title="L1", password="p", extracted_data=L_DATA,
+                                          status=ListeningTest.Status.GENERATED, published=True)
+        SkillAttempt.objects.create(student=student, skill="listening", listening_test=lt, completed=True)
+        Voucher.objects.create(code="FULL")
+        self.client.post(reverse("exams:redeem_voucher"), {"code": "FULL"}, HTTP_HOST="localhost")
+        student.refresh_from_db()
+        from exams.portal import _skill_unlocked
+        self.assertTrue(_skill_unlocked(student, "listening"))   # unlocked despite a used attempt
+
+
 class PaymentFlowTests(TestCase):
     """Bot-confirmed Pro upgrade: student starts it, sends a receipt to the bot,
     an admin approves it (in Telegram or the admin) -> Pro is granted."""

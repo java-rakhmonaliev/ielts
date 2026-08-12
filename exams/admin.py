@@ -38,6 +38,8 @@ from .models import (
     SpeakingBooking,
     SpeakingSlot,
     Student,
+    Voucher,
+    VoucherRedemption,
     WritingPrompt,
     WritingResult,
 )
@@ -696,17 +698,31 @@ class StudentAdmin(admin.ModelAdmin):
         "Select rows and use <b>Approve selected accounts</b> to let them in. To grant a student a "
         "mock to sit, add an <b>Enrollment</b>."
     )
-    list_display = ("full_name", "contact", "email", "account_status", "pro_display", "created_at")
+    list_display = ("full_name", "contact", "email", "account_status", "pro_display", "full_access_display", "created_at")
     search_fields = ("full_name", "contact", "user__email")
     ordering = ("-created_at",)
     raw_id_fields = ("user",)
     readonly_fields = ("email", "account_status", "created_at")
-    fields = ("full_name", "contact", "user", "is_pro", "email", "account_status", "created_at")
-    actions = ["make_pro", "remove_pro", "approve_accounts", "suspend_accounts"]
+    fields = ("full_name", "contact", "user", "is_pro", "full_access", "email", "account_status", "created_at")
+    actions = ["make_pro", "remove_pro", "grant_full_access", "remove_full_access", "approve_accounts", "suspend_accounts"]
 
     @admin.display(description="Pro", boolean=True)
     def pro_display(self, obj):
         return obj.is_pro
+
+    @admin.display(description="Full access", boolean=True)
+    def full_access_display(self, obj):
+        return obj.full_access
+
+    @admin.action(description="Grant FULL access (practice + all mocks)")
+    def grant_full_access(self, request, queryset):
+        n = queryset.filter(full_access=False).update(full_access=True)
+        self.message_user(request, f"Granted full access to {n} student(s) — every practice test and mock unlocked.")
+
+    @admin.action(description="Remove full access")
+    def remove_full_access(self, request, queryset):
+        n = queryset.filter(full_access=True).update(full_access=False)
+        self.message_user(request, f"Removed full access from {n} student(s).")
 
     @admin.action(description="Mark selected as Pro (after payment)")
     def make_pro(self, request, queryset):
@@ -865,6 +881,33 @@ class PaymentRequestAdmin(admin.ModelAdmin):
                 tg.notify_async([(pr.student.telegram_id, "We couldn't confirm your payment yet. Please re-check and send the receipt again, or message us.")])
             n += 1
         self.message_user(request, f"Rejected {n} payment(s).")
+
+
+class VoucherRedemptionInline(admin.TabularInline):
+    model = VoucherRedemption
+    extra = 0
+    readonly_fields = ("student", "created_at")
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Voucher)
+class VoucherAdmin(admin.ModelAdmin):
+    help_intro = (
+        "<b>Vouchers</b> — a code your students redeem for <b>full access</b> (unlimited practice and "
+        "every mock, free). One code can serve a whole cohort: set <b>Max uses</b> (0 = unlimited) and "
+        "an optional expiry. Students redeem it on their dashboard; see who used it below."
+    )
+    list_display = ("code", "label", "is_active", "used_count", "max_uses", "expires_at")
+    list_editable = ("is_active",)
+    search_fields = ("code", "label")
+    inlines = (VoucherRedemptionInline,)
+
+    @admin.display(description="Used")
+    def used_count(self, obj):
+        return obj.used_count
 
 
 # Enrollment has no admin page — Pro (and the first-free rule) is the access

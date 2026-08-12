@@ -53,10 +53,16 @@ class Student(models.Model):
     # Set when the account was verified through the Telegram bot; it's the stable
     # identity for a passwordless login (a returning user is matched by this).
     telegram_id = models.BigIntegerField(null=True, blank=True, unique=True)
-    # Pro unlocks every mock and drill. The free tier gets one mock. Flipped by
-    # the instructor after a (Telegram) payment, or later by a payment gateway.
+    # Pro unlocks unlimited practice. The free tier gets one free of each skill.
+    # Flipped after a (Telegram) payment, or by redeeming a voucher.
     is_pro = models.BooleanField(default=False, verbose_name="Pro member")
     pro_since = models.DateTimeField(null=True, blank=True)
+    # Full access = everything free: unlimited practice AND every mock. Granted to
+    # Wunderkind LC's own students via a voucher (or by hand in the admin).
+    full_access = models.BooleanField(
+        default=False, verbose_name="Full access",
+        help_text="Everything free — unlimited practice and all mocks (school students).",
+    )
 
     class Meta:
         ordering = ["-created_at"]
@@ -386,6 +392,51 @@ class PaymentRequest(models.Model):
             return (f"✅ Seat confirmed — {b.exam.venue}\n🗓 {b.exam.date:%a %d %b %Y} at {b.exam.start_time:%H:%M}"
                     "\n🪪 Bring your passport, arrive 15 min early.")
         return "✅ Payment confirmed."
+
+
+class Voucher(models.Model):
+    """A coupon a school student redeems for full access (unlimited practice and
+    all mocks, free). One shared code can serve a whole cohort."""
+
+    code = models.CharField(max_length=40, unique=True)
+    label = models.CharField(max_length=120, blank=True, help_text="Internal note, e.g. 'Wunderkind LC · Spring 2026'.")
+    is_active = models.BooleanField(default=True)
+    max_uses = models.PositiveIntegerField(default=0, help_text="How many students may redeem it. 0 = unlimited.")
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="After this the code stops working. Blank = never.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.code
+
+    @property
+    def used_count(self):
+        return self.redemptions.count()
+
+    def is_redeemable(self):
+        from django.utils import timezone
+        if not self.is_active:
+            return False
+        if self.expires_at and timezone.now() > self.expires_at:
+            return False
+        if self.max_uses and self.used_count >= self.max_uses:
+            return False
+        return True
+
+
+class VoucherRedemption(models.Model):
+    voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE, related_name="redemptions")
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="voucher_redemptions")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("voucher", "student")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.student.full_name} — {self.voucher.code}"
 
 
 class SkillAttempt(models.Model):
