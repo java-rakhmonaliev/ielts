@@ -10,7 +10,7 @@
 </script>
 <title>{% block title %}Wunderkind — IELTS Platform{% endblock %}</title>
 <meta name="description" content="{% block meta_desc %}Sit a full IELTS mock — Listening, Reading and Writing, scored by AI. Your first mock is free.{% endblock %}">
-<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=13">
+<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=14">
 <link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
 {% block extra_head %}{% endblock %}
 </head>
@@ -29,11 +29,16 @@
     </button>
     {% if request.user.is_authenticated %}
       {% with v=request.resolver_match.view_name %}
-      <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">My tests</a>
-      <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}" href="{% url 'exams:practice_catalog' %}">Practice</a>
-      <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">Speaking</a>
-      <a class="pf-navlink{% if v == 'exams:offline' %} active{% endif %}" href="{% url 'exams:offline' %}">CD Offline</a>
-      <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">Profile</a>
+      <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>My tests</a>
+      <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}" href="{% url 'exams:practice_catalog' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/></svg>Practice</a>
+      <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>Speaking</a>
+      <a class="pf-navlink{% if v == 'exams:offline' %} active{% endif %}" href="{% url 'exams:offline' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>CD Offline</a>
+      <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>Profile</a>
       {% endwith %}
       <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
         <button class="pf-btn pf-btn--ghost" type="submit">Log out</button>

@@ -111,7 +111,9 @@
 .pf-brand-text { font-family: var(--font-display); font-size: 20px; letter-spacing: 0.06em; line-height: 1; }
 .pf-brand-text span { display: block; font-family: var(--font-ui); font-size: 9.5px; font-weight: 600; letter-spacing: 0.22em; color: var(--yellow); margin-top: 3px; }
 .pf-nav-right { display: inline-flex; align-items: center; gap: 22px; }
-.pf-navlink { position: relative; font-family: var(--font-ui); font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(var(--ink),0.7); transition: color .18s var(--ease); }
+.pf-navlink { position: relative; display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-ui); font-size: 13px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(var(--ink),0.7); transition: color .18s var(--ease); }
+.pf-navlink svg { width: 15px; height: 15px; flex: none; opacity: .85; transition: transform .2s var(--ease-liquid); }
+.pf-navlink:hover svg, .pf-navlink.active svg { transform: translateY(-1px) scale(1.08); opacity: 1; }
 .pf-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -22px; height: 2px; background: var(--yellow); transform: scaleX(0); transform-origin: center; transition: transform .22s var(--ease); }
 .pf-navlink:hover { color: var(--white); }
 .pf-navlink:hover::after { transform: scaleX(.6); }
