@@ -244,6 +244,12 @@ GEMINI_MODELS = env.list("GEMINI_MODELS", default=[GEMINI_MODEL])
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 CLAUDE_MODEL = env("CLAUDE_MODEL", default="claude-sonnet-5")
 
+# Cap on in-flight writing-examiner calls across the whole process. A burst of
+# submissions (e.g. a class of 40 finishing together) marks in the background;
+# this bounds how many hit the model API at once so we drain smoothly under the
+# provider's rate limit instead of firing 80 calls and eating 429s.
+WRITING_MAX_CONCURRENCY = env.int("WRITING_MAX_CONCURRENCY", default=6)
+
 # Every IELTS Listening test has 40 questions. Kept as a setting rather than
 # a hardcoded literal since validation and the band-score table both need it.
 LISTENING_TOTAL_QUESTIONS = 40

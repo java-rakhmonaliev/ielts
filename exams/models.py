@@ -132,7 +132,10 @@ class MockExam(models.Model):
         "reading.ReadingTest", on_delete=models.PROTECT, related_name="mock_exams"
     )
     writing_prompt = models.ForeignKey(
-        WritingPrompt, on_delete=models.PROTECT, related_name="mock_exams"
+        WritingPrompt, on_delete=models.PROTECT, related_name="mock_exams",
+        null=True, blank=True,
+        help_text="Leave blank for a mini mock — Listening + Reading only, scored "
+                  "instantly with no Writing to mark.",
     )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -142,6 +145,15 @@ class MockExam(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def has_writing(self):
+        """A full mock includes Writing; a mini mock (Listening + Reading) does not."""
+        return self.writing_prompt_id is not None
+
+    @property
+    def format_label(self):
+        return "Full mock" if self.has_writing else "Mini mock"
 
     def save(self, *args, **kwargs):
         if not self.slug:

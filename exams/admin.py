@@ -58,10 +58,14 @@ class MockExamAdmin(admin.ModelAdmin):
         "<b>For self-serve platform students:</b> tick <b>Published</b> and they can take it from their "
         "dashboard (first mock free, rest Pro). Students never see a score until you Publish results."
     )
-    list_display = ("title", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
+    list_display = ("title", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
     list_editable = ("published",)
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
+
+    @admin.display(description="Format")
+    def format_label(self, obj):
+        return obj.format_label
 
 
 @admin.register(Sitting)

@@ -67,7 +67,11 @@
         <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></span>
         <div class="pf-tile-body">
           <div class="pf-tile-title">{{ mock.title }}</div>
+          {% if mock.has_writing %}
           <div class="pf-tile-meta">Full mock · Listening → Reading → Writing · one sitting, ~2h 30m</div>
+          {% else %}
+          <div class="pf-tile-meta">Mini mock · Listening → Reading · instant result, ~1h</div>
+          {% endif %}
         </div>
         <form method="post" action="{% url 'exams:start_mock' mock.id %}"
               onsubmit="return confirm('Start {{ mock.title|escapejs }} now?\n\nThis is a timed test in one sitting — you can\'t pause it once you begin.');">
@@ -111,7 +115,7 @@
         <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></span>
         <div class="pf-tile-body">
           <div class="pf-tile-title">{{ mock.title }}</div>
-          <div class="pf-tile-meta">Full mock · {% if mock_price %}{{ mock_price }}{% else %}pay to unlock{% endif %}</div>
+          <div class="pf-tile-meta">{{ mock.format_label }} · {% if mock_price %}{{ mock_price }}{% else %}pay to unlock{% endif %}</div>
         </div>
         <form method="post" action="{% url 'exams:start_mock_payment' mock.id %}">{% csrf_token %}
           <button class="pf-btn pf-btn--gold" type="submit">Buy{% if mock_price %} · {{ mock_price }}{% endif %}</button>

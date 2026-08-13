@@ -1117,6 +1117,51 @@ class PortalAccountTests(TestCase):
         self.assertContains(shown, "Overall Band Score")
         self.assertContains(shown, "Test Report Form")
 
+    def _mini_mock(self):
+        lt = ListeningTest.objects.create(title="ML", password="ml", extracted_data=L_DATA)
+        rt = ReadingTest.objects.create(title="MR", password="mr", extracted_data=R_DATA)
+        return MockExam.objects.create(
+            title="Mini Mock", published=True, listening_test=lt, reading_test=rt,
+        )   # no writing_prompt -> mini
+
+    def _submit(self, part, session, answers):
+        return self.client.post(
+            reverse("exams:submit", args=[part]),
+            data=json.dumps({"session_id": session.id, "answers": answers}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
+
+    def test_mini_mock_is_listening_plus_reading_with_instant_result(self):
+        student = self._approved_student(email="mini@example.com", name="Mina")
+        mock = self._mini_mock()
+        dash = self.client.get(reverse("exams:dashboard"), HTTP_HOST="localhost")
+        self.assertContains(dash, "Mini mock")            # labelled on the dashboard
+
+        self.client.post(reverse("exams:start_mock", args=[mock.id]), HTTP_HOST="localhost")
+        session = ExamSession.objects.get(student=student, mock_exam=mock)
+
+        # Listening advances to Reading as usual.
+        r = self._submit("listening", session, {"1": "sun", "2": "moon"})
+        self.assertEqual(r.json()["next"], reverse("exams:reading", args=[session.id]))
+
+        # Reading is the LAST stage of a mini mock — it finishes to 'done', not writing.
+        r = self._submit("reading", session, {"1": "a", "2": "b"})
+        self.assertEqual(r.json()["next"], reverse("exams:done", args=[session.id]))
+        session.refresh_from_db()
+        self.assertEqual(session.status, ExamSession.Status.COMPLETED)
+        self.assertTrue(session.results_published)        # self-serve publishes at once
+
+        # 'done' drops the student straight onto their result page.
+        done = self.client.get(reverse("exams:done", args=[session.id]), HTTP_HOST="localhost")
+        self.assertRedirects(done, reverse("exams:result", args=[session.id]),
+                             fetch_redirect_response=False)
+
+        page = self.client.get(reverse("exams:result", args=[session.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "Overall Band Score")
+        self.assertContains(page, 'data-skill="listening"')
+        self.assertContains(page, 'data-skill="reading"')
+        self.assertNotContains(page, 'data-skill="writing"')   # no Writing in a mini mock
+
     @override_settings(TELEGRAM_BOT_TOKEN="x", SITE_URL="https://wunderkindlc.uz")
     def test_publishing_notifies_the_student_on_telegram(self):
         from exams.services import telegram as tg
@@ -1650,8 +1695,7 @@ class PortalPracticeTests(TestCase):
         self.client.post(reverse("exams:practice_start", args=["listening", self.l2.id]), HTTP_HOST="localhost")
         self.assertTrue(SkillAttempt.objects.filter(student=student, listening_test=self.l2).exists())
 
-    @override_settings(ANTHROPIC_API_KEY="x")
-    def _fake_mark(self, task_type, question, body, wc, image=None):
+    def _fake_mark(self, task_type, question, body, wc, image=None, provider="claude"):
         first = "Task Achievement" if task_type == "task1_academic" else "Task Response"
         return {
             "overall_band": 6.0, "examiner_note": "Good structure overall.",
@@ -1664,21 +1708,29 @@ class PortalPracticeTests(TestCase):
             ],
         }
 
-    @override_settings(GEMINI_API_KEY="x")
+    @override_settings(ANTHROPIC_API_KEY="x")
     def test_writing_practice_gives_structured_examiner_feedback(self):
+        from exams import portal
         from exams.services import writing_examiner as examiner
         student = self._student(tg=700003)
         self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
         attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
-        with patch.object(examiner, "mark_essay", side_effect=self._fake_mark):
-            sub = self.client.post(
-                reverse("exams:practice_writing_submit"),
-                data=json.dumps({"task1_text": "aaa words", "task2_text": "bbb words"}),
-                content_type="application/json", HTTP_HOST="localhost",
-            )
+        sub = self.client.post(
+            reverse("exams:practice_writing_submit"),
+            data=json.dumps({"task1_text": "aaa words", "task2_text": "bbb words"}),
+            content_type="application/json", HTTP_HOST="localhost",
+        )
         self.assertEqual(sub.status_code, 200)
         attempt.refresh_from_db()
         self.assertTrue(attempt.completed)
+        # Marking is async — the result page shows the "assessing…" state first.
+        page = self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertContains(page, "being assessed")
+        # Run the background marking inline (the daemon thread can't see the test's
+        # uncommitted rows), then the structured feedback renders.
+        with patch.object(examiner, "mark_essay", side_effect=self._fake_mark):
+            portal._mark_writing_attempt(attempt)
+        attempt.refresh_from_db()
         self.assertIsNotNone(attempt.band)
         self.assertIn("task1", attempt.ai_detail)
         self.assertIn("Good structure", attempt.ai_feedback)
@@ -1686,7 +1738,7 @@ class PortalPracticeTests(TestCase):
         self.assertContains(page, "Task Achievement")
         self.assertContains(page, "be specific")   # the quoted fix is rendered
 
-    @override_settings(GEMINI_API_KEY="x")
+    @override_settings(ANTHROPIC_API_KEY="x")
     def test_no_rewrite_offer_when_already_band7(self):
         student = self._student(tg=700005)
         self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
@@ -1698,7 +1750,7 @@ class PortalPracticeTests(TestCase):
         page = self.client.get(reverse("exams:practice_result", args=[attempt.id]), HTTP_HOST="localhost")
         self.assertNotContains(page, "Band-7 rewrite")   # already 7+ — no offer
 
-    @override_settings(GEMINI_API_KEY="x")
+    @override_settings(ANTHROPIC_API_KEY="x")
     def test_band7_rewrite_on_demand(self):
         from exams.services import writing_examiner as examiner
         student = self._student(tg=700004)
@@ -1789,6 +1841,47 @@ class WritingAITests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.writing.refresh_from_db()
         self.assertIn("rewrite1", self.writing.ai_detail)
+
+    def test_claude_backoff_retries_rate_limits_then_succeeds(self):
+        import anthropic
+        from exams.services import writing_examiner as we
+
+        class Boom(anthropic.APIStatusError):
+            def __init__(self, code): self.status_code = code
+
+        calls = {"n": 0}
+
+        class FakeMsgs:
+            def create(self, **kw):
+                calls["n"] += 1
+                if calls["n"] < 3:
+                    raise Boom(429)          # rate-limited twice
+                return "OK"
+
+        class FakeClient:
+            messages = FakeMsgs()
+
+        with patch.object(we.time, "sleep", lambda *a: None):
+            out = we._claude_create_with_backoff(FakeClient(), "sys", "content", 0.0)
+        self.assertEqual(out, "OK")
+        self.assertEqual(calls["n"], 3)       # succeeded on the third try
+
+    def test_claude_backoff_gives_up_as_unavailable(self):
+        import anthropic
+        from exams.services import writing_examiner as we
+
+        class Boom(anthropic.APIStatusError):
+            def __init__(self, code): self.status_code = code
+
+        class FakeMsgs:
+            def create(self, **kw): raise Boom(529)   # always overloaded
+
+        class FakeClient:
+            messages = FakeMsgs()
+
+        with patch.object(we.time, "sleep", lambda *a: None):
+            with self.assertRaises(we.ExaminerUnavailable):
+                we._claude_create_with_backoff(FakeClient(), "sys", "content", 0.0)
 
     @override_settings(ANTHROPIC_API_KEY="test-key")
     def test_writing_submission_auto_triggers_assessment(self):

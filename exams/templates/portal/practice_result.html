@@ -20,6 +20,8 @@
   .pr-essay { margin-top: 14px; }
   .pr-essay summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
   .pr-essay .body { white-space: pre-wrap; color: rgba(var(--ink),.8); margin-top: 10px; line-height: 1.6; }
+  .pr-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--hairline); border-top-color: var(--yellow); animation: prspin .8s linear infinite; flex: none; }
+  @keyframes prspin { to { transform: rotate(360deg); } }
 </style>
 {% endblock %}
 
@@ -38,7 +40,12 @@
   </div>
 
   {% if attempt.skill == 'writing' %}
-    {% if wf.has_mark %}
+    {% if wf.pending %}
+      <div class="pr-fb" style="display:flex;align-items:center;gap:12px;">
+        <span class="pr-spin" aria-hidden="true"></span>
+        Your writing is being assessed by our AI examiner — this usually takes under a minute. The page will refresh itself.
+      </div>
+    {% elif wf.has_mark %}
       {% include "portal/_writing_feedback.html" %}
     {% else %}
       <div class="pr-fb">Your answer was saved. Automatic marking isn't available right now — try again shortly.</div>
@@ -64,4 +71,10 @@
     </table>
   {% endif %}
 </div>
+{% if writing_pending %}
+<script>
+// AI marking runs in the background — quietly reload until the band lands.
+setTimeout(function () { window.location.reload(); }, 8000);
+</script>
+{% endif %}
 {% endblock %}

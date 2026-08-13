@@ -6,11 +6,31 @@ The single network call is isolated in `_generate` so tests can stub it.
 
 import logging
 import math
+import random
+import threading
+import time
 
 from django.conf import settings
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
+
+# One process-wide gate on concurrent examiner calls. Sized from settings on
+# first use (not import) so tests/env overrides are honoured. A burst of 40
+# background markings queues here instead of hammering the model API at once.
+_gate_lock = threading.Lock()
+_gate = None
+
+
+def _concurrency_gate():
+    global _gate
+    if _gate is None:
+        with _gate_lock:
+            if _gate is None:
+                _gate = threading.BoundedSemaphore(
+                    max(1, int(getattr(settings, "WRITING_MAX_CONCURRENCY", 6)))
+                )
+    return _gate
 
 
 class ExaminerNotConfigured(Exception):
@@ -167,10 +187,14 @@ def _strip_fences(text):
 
 
 def _generate(text, image, system, schema, temperature, check, provider):
-    """Dispatch to the chosen backend. Isolated so tests can stub the call."""
-    if provider == "claude":
-        return _generate_claude(text, image, system, schema, temperature, check)
-    return _generate_gemini(text, image, system, schema, temperature, check)
+    """Dispatch to the chosen backend. Isolated so tests can stub the call.
+
+    Held behind the process-wide concurrency gate so a flood of simultaneous
+    submissions can't open more than WRITING_MAX_CONCURRENCY model calls at once."""
+    with _concurrency_gate():
+        if provider == "claude":
+            return _generate_claude(text, image, system, schema, temperature, check)
+        return _generate_gemini(text, image, system, schema, temperature, check)
 
 
 # ── Gemini backend ─────────────────────────────────────────────────────────
@@ -225,6 +249,41 @@ def _generate_gemini(text, image, system, schema, temperature, check):
 
 
 # ── Claude backend ─────────────────────────────────────────────────────────
+# Statuses worth waiting out: 429 (rate limit), 529 (overloaded), and the
+# transient 5xx family. A steady class-sized burst trips these first.
+_CLAUDE_RETRY_STATUS = {429, 500, 502, 503, 529}
+_CLAUDE_MAX_ATTEMPTS = 4
+
+
+def _claude_create_with_backoff(client, system, content, temperature):
+    """Call Claude, retrying rate-limit / overload responses with exponential
+    backoff + jitter. Raises ExaminerUnavailable once retries are exhausted."""
+    import anthropic
+    last = None
+    for attempt in range(_CLAUDE_MAX_ATTEMPTS):
+        try:
+            return client.messages.create(
+                model=settings.CLAUDE_MODEL, max_tokens=4096, temperature=temperature,
+                system=system, messages=[{"role": "user", "content": content}],
+            )
+        except anthropic.APIStatusError as exc:
+            last = exc
+            if exc.status_code in (401, 403):
+                raise ExaminerNotConfigured(
+                    f"Anthropic rejected the API key (HTTP {exc.status_code}).") from exc
+            if exc.status_code not in _CLAUDE_RETRY_STATUS:
+                break
+        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
+            last = exc
+        if attempt < _CLAUDE_MAX_ATTEMPTS - 1:
+            # 1.5s, 3s, 6s (± up to 40% jitter) — spreads a synchronised burst.
+            delay = 1.5 * (2 ** attempt)
+            time.sleep(delay + random.uniform(0, delay * 0.4))
+    logger.warning("Claude examiner call failed after %d attempts: %s", _CLAUDE_MAX_ATTEMPTS, last)
+    raise ExaminerUnavailable(
+        "The writing examiner is busy right now — wait a moment and try again.") from last
+
+
 def _claude_content(text, image):
     if image is None:
         return text
@@ -242,17 +301,12 @@ def _generate_claude(text, image, system, schema, temperature, check):
     import anthropic
     if not settings.ANTHROPIC_API_KEY:
         raise ExaminerNotConfigured("ANTHROPIC_API_KEY is not set.")
-    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=1)
+    # We do our own backoff below (retry on 429/overload), so let the SDK fail fast.
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=0)
     system = (system + "\n\nReturn ONLY a single JSON object matching this JSON Schema — "
               "no prose, no markdown fences:\n" + _json.dumps(schema.model_json_schema()))
-    try:
-        message = client.messages.create(
-            model=settings.CLAUDE_MODEL, max_tokens=4096, temperature=temperature,
-            system=system, messages=[{"role": "user", "content": _claude_content(text, image)}],
-        )
-    except Exception as exc:
-        logger.warning("Claude examiner call failed: %s", exc)
-        raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.") from exc
+    message = _claude_create_with_backoff(
+        client, system, _claude_content(text, image), temperature)
     out = _strip_fences("".join(b.text for b in message.content if getattr(b, "type", "") == "text"))
     try:
         result = schema.model_validate_json(out)

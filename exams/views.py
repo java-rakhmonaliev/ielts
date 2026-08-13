@@ -186,7 +186,9 @@ def listening(request, session_id):
 def reading(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "reading_result"):
-        return redirect("exams:writing", session_id=session.id)
+        # A mini mock (Listening + Reading only) has no Writing — go straight to done.
+        nxt = "exams:writing" if session.mock_exam.has_writing else "exams:done"
+        return redirect(nxt, session_id=session.id)
     html = generate_reading(
         session.mock_exam.reading_test,
         session=_session_ctx(request, session, "reading"),
@@ -214,7 +216,8 @@ def _writing_context(session, prompt):
 
 def writing(request, session_id):
     session = _owned_session(request, session_id)
-    if hasattr(session, "writing_result"):
+    # Mini mock: no Writing stage — never render it, even on a direct URL.
+    if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
     ctx = _writing_context(session, session.mock_exam.writing_prompt)
     ctx["csrf_token"] = get_token(request)
@@ -223,6 +226,12 @@ def writing(request, session_id):
 
 def done(request, session_id):
     session = _owned_session(request, session_id)
+    # A self-serve platform mock (student logged in, no supervised sitting)
+    # publishes instantly — send them straight to their result, where the answer
+    # sheets show now and Writing finishes marking in the background. The coded
+    # exam flow is the exception: those stay hidden for the instructor to review.
+    if request.user.is_authenticated and session.sitting_id is None and session.results_published:
+        return redirect("exams:result", session_id=session.id)
     return render(request, "exam/done.html", {"session": session})
 
 
@@ -274,7 +283,25 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        return JsonResponse({"next": reverse("exams:writing", args=[session.id])})
+        # Full mock continues to Writing; a mini mock (L+R only) finishes here and
+        # publishes its self-serve result immediately — nothing left to mark.
+        if session.mock_exam.has_writing:
+            return JsonResponse({"next": reverse("exams:writing", args=[session.id])})
+        _complete_session(session)
+        return JsonResponse({"next": reverse("exams:done", args=[session.id])})
+
+
+def _complete_session(session):
+    """Mark a session finished; self-serve (unsupervised) results publish at once."""
+    session.status = ExamSession.Status.COMPLETED
+    session.completed_at = timezone.now()
+    fields = ["status", "completed_at"]
+    # Self-serve online mocks have no instructor to press Publish — show results now.
+    # Supervised sittings still wait (Speaking is added by hand there).
+    if session.sitting_id is None:
+        session.results_published = True
+        fields.append("results_published")
+    session.save(update_fields=fields)
 
 
 def _submit_writing(session, payload):
@@ -291,16 +318,7 @@ def _submit_writing(session, payload):
             "tab_switches": int(payload.get("tab_switches") or 0),
         },
     )
-    session.status = ExamSession.Status.COMPLETED
-    session.completed_at = timezone.now()
-    fields = ["status", "completed_at"]
-    # Self-serve online mocks (no supervised sitting) score themselves and show
-    # results immediately — there's no instructor to press Publish. Supervised
-    # sittings still wait for the instructor (Speaking is added by hand there).
-    if session.sitting_id is None:
-        session.results_published = True
-        fields.append("results_published")
-    session.save(update_fields=fields)
+    _complete_session(session)
 
     # Kick off the AI Writing assessment automatically (in the background, so the
     # student's submission isn't held up) — it's ready for the examiner by the

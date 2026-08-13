@@ -692,10 +692,12 @@ def practice_writing_submit(request):
     t2 = payload.get("task2_text") or ""
     attempt.task1_text = t1
     attempt.task2_text = t2
-    # Structured examiner marking, shown immediately (practice).
-    _mark_writing_attempt(attempt)
     attempt.completed = True
+    attempt.ai_detail = {}          # cleared → result page shows "assessing…" and polls
     attempt.save()
+    # Structured examiner marking runs in the background so a burst of submissions
+    # doesn't tie up a worker for the ~20s model call — the result page polls.
+    mark_writing_attempt_async(attempt.id)
     request.session.pop(SKILL_KEY, None)
     return JsonResponse({"next": reverse("exams:practice_result", args=[attempt.id])})
 
@@ -718,27 +720,34 @@ def _task1_image_bytes(prompt):
 
 
 def _mark_writing_attempt(attempt):
-    """Run the structured examiner on both tasks and store bands + detail on the
-    attempt. Best effort — leaves the attempt un-banded if the examiner is down."""
+    """Run the structured examiner (Claude) on both tasks and store bands + detail
+    on the attempt. Best effort — on failure it records an 'error' sentinel so the
+    result page stops waiting instead of polling forever."""
     from .services import writing_examiner as examiner
     t1, t2 = attempt.task1_text, attempt.task2_text
-    if not (getattr(settings, "GEMINI_API_KEY", "") and (t1.strip() or t2.strip())):
+    if not (getattr(settings, "ANTHROPIC_API_KEY", "") and (t1.strip() or t2.strip())):
+        attempt.ai_detail = {"error": "unavailable"}
+        attempt.save(update_fields=["ai_detail"])
         return
     prompt = attempt.writing_prompt
     detail, b1, b2 = {}, None, None
     try:
         if t1.strip():
             m1 = examiner.mark_essay("task1_academic", getattr(prompt, "task1_question", ""),
-                                     t1, word_count(t1), image=_task1_image_bytes(prompt))
+                                     t1, word_count(t1), image=_task1_image_bytes(prompt),
+                                     provider="claude")
             detail["task1"] = m1
             b1 = m1["overall_band"]
         if t2.strip():
             m2 = examiner.mark_essay("task2", getattr(prompt, "task2_question", ""),
-                                     t2, word_count(t2))
+                                     t2, word_count(t2), provider="claude")
             detail["task2"] = m2
             b2 = m2["overall_band"]
     except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured):
-        pass
+        # Nothing marked — leave a sentinel so the result page shows "couldn't
+        # mark" rather than an endless "assessing…" spinner.
+        if not detail:
+            detail = {"error": "unavailable"}
     attempt.ai_detail = detail
     if b1 is not None and b2 is not None:
         attempt.band = bands.writing_band(b1, b2)          # Task 2 counts double
@@ -748,6 +757,27 @@ def _mark_writing_attempt(attempt):
         attempt.band = bands.round_half_band(b1)
     attempt.ai_feedback = (detail.get("task2", {}).get("examiner_note")
                            or detail.get("task1", {}).get("examiner_note") or "")
+    attempt.save(update_fields=["ai_detail", "band", "ai_feedback"])
+
+
+def mark_writing_attempt_async(attempt_id):
+    """Mark a practice writing attempt in a background thread so the student's
+    submission returns instantly (the result page polls until the band lands).
+    Gunicorn runs gthread workers, so a daemon thread here is fine."""
+    import threading
+
+    from django.db import connections
+
+    def _target():
+        try:
+            attempt = SkillAttempt.objects.get(pk=attempt_id)
+            _mark_writing_attempt(attempt)
+        except Exception:
+            pass
+        finally:
+            connections.close_all()
+
+    threading.Thread(target=_target, daemon=True).start()
 
 
 def _below_band7(mark):
@@ -771,17 +801,23 @@ def practice_result(request, attempt_id):
         ctx["pct"] = pct
     elif attempt.skill == "writing":
         d = attempt.ai_detail or {}
+        has_mark = bool(d.get("task1") or d.get("task2"))
+        # Marking runs in the background; while ai_detail is still empty (and no
+        # error sentinel) the page shows a spinner and quietly reloads.
+        pending = attempt.completed and not has_mark and "error" not in d
         ctx["wf"] = {
             "tasks": [
                 {"label": "Task 1", "mark": d.get("task1"), "rewrite": d.get("rewrite1")},
                 {"label": "Task 2", "mark": d.get("task2"), "rewrite": d.get("rewrite2")},
             ],
-            "has_mark": bool(d.get("task1") or d.get("task2")),
+            "has_mark": has_mark,
+            "pending": pending,
             "has_rewrite": bool(d.get("rewrite1") or d.get("rewrite2")),
-            "can_rewrite": bool(getattr(settings, "GEMINI_API_KEY", ""))
+            "can_rewrite": bool(getattr(settings, "ANTHROPIC_API_KEY", ""))
                            and (_below_band7(d.get("task1")) or _below_band7(d.get("task2"))),
             "rewrite_url": reverse("exams:practice_rewrite", args=[attempt.id]),
         }
+        ctx["writing_pending"] = pending
     return render(request, "portal/practice_result.html", ctx)
 
 
@@ -793,7 +829,7 @@ def practice_rewrite(request, attempt_id):
     student = _student_for(request)
     attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student, skill="writing")
     from .services import writing_examiner as examiner
-    if not getattr(settings, "GEMINI_API_KEY", ""):
+    if not getattr(settings, "ANTHROPIC_API_KEY", ""):
         return JsonResponse({"error": "The rewrite service isn't available."}, status=503)
     detail = dict(attempt.ai_detail or {})
     prompt = attempt.writing_prompt
@@ -802,11 +838,11 @@ def practice_rewrite(request, attempt_id):
             detail["rewrite1"] = examiner.rewrite_to_band7(
                 "task1_academic", getattr(prompt, "task1_question", ""), attempt.task1_text,
                 word_count(attempt.task1_text), marking=detail.get("task1"),
-                image=_task1_image_bytes(prompt))
+                image=_task1_image_bytes(prompt), provider="claude")
         if attempt.task2_text.strip() and "rewrite2" not in detail and _below_band7(detail.get("task2")):
             detail["rewrite2"] = examiner.rewrite_to_band7(
                 "task2", getattr(prompt, "task2_question", ""), attempt.task2_text,
-                word_count(attempt.task2_text), marking=detail.get("task2"))
+                word_count(attempt.task2_text), marking=detail.get("task2"), provider="claude")
     except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured) as exc:
         return JsonResponse({"error": str(exc)}, status=503)
     attempt.ai_detail = detail
@@ -875,6 +911,8 @@ def result(request, session_id):
 
     # Self-serve online mocks have no Speaking (that's a booked, graded session).
     is_self_serve = session.sitting_id is None
+    # A mini mock (Listening + Reading only) has no Writing stage.
+    has_writing = session.mock_exam.has_writing
 
     # Each skill carries its own detail: Listening/Reading -> answer sheet;
     # Writing -> band + AI evaluation & feedback; Speaking -> band only. Shown
@@ -890,7 +928,9 @@ def result(request, session_id):
             "kind": "sheet", "score": f"{rr.score}/40" if rr else None,
             "rows": build_answer_sheet(session.mock_exam.reading_test.extracted_data, rr.answers) if rr else [],
         },
-        {
+    ]
+    if has_writing:
+        skills.append({
             "key": "writing", "name": "Writing", "band": fmt(session.writing_band),
             "kind": "writing",
             # AI marking runs in the background; on an instant self-serve result
@@ -901,8 +941,7 @@ def result(request, session_id):
             "task2_band": fmt(wr.task2_band) if wr else "—",
             "task1_text": wr.task1_text if wr else "",
             "task2_text": wr.task2_text if wr else "",
-        },
-    ]
+        })
     if not is_self_serve:
         skills.append({
             "key": "speaking", "name": "Speaking",
@@ -910,13 +949,15 @@ def result(request, session_id):
             "kind": "band",
         })
 
-    present = [session.listening_band, session.reading_band, session.writing_band]
+    present = [session.listening_band, session.reading_band]
+    if has_writing:
+        present.append(session.writing_band)
     if not is_self_serve:
         present.append(session.speaking_band)
 
     # Structured examiner feedback for the Writing panel (Claude — see writing_ai).
     wf = None
-    if wr:
+    if wr and has_writing:
         d = wr.ai_detail or {}
         wf = {
             "tasks": [
