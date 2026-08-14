@@ -782,6 +782,37 @@ class AdminUiTests(TestCase):
         self.assertNotIn("wk-folder", obody)
         self.assertIn("All sittings", obody)
 
+    def test_self_serve_sessions_group_into_a_folder_per_mock(self):
+        listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
+        reading = ReadingTest.objects.create(
+            title="R", password="p", raw_pdf="x.pdf", extracted_data={"answer_key": {}}
+        )
+        prompt = WritingPrompt.objects.create(title="W", task1_question="q1", task2_question="q2")
+        full = MockExam.objects.create(
+            title="Alpha Full", listening_test=listening, reading_test=reading, writing_prompt=prompt,
+        )
+        mini = MockExam.objects.create(
+            title="Beta Mini", listening_test=listening, reading_test=reading,  # no writing -> mini
+        )
+        # Self-serve attempts (no sitting) across two different mocks.
+        ExamSession.objects.create(student=Student.objects.create(full_name="A"), mock_exam=full)
+        ExamSession.objects.create(student=Student.objects.create(full_name="B"), mock_exam=full)
+        ExamSession.objects.create(student=Student.objects.create(full_name="C"), mock_exam=mini)
+
+        body = self.client.get("/admin/exams/examsession/", HTTP_HOST="localhost").content.decode()
+        # A folder per mock, not one lump — each labelled by its format.
+        self.assertIn("Alpha Full", body)
+        self.assertIn("Beta Mini", body)
+        self.assertIn("self-serve", body)
+        self.assertNotIn("Platform (self-serve)", body)   # the old single lump is gone
+        # Opening one mock's folder ranks only that mock's students.
+        opened = self.client.get(
+            f"/admin/exams/examsession/?sitting__isnull=1&mock_exam__id__exact={mini.pk}",
+            HTTP_HOST="localhost",
+        ).content.decode()
+        self.assertIn("C", opened)
+        self.assertNotIn("wk-folder", opened)
+
     def test_open_folder_ranks_students_and_shows_a_distribution(self):
         listening = ListeningTest.objects.create(title="L", password="p", raw_pdf="x.pdf")
         reading = ReadingTest.objects.create(
@@ -1791,8 +1822,11 @@ class WritingAITests(TestCase):
             task1_word_count=160, task2_word_count=260,
         )
 
-    def test_assess_writing_stores_a_suggestion_only(self):
+    def test_supervised_sitting_keeps_ai_as_suggestion_only(self):
         from exams.services import writing_ai
+        # A supervised sitting (the /exam flow) — the instructor accepts by hand.
+        self.session.sitting = Sitting.objects.get(mock_exam=self.exam)
+        self.session.save(update_fields=["sitting"])
         with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
             writing_ai.assess_writing(self.writing)
         self.writing.refresh_from_db()
@@ -1800,8 +1834,21 @@ class WritingAITests(TestCase):
         self.assertEqual(self.writing.ai_task2_band, Decimal("6.5"))
         self.assertIn("Solid mid-band", self.writing.ai_feedback)
         self.assertIsNotNone(self.writing.ai_assessed_at)
-        # The examiner's real bands are untouched — it's only a suggestion.
+        # The examiner's real bands are untouched — it's only a suggestion here.
         self.assertIsNone(self.writing.task1_band)
+
+    def test_self_serve_mock_auto_accepts_ai_bands(self):
+        from exams.services import writing_ai
+        # No sitting -> self-serve online mock: the AI band becomes the real band
+        # with no instructor step, so the student sees it immediately.
+        self.assertIsNone(self.session.sitting_id)
+        with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
+            writing_ai.assess_writing(self.writing)
+        self.writing.refresh_from_db()
+        self.assertEqual(self.writing.task1_band, Decimal("6.0"))
+        self.assertEqual(self.writing.task2_band, Decimal("6.5"))
+        fresh = ExamSession.objects.get(pk=self.session.pk)
+        self.assertIsNotNone(fresh.writing_band)   # a real band now shows
 
     def _fake_mark(self, task_type, q, body, wc, image=None, provider="gemini"):
         first = "Task Achievement" if task_type == "task1_academic" else "Task Response"
@@ -1929,6 +1976,9 @@ class WritingAITests(TestCase):
 
     def test_examiner_can_accept_the_ai_bands(self):
         from exams.services import writing_ai
+        # Accepting by hand is the supervised-sitting flow (self-serve auto-accepts).
+        self.session.sitting = Sitting.objects.get(mock_exam=self.exam)
+        self.session.save(update_fields=["sitting"])
         with patch.object(writing_ai, "_call_model", return_value=self.FAKE):
             writing_ai.assess_writing(self.writing)   # what the auto-run stores
         self.writing.refresh_from_db()

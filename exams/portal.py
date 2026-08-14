@@ -913,6 +913,11 @@ def result(request, session_id):
     is_self_serve = session.sitting_id is None
     # A mini mock (Listening + Reading only) has no Writing stage.
     has_writing = session.mock_exam.has_writing
+    # Writing is "still assessing" only while the background AI run hasn't landed
+    # yet AND there was actually something to mark — so an empty essay (or a
+    # finished assessment with no band) doesn't spin forever.
+    writing_pending = bool(wr) and session.writing_band is None \
+        and wr.ai_assessed_at is None and bool(wr.task1_word_count or wr.task2_word_count)
 
     # Each skill carries its own detail: Listening/Reading -> answer sheet;
     # Writing -> band + AI evaluation & feedback; Speaking -> band only. Shown
@@ -935,7 +940,7 @@ def result(request, session_id):
             "kind": "writing",
             # AI marking runs in the background; on an instant self-serve result
             # the band may not be in yet — tell the student it's still assessing.
-            "pending": session.writing_band is None,
+            "pending": writing_pending,
             "feedback": (wr.ai_feedback if wr else "") or "",
             "task1_band": fmt(wr.task1_band) if wr else "—",
             "task2_band": fmt(wr.task2_band) if wr else "—",
@@ -977,7 +982,7 @@ def result(request, session_id):
         "wf": wf,
         "overall": fmt(bands.overall_present(present)),
         # The result auto-refreshes while the AI is still marking Writing.
-        "writing_pending": bool(wr) and session.writing_band is None,
+        "writing_pending": writing_pending,
     })
 
 

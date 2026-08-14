@@ -93,6 +93,25 @@ def _band(value):
         return None
 
 
+def _auto_accept_if_self_serve(writing):
+    """On a self-serve online mock there's no instructor to accept the AI bands —
+    the AI band IS the band. Copy the AI suggestion into the real Task 1/2 bands
+    so the result shows immediately. Supervised sittings (the /exam flow) keep it
+    as a suggestion: the instructor reviews and presses 'Accept AI bands'.
+
+    Returns the extra field names written (so callers extend their update_fields)."""
+    if writing.session.sitting_id is not None:
+        return []
+    written = []
+    if writing.ai_task1_band is not None:
+        writing.task1_band = writing.ai_task1_band
+        written.append("task1_band")
+    if writing.ai_task2_band is not None:
+        writing.task2_band = writing.ai_task2_band
+        written.append("task2_band")
+    return written
+
+
 def _format_feedback(data):
     parts = []
     if data.get("summary"):
@@ -117,7 +136,9 @@ def assess_writing(writing):
     writing.ai_task2_band = b2
     writing.ai_feedback = feedback
     writing.ai_assessed_at = timezone.now()
-    writing.save(update_fields=["ai_task1_band", "ai_task2_band", "ai_feedback", "ai_assessed_at"])
+    fields = ["ai_task1_band", "ai_task2_band", "ai_feedback", "ai_assessed_at"]
+    fields += _auto_accept_if_self_serve(writing)
+    writing.save(update_fields=fields)
     return writing
 
 
@@ -178,8 +199,9 @@ def structured_assess(writing):
              detail.get("task2", {}).get("examiner_note", "")]
     writing.ai_feedback = "\n\n".join(n for n in notes if n)
     writing.ai_assessed_at = timezone.now()
-    writing.save(update_fields=["ai_detail", "ai_task1_band", "ai_task2_band",
-                                "ai_feedback", "ai_assessed_at"])
+    fields = ["ai_detail", "ai_task1_band", "ai_task2_band", "ai_feedback", "ai_assessed_at"]
+    fields += _auto_accept_if_self_serve(writing)
+    writing.save(update_fields=fields)
     return writing
 
 

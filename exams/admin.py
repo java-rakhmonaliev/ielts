@@ -232,8 +232,9 @@ class WritingResultInline(admin.StackedInline):
             'background:var(--wk-accent-sub,#f7efd0);max-width:760px;">'
             '<b>AI suggests</b> — Task 1: <b>{}</b> · Task 2: <b>{}</b>'
             '<div style="margin-top:8px;line-height:1.5;">{}</div>'
-            '<div style="margin-top:8px;font-size:12px;opacity:.7;">Use these to guide the band you '
-            'enter above, or the “Accept AI bands” action. The student never sees this.</div></div>',
+            '<div style="margin-top:8px;font-size:12px;opacity:.7;">Self-serve online mocks accept '
+            'these automatically. For a supervised sitting, use them to guide the band you enter above, '
+            'or the “Accept AI bands” action.</div></div>',
             bands.fmt(obj.ai_task1_band), bands.fmt(obj.ai_task2_band), mark_safe(feedback),
         )
 
@@ -278,20 +279,21 @@ class ExamSessionAdmin(admin.ModelAdmin):
     change_list_template = "admin/exams/examsession/change_list.html"
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
-        # The folder links filter by sitting; allow those even though they aren't
-        # registered list_filters.
-        if lookup in ("sitting__id__exact", "sitting__isnull"):
+        # The folder links filter by sitting and/or mock; allow those even though
+        # they aren't registered list_filters.
+        if lookup in ("sitting__id__exact", "sitting__isnull", "mock_exam__id__exact"):
             return True
         return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     def changelist_view(self, request, extra_context=None):
         """No sitting selected -> a folder per supervised sitting (a class that
-        sat a mock together), plus one 'Platform (self-serve)' folder for
-        individual attempts. Opening a folder ranks just that group — so classes
-        never merge, and self-serve users never swell a class ranking."""
+        sat a mock together), plus one self-serve folder PER MOCK for individual
+        attempts. Opening a folder ranks just that group — so classes never merge,
+        different mocks never merge, and self-serve users never swell a class."""
         extra_context = extra_context or {}
         sitting_id = request.GET.get("sitting__id__exact")
         platform = request.GET.get("sitting__isnull")
+        mock_id = request.GET.get("mock_exam__id__exact")
         folder_open = sitting_id is not None or platform is not None
         extra_context["folder_open"] = folder_open
         # This template renders the instruction panel itself, at the very top;
@@ -308,16 +310,30 @@ class ExamSessionAdmin(admin.ModelAdmin):
                     "title": s.name, "subtitle": s.mock_exam.title,
                     "count": s.n_sessions, "url": f"?sitting__id__exact={s.pk}",
                 })
-            platform_count = ExamSession.objects.filter(sitting__isnull=True).count()
-            if platform_count:
+            # Self-serve attempts, split per mock so each test (and each mini mock)
+            # ranks on its own instead of all landing in one lump.
+            per_mock = (
+                ExamSession.objects.filter(sitting__isnull=True)
+                .values("mock_exam").annotate(n=Count("id")).order_by()
+            )
+            mocks = {
+                m.id: m for m in MockExam.objects.filter(
+                    id__in=[p["mock_exam"] for p in per_mock])
+            }
+            for p in sorted(per_mock, key=lambda p: -p["n"]):
+                mock = mocks.get(p["mock_exam"])
+                if mock is None:
+                    continue
                 folders.append({
-                    "title": "Platform (self-serve)", "subtitle": "individual attempts",
-                    "count": platform_count, "url": "?sitting__isnull=1",
+                    "title": mock.title, "subtitle": f"self-serve · {mock.format_label}",
+                    "count": p["n"], "url": f"?sitting__isnull=1&mock_exam__id__exact={mock.id}",
                 })
             extra_context["session_folders"] = folders
         elif platform is not None:
-            extra_context["folder_stats"] = self._folder_stats(
-                ExamSession.objects.filter(sitting__isnull=True))
+            qs = ExamSession.objects.filter(sitting__isnull=True)
+            if mock_id:
+                qs = qs.filter(mock_exam_id=mock_id)
+            extra_context["folder_stats"] = self._folder_stats(qs)
         else:
             extra_context["folder_stats"] = self._folder_stats(
                 ExamSession.objects.filter(sitting_id=sitting_id))
@@ -326,30 +342,46 @@ class ExamSessionAdmin(admin.ModelAdmin):
     # Skills in report order; matches ExamSession.bands_by_skill keys.
     SKILL_NAMES = ("Listening", "Reading", "Writing", "Speaking")
 
+    # A writing "attempt" under this many total words isn't a real IELTS essay
+    # (the task minimums are 150 + 250 = 400). Self-serve students who click
+    # through without writing would otherwise pile a band-1 spike onto the chart
+    # and drag averages down, so their writing is left out of the stats.
+    MIN_WRITING_WORDS = 40
+
+    def _stats_by_skill(self, s):
+        """Per-skill bands for the report, with non-genuine writing filtered out.
+        Same shape as ExamSession.bands_by_skill."""
+        by_skill = dict(s.bands_by_skill)
+        wr = getattr(s, "writing_result", None)
+        if wr is not None and by_skill["Writing"] is not None:
+            if (wr.task1_word_count + wr.task2_word_count) < self.MIN_WRITING_WORDS:
+                by_skill["Writing"] = None   # not a real attempt — keep it out
+        return by_skill
+
     def _folder_stats(self, sessions_qs):
         """Ranking (best average first) and per-skill band distribution for one
-        group of sessions. Ranks on the mean of whatever skills are marked, so a
-        session counts even before writing or speaking is in."""
+        group of sessions. Sessions with nothing marked (no-shows) and blank/
+        near-empty writing are left out so a few drop-outs don't make it messy."""
         sessions = list(
             sessions_qs.select_related(
                 "student", "listening_result", "reading_result", "writing_result",
             )
         )
-        if not sessions:
-            return None
-
         rows = []
         for s in sessions:
-            by_skill = s.bands_by_skill
-            avg = s.provisional_average
+            by_skill = self._stats_by_skill(s)
+            present = [b for b in by_skill.values() if b is not None]
+            if not present:
+                continue   # never really sat it — keep it out of the report
             rows.append({
                 "pk": s.pk,
                 "name": s.student.full_name,
                 "skills": by_skill,
-                "avg": avg,
-                # Sort key: has a mark? then the average; unmarked sink to the end.
-                "_sort": (avg is not None, avg if avg is not None else 0),
+                "avg": sum(present) / len(present),
+                "_sort": sum(present) / len(present),
             })
+        if not rows:
+            return None
         rows.sort(key=lambda r: r["_sort"], reverse=True)
 
         ranking = []
@@ -402,8 +434,9 @@ class ExamSessionAdmin(admin.ModelAdmin):
             "skills": skills,
         }
     inlines = [WritingResultInline]
-    # AI Writing assessment runs automatically on submission — no manual action.
-    # "Accept the AI Writing bands" stays: applying them is the examiner's call.
+    # AI Writing assessment runs automatically on submission. Self-serve online
+    # mocks auto-accept it; for supervised sittings "Accept the AI Writing bands"
+    # applies the suggestion — the instructor's call.
     actions = [
         "accept_ai_writing_bands",
         "publish_results", "unpublish_results",
