@@ -53,21 +53,6 @@ jobs:
           script: |
             set -e
             cd /opt/app
-            # Ensure a self-signed cert exists for IP-only HTTPS (idempotent —
-            # skipped once created, and once you switch to a domain Caddy gets a
-            # real cert and these files are unused). IP is read from .env.
-            if [ ! -f certs/cert.pem ]; then
-              mkdir -p certs
-              # First IPv4 in ALLOWED_HOSTS (the list can lead with the domain).
-              # The self-signed cert is only a bare-IP fallback, so skip when none.
-              IP=$(grep '^DJANGO_ALLOWED_HOSTS=' .env | cut -d= -f2 | tr ',' '\n' \
-                   | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-              if [ -n "$IP" ]; then
-                openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
-                  -keyout certs/key.pem -out certs/cert.pem \
-                  -subj "/CN=$IP" -addext "subjectAltName=IP:$IP"
-              fi
-            fi
             echo "WEB_IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }}" > .image.env
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             docker compose --env-file .env --env-file .image.env pull web
