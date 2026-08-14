@@ -343,10 +343,12 @@ class ExamSessionAdmin(admin.ModelAdmin):
     SKILL_NAMES = ("Listening", "Reading", "Writing", "Speaking")
 
     # A writing "attempt" under this many total words isn't a real IELTS essay
-    # (the task minimums are 150 + 250 = 400). Self-serve students who click
-    # through without writing would otherwise pile a band-1 spike onto the chart
-    # and drag averages down, so their writing is left out of the stats.
-    MIN_WRITING_WORDS = 40
+    # (the task minimums are 150 + 250 = 400). On self-serve most people type a
+    # word or two just to get past the Writing screen and see their L/R result —
+    # in the live data genuine essays are 300+ words and the junk is 2–73, with a
+    # clean gap between, so 150 cleanly excludes the bypass attempts from the
+    # chart and averages without dropping any real (if weak) essay.
+    MIN_WRITING_WORDS = 150
 
     def _stats_by_skill(self, s):
         """Per-skill bands for the report, with non-genuine writing filtered out.
