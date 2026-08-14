@@ -1,8 +1,11 @@
-# Wunderkind LC — IELTS Mock Test Platform
+# Wunderkind LC — IELTS Platform
 
-A private platform for **Wunderkind Learning Center** to run realistic IELTS mock
-exams and give students focused practice — and to build those tests from ordinary
-PDF papers with almost no manual retyping.
+A self-serve IELTS platform for **Wunderkind Learning Center**: students create an
+account, sit realistic mock exams and single-skill practice, and get AI-marked
+results — and instructors build those tests from ordinary PDF papers with almost
+no manual retyping.
+
+Live at **https://wunderkindlc.uz**.
 
 ---
 
@@ -10,24 +13,43 @@ PDF papers with almost no manual retyping.
 
 **For students**
 
-- Enter an exam code and their name, then sit a full timed mock — **Listening →
-  Reading → Writing** — in one session, in a clean exam interface that works on a
-  laptop or a phone.
-- Or take a shorter **practice drill** (a single skill, or even a single part —
-  e.g. just Reading Section 3) with results shown straight away.
-- The full mock never shows a score; results go to the instructor to review.
+- Sign up and log in **passwordlessly via Telegram** (phone verification through
+  the bot — no passwords to manage).
+- Sit a **full mock** (Listening → Reading → Writing) or a **mini mock**
+  (Listening + Reading only, scored instantly) in a clean exam interface that
+  works on a laptop or a phone.
+- Take single-skill **practice** (Listening, Reading, or Writing — even a single
+  part) with results shown straight away.
+- Get **AI-marked Writing**: a structured examiner (four IELTS criteria with
+  quoted issues and fixes) plus an optional **Band-7 rewrite** of the essay.
+  Self-serve results appear immediately; supervised school sittings are reviewed
+  by an instructor first.
+- Book **Speaking** interviews and **CD Offline** (supervised, in-centre) exams.
+- First mock/practice is free; **Pro** and per-mock access are paid by card and
+  confirmed over Telegram (no payment gateway).
 
 **For instructors**
 
-- Upload a Listening or Reading PDF, click one button, and the platform reads the
-  paper, pulls out every question and the answer key, and builds a ready-to-run
-  test.
-- Add a Writing prompt, then combine Listening + Reading + Writing into a **Mock
-  Exam** and share its code with students.
-- Review every student's attempt in one place — scores, per-question breakdowns,
-  and their Writing answers — from the admin dashboard.
-- All media (listening audio, map/labelling images, Writing Task 1 images) is
-  uploaded directly — no external image or file hosting needed.
+- Upload a Listening or Reading **PDF**, click one button, and the platform reads
+  the paper, pulls out every question and the answer key, and builds a
+  ready-to-run test.
+- Combine a Listening test, a Reading test, and a Writing prompt into a **Mock
+  Exam** (leave Writing off for a mini mock), and publish it to students or run it
+  as a supervised **Sitting** for a class.
+- Review every attempt from the admin: per-question answer sheets, AI Writing
+  analysis, band distributions, and a per-mock / per-sitting ranking.
+- All media (listening audio, map/labelling images, Writing Task 1 charts) lives
+  in S3 — nothing external to host.
+
+---
+
+## Tech
+
+Django 6 · Postgres · Docker Compose · Caddy (HTTPS) · gunicorn · S3 media
+(django-storages). AI: **Anthropic Claude** (Writing marking + optional PDF
+extraction) and **Google Gemini** (PDF extraction). PDF parsing with PyMuPDF;
+results PDFs with reportlab. Three apps: `exams` (accounts, mocks, practice,
+payments, admin), `listening`, `reading`.
 
 ---
 
@@ -45,27 +67,26 @@ python manage.py runserver
 ```
 
 - **Instructor admin:** http://127.0.0.1:8000/admin/
-- **Student entry:** http://127.0.0.1:8000/
+- **Student site:** http://127.0.0.1:8000/
 
-You'll need a Google Gemini API key (free at https://aistudio.google.com/apikey)
-for the "read the PDF" step; everything else runs without any keys.
+You need an AI key for the "read the PDF" step — a free **Gemini** key
+(https://aistudio.google.com/apikey) or an **Anthropic** key. An Anthropic key
+also powers AI Writing marking. Everything else runs without keys; media stays on
+local disk until you set `USE_S3=True`.
 
----
-
-## Good to know
-
-- **Two kinds of test.** A *Mock Exam* is the strict, full, timed exam (results
-  are private, reviewed by you). A *Practice Drill* is a single skill or part with
-  instant feedback for the student.
-- **Building a test is one click.** Upload the PDF and press **Extract &
-  Generate** — the platform reads it, checks that every question is accounted for,
-  and produces the test. If anything looks off, it tells you exactly what to fix.
-- **Distributing tests.** Generated tests reference their audio/images by a web
-  address, so for real student use the platform should be running on a shared/
-  hosted server (or cloud storage) rather than a laptop that isn't reachable.
+Run the tests with `python manage.py test`.
 
 ---
 
-*This is a private internal tool for Wunderkind LC. It is not affiliated with or
-endorsed by the IELTS organisations.*
-1
+## Deployment
+
+A single AWS EC2 box runs the stack in Docker Compose (Caddy → gunicorn → Postgres,
+media on S3), provisioned with **Terraform** and deployed by **GitHub Actions** on
+push to `main` (image built and pushed to GHCR, the box pulls it). See
+[`docs/DEPLOY.md`](docs/DEPLOY.md) for the setup and [`docs/MIGRATION.md`](docs/MIGRATION.md)
+for moving the whole thing between AWS accounts.
+
+---
+
+*A private tool for Wunderkind LC. Not affiliated with or endorsed by the IELTS
+organisations (British Council, IDP, Cambridge).*
