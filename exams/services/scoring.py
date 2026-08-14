@@ -52,8 +52,6 @@ def accepted_variants(correct):
 
     variants = set()
     for alt in parts:
-        # With the optional text, and without it: "(the) library" accepts both
-        # "the library" and "library".
         with_optional = alt.replace("(", "").replace(")", "")
         without_optional = re.sub(r"\([^)]*\)", " ", alt)
         variants.add(normalize(with_optional))
@@ -228,8 +226,6 @@ def score_answers(extracted_data, answers, include_nums=None):
             continue
         grouped.update(in_scope)
         options = options_by_num.get(group[0]) or []
-        # The whole block's choices (marks are fungible across the group), but
-        # only count as many as are actually in scope for a partial drill.
         want = _choice_set((answer_key.get(str(n)) for n in group), options)
         got = _choice_set((answers.get(str(n), answers.get(n)) for n in group), options)
         correct += min(len(want & got), len(in_scope))

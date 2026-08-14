@@ -11,7 +11,6 @@ vary slightly between real papers, so treat output as a close estimate (+/- 0.5)
 
 from decimal import Decimal
 
-# (minimum raw score, band) — highest first, so the first match wins.
 LISTENING_TABLE = [
     (39, 9.0), (37, 8.5), (35, 8.0), (32, 7.5), (30, 7.0), (26, 6.5),
     (23, 6.0), (18, 5.5), (16, 5.0), (13, 4.5), (10, 4.0), (6, 3.5), (4, 3.0),

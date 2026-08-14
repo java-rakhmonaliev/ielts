@@ -184,8 +184,6 @@ def structured_assess(writing):
             detail["task2"] = m2
             b2 = m2["overall_band"]
     except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured):
-        # Fall back to the lightweight text assessment so the examiner still
-        # gets a suggestion.
         try:
             return assess_writing(writing)
         except WritingAIError:

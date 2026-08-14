@@ -58,10 +58,7 @@ from .views import SESSION_KEY, _no_store
 
 User = get_user_model()
 
-# The pending TelegramAuth token is stashed here while the user verifies in the
-# bot; the poll endpoint reads it back.
 TG_TOKEN_KEY = "tg_auth_token"
-# The in-progress SkillAttempt id, for the single-skill practice flow.
 SKILL_KEY = "skill_attempt_id"
 _AUTH_BACKEND = "django.contrib.auth.backends.ModelBackend"
 
@@ -72,8 +69,6 @@ def landing(request):
     or anyone else sees the landing (so an admin can preview it)."""
     if request.user.is_authenticated and Student.objects.filter(user=request.user).exists():
         return redirect("exams:dashboard")
-    # Price is kept out of the template so it can change without a redeploy
-    # (env var now; a config model later).
     return render(request, "portal/landing.html", {
         "pro_price": getattr(settings, "PRO_PRICE", ""),
         "mock_price": getattr(settings, "MOCK_PRICE", ""),
@@ -86,11 +81,6 @@ def _student_for(request):
     return Student.objects.filter(user=request.user).first()
 
 
-# ---------------------------------------------------------------------------
-# Auth — passwordless, via the Telegram bot. Register and log in are the same
-# "Continue with Telegram" gesture: a returning user is matched by telegram_id,
-# a new one is created on the spot. See exams/services/telegram.py.
-# ---------------------------------------------------------------------------
 def _connect_page(request):
     if request.user.is_authenticated and Student.objects.filter(user=request.user).exists():
         return redirect("exams:dashboard")
@@ -193,14 +183,10 @@ def logout_view(request):
     return redirect("exams:login")
 
 
-# ---------------------------------------------------------------------------
-# Portal
-# ---------------------------------------------------------------------------
 @login_required
 def dashboard(request):
     student = _student_for(request)
     if student is None:
-        # A staff/admin user with no student record — send them to the admin.
         return redirect("admin:index")
 
     sessions = {
@@ -212,8 +198,6 @@ def dashboard(request):
         Enrollment.objects.filter(student=student).values_list("mock_exam_id", flat=True)
     )
 
-    # Self-serve catalogue = published mocks, plus any the student was enrolled
-    # in or has already started (so a school/granted mock still shows for them).
     mock_ids = set(
         MockExam.objects.filter(is_active=True, published=True).values_list("id", flat=True)
     )
@@ -225,8 +209,6 @@ def dashboard(request):
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
             continue
-        # Full access (school voucher) opens every mock; otherwise the first is
-        # free and each additional online mock is bought on its own.
         unlocked = student.full_access or mock.id in enrolled_ids or not has_any_session
         (to_sit if unlocked else locked).append(mock)
 
@@ -267,27 +249,18 @@ def start_mock(request, mock_id):
 
     mock = get_object_or_404(MockExam, pk=mock_id, is_active=True)
     if not _can_start(student, mock):
-        # Locked — needs Pro. Back to the dashboard (which shows the upgrade CTA).
         return redirect("exams:dashboard")
 
     session = ExamSession.objects.filter(student=student, mock_exam=mock).first()
     if session and session.status == ExamSession.Status.COMPLETED:
-        # Already sat — one sitting per mock. Back to the dashboard.
         return redirect("exams:dashboard")
     if session is None:
         session = ExamSession.objects.create(student=student, mock_exam=mock)
 
-    # Hand ownership of this session to the browser, exactly like the coded flow,
-    # then drop into the shared Listening -> Reading -> Writing chain.
     request.session[SESSION_KEY] = session.id
     return redirect("exams:listening", session_id=session.id)
 
 
-# ---------------------------------------------------------------------------
-# Bot-confirmed payments: Pro (unlimited practice), a single online mock, and a
-# CD Offline seat. Each opens a PaymentRequest and DMs the card + amount; the
-# student replies with a receipt, an admin approves it. See services/telegram.py.
-# ---------------------------------------------------------------------------
 def _open_payment(student, purpose, amount, label, mock_exam=None, offline_booking=None):
     """Open (or reuse) a pending payment and DM the student the card + amount.
     Returns True if we could message them (bot configured + they have Telegram)."""
@@ -366,7 +339,7 @@ def start_mock_payment(request, mock_id):
         return redirect("admin:index")
     mock = get_object_or_404(MockExam, pk=mock_id, is_active=True)
     if _can_start(student, mock):
-        return redirect("exams:dashboard")   # already free/bought
+        return redirect("exams:dashboard")
     amount = getattr(settings, "MOCK_PRICE", "")
     sent = _open_payment(student, PaymentRequest.Purpose.MOCK, amount, mock.title, mock_exam=mock)
     return _pay_pending(request, amount, sent)
@@ -420,8 +393,6 @@ def offline_book(request, exam_id):
         elif slots and slot is None:
             error = "Please pick a Speaking time."
         else:
-            # Hold the seat as unconfirmed, then take payment — the seat is only
-            # confirmed once the receipt is approved (booking.confirmed).
             booking = OfflineBooking.objects.create(exam=exam, student=student, speaking_slot=slot)
             _open_payment(student, PaymentRequest.Purpose.OFFLINE, exam.price or "",
                           exam.venue, offline_booking=booking)
@@ -494,11 +465,6 @@ def speaking(request):
     })
 
 
-# ---------------------------------------------------------------------------
-# Single-skill practice catalogue: take one whole Listening/Reading test
-# (auto-scored) or one Writing prompt (AI-scored), with results shown at once.
-# First attempt in each skill is free; the rest need Pro.
-# ---------------------------------------------------------------------------
 def _skill_unlocked(student, skill):
     """The first attempt in a skill is free; after that it needs Pro (or full
     access from a school voucher)."""
@@ -550,7 +516,6 @@ def practice_catalog(request):
         WritingPrompt.objects.filter(published=True).order_by("-created_at"))
     return _no_store(render(request, "portal/practice_catalog.html", {
         "student": student,
-        # "unlimited" = has everything (Pro or a school full-access voucher).
         "is_pro": student.is_pro or student.full_access,
         "full_access": student.full_access,
         "listening": listening,
@@ -693,10 +658,8 @@ def practice_writing_submit(request):
     attempt.task1_text = t1
     attempt.task2_text = t2
     attempt.completed = True
-    attempt.ai_detail = {}          # cleared → result page shows "assessing…" and polls
+    attempt.ai_detail = {}
     attempt.save()
-    # Structured examiner marking runs in the background so a burst of submissions
-    # doesn't tie up a worker for the ~20s model call — the result page polls.
     mark_writing_attempt_async(attempt.id)
     request.session.pop(SKILL_KEY, None)
     return JsonResponse({"next": reverse("exams:practice_result", args=[attempt.id])})
@@ -744,13 +707,11 @@ def _mark_writing_attempt(attempt):
             detail["task2"] = m2
             b2 = m2["overall_band"]
     except (examiner.ExaminerUnavailable, examiner.ExaminerNotConfigured):
-        # Nothing marked — leave a sentinel so the result page shows "couldn't
-        # mark" rather than an endless "assessing…" spinner.
         if not detail:
             detail = {"error": "unavailable"}
     attempt.ai_detail = detail
     if b1 is not None and b2 is not None:
-        attempt.band = bands.writing_band(b1, b2)          # Task 2 counts double
+        attempt.band = bands.writing_band(b1, b2)
     elif b2 is not None:
         attempt.band = bands.round_half_band(b2)
     elif b1 is not None:
@@ -802,8 +763,6 @@ def practice_result(request, attempt_id):
     elif attempt.skill == "writing":
         d = attempt.ai_detail or {}
         has_mark = bool(d.get("task1") or d.get("task2"))
-        # Marking runs in the background; while ai_detail is still empty (and no
-        # error sentinel) the page shows a spinner and quietly reloads.
         pending = attempt.completed and not has_mark and "error" not in d
         ctx["wf"] = {
             "tasks": [
@@ -878,7 +837,6 @@ def profile(request):
             else:
                 request.user.set_password(new)
                 request.user.save()
-                # Keep them logged in after the password hash changes.
                 update_session_auth_hash(request, request.user)
                 msg = "Password changed."
 
@@ -909,19 +867,11 @@ def result(request, session_id):
     rr = getattr(session, "reading_result", None)
     wr = getattr(session, "writing_result", None)
 
-    # Self-serve online mocks have no Speaking (that's a booked, graded session).
     is_self_serve = session.sitting_id is None
-    # A mini mock (Listening + Reading only) has no Writing stage.
     has_writing = session.mock_exam.has_writing
-    # Writing is "still assessing" only while the background AI run hasn't landed
-    # yet AND there was actually something to mark — so an empty essay (or a
-    # finished assessment with no band) doesn't spin forever.
     writing_pending = bool(wr) and session.writing_band is None \
         and wr.ai_assessed_at is None and bool(wr.task1_word_count or wr.task2_word_count)
 
-    # Each skill carries its own detail: Listening/Reading -> answer sheet;
-    # Writing -> band + AI evaluation & feedback; Speaking -> band only. Shown
-    # only when the skill's tab is opened (see the template).
     skills = [
         {
             "key": "listening", "name": "Listening", "band": fmt(session.listening_band),
@@ -938,8 +888,6 @@ def result(request, session_id):
         skills.append({
             "key": "writing", "name": "Writing", "band": fmt(session.writing_band),
             "kind": "writing",
-            # AI marking runs in the background; on an instant self-serve result
-            # the band may not be in yet — tell the student it's still assessing.
             "pending": writing_pending,
             "feedback": (wr.ai_feedback if wr else "") or "",
             "task1_band": fmt(wr.task1_band) if wr else "—",
@@ -960,7 +908,6 @@ def result(request, session_id):
     if not is_self_serve:
         present.append(session.speaking_band)
 
-    # Structured examiner feedback for the Writing panel (Claude — see writing_ai).
     wf = None
     if wr and has_writing:
         d = wr.ai_detail or {}
@@ -981,7 +928,6 @@ def result(request, session_id):
         "skills": skills,
         "wf": wf,
         "overall": fmt(bands.overall_present(present)),
-        # The result auto-refreshes while the AI is still marking Writing.
         "writing_pending": writing_pending,
     })
 

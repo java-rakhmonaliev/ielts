@@ -38,22 +38,14 @@ from .services.answer_sheet import build_answer_sheet
 from .services.scoring import block_question_numbers, score_answers, word_count
 
 SESSION_KEY = "exam_session_id"
-# A supervised sitting the browser has unlocked (via its exam code) but not yet
-# started. Its mock is what the pre-test then launches.
 SITTING_KEY = "sitting_id"
-# Or a mock unlocked directly by its own access password (no Sitting needed).
 MOCK_KEY = "exam_mock_id"
 
-# Practice drills keep their own browser-session keys, separate from the mock
-# exam's, so a student can have a mock and a drill in flight independently.
 PRACTICE_DRILL_KEY = "practice_drill_id"
 PRACTICE_NAME_KEY = "practice_student_name"
 PRACTICE_ATTEMPT_KEY = "practice_attempt_id"
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 def _owned_session(request, session_id):
     """Return the ExamSession iff the current browser owns it, else 404."""
     if request.session.get(SESSION_KEY) != session_id:
@@ -84,26 +76,17 @@ def _session_ctx(request, session, part):
         "sessionId": session.id,
         "studentName": session.student.full_name,
         "submitUrl": reverse("exams:submit", args=[part]),
-        # get_token() both returns the token and ensures the csrftoken cookie is
-        # set, so the page's fetch POST passes CSRF validation.
         "csrfToken": get_token(request),
         "showResults": False,
     }
 
 
-# ---------------------------------------------------------------------------
-# Phase 3 — Home
-# ---------------------------------------------------------------------------
 @require_http_methods(["GET", "POST"])
 def home(request):
     """Supervised school entry: a class types the code of their Sitting."""
     error = ""
     if request.method == "POST":
         code = (request.POST.get("exam_code") or "").strip()
-        # Match case-insensitively, but only when the match is unambiguous — codes
-        # that differ only by case (or a password shared by two mocks) must not
-        # silently route a class into the wrong exam/sitting, so [:2] + a length
-        # check rejects ambiguous input rather than picking one arbitrarily.
         sittings = (
             list(Sitting.objects.filter(is_active=True, code__iexact=code).select_related("mock_exam")[:2])
             if code else []
@@ -112,8 +95,6 @@ def home(request):
             request.session[SITTING_KEY] = sittings[0].id
             request.session.pop(MOCK_KEY, None)
             return redirect("exams:start")
-        # Fallback: a published mock's own access password, so a mock can be sat
-        # without a Sitting. (Blank passwords never match; drafts are excluded.)
         mocks = (
             list(MockExam.objects.filter(is_active=True, published=True, password__iexact=code).exclude(password="")[:2])
             if code else []
@@ -126,9 +107,6 @@ def home(request):
     return render(request, "exam/home.html", {"error": error})
 
 
-# ---------------------------------------------------------------------------
-# Phase 4 — Pre-test
-# ---------------------------------------------------------------------------
 @require_http_methods(["GET", "POST"])
 def start(request):
     sitting_id = request.session.get(SITTING_KEY)
@@ -139,7 +117,6 @@ def start(request):
     if sitting:
         exam = sitting.mock_exam
     else:
-        # Entered by a mock's own password (no Sitting).
         mock_id = request.session.get(MOCK_KEY)
         exam = MockExam.objects.filter(pk=mock_id, is_active=True).first() if mock_id else None
     if exam is None:
@@ -155,12 +132,10 @@ def start(request):
             error = "Please confirm you understand this is a timed test."
         else:
             student = Student.objects.create(full_name=full_name)
-            # Belongs to this supervised sitting — its own ranking bucket.
             session = ExamSession.objects.create(
                 student=student, mock_exam=exam, sitting=sitting
             )
             request.session[SESSION_KEY] = session.id
-            # Consume the entry codes so pressing Back can't spawn a 2nd session.
             request.session.pop(SITTING_KEY, None)
             request.session.pop(MOCK_KEY, None)
             return redirect("exams:listening", session_id=session.id)
@@ -168,9 +143,6 @@ def start(request):
     return render(request, "exam/pretest.html", {"exam": exam, "error": error})
 
 
-# ---------------------------------------------------------------------------
-# Phase 6 — Serving each part in session mode
-# ---------------------------------------------------------------------------
 def listening(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "listening_result"):
@@ -186,7 +158,6 @@ def listening(request, session_id):
 def reading(request, session_id):
     session = _owned_session(request, session_id)
     if hasattr(session, "reading_result"):
-        # A mini mock (Listening + Reading only) has no Writing — go straight to done.
         nxt = "exams:writing" if session.mock_exam.has_writing else "exams:done"
         return redirect(nxt, session_id=session.id)
     html = generate_reading(
@@ -216,7 +187,6 @@ def _writing_context(session, prompt):
 
 def writing(request, session_id):
     session = _owned_session(request, session_id)
-    # Mini mock: no Writing stage — never render it, even on a direct URL.
     if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
     ctx = _writing_context(session, session.mock_exam.writing_prompt)
@@ -226,18 +196,11 @@ def writing(request, session_id):
 
 def done(request, session_id):
     session = _owned_session(request, session_id)
-    # A self-serve platform mock (student logged in, no supervised sitting)
-    # publishes instantly — send them straight to their result, where the answer
-    # sheets show now and Writing finishes marking in the background. The coded
-    # exam flow is the exception: those stay hidden for the instructor to review.
     if request.user.is_authenticated and session.sitting_id is None and session.results_published:
         return redirect("exams:result", session_id=session.id)
     return render(request, "exam/done.html", {"session": session})
 
 
-# ---------------------------------------------------------------------------
-# Phase 6 — Submit endpoint
-# ---------------------------------------------------------------------------
 @require_http_methods(["POST"])
 def submit(request, part):
     try:
@@ -248,7 +211,6 @@ def submit(request, part):
     session_id = payload.get("session_id")
     if not isinstance(session_id, int):
         return JsonResponse({"error": "Missing session_id."}, status=400)
-    # Ownership check — same rule as the pages.
     if request.session.get(SESSION_KEY) != session_id:
         return JsonResponse({"error": "Session not found."}, status=404)
     try:
@@ -283,8 +245,6 @@ def _submit_scored(session, payload, part):
             session=session,
             defaults={"score": score, "answers": answers, "tab_switches": tab_switches},
         )
-        # Full mock continues to Writing; a mini mock (L+R only) finishes here and
-        # publishes its self-serve result immediately — nothing left to mark.
         if session.mock_exam.has_writing:
             return JsonResponse({"next": reverse("exams:writing", args=[session.id])})
         _complete_session(session)
@@ -296,8 +256,6 @@ def _complete_session(session):
     session.status = ExamSession.Status.COMPLETED
     session.completed_at = timezone.now()
     fields = ["status", "completed_at"]
-    # Self-serve online mocks have no instructor to press Publish — show results now.
-    # Supervised sittings still wait (Speaking is added by hand there).
     if session.sitting_id is None:
         session.results_published = True
         fields.append("results_published")
@@ -312,7 +270,6 @@ def _submit_writing(session, payload):
         defaults={
             "task1_text": t1,
             "task2_text": t2,
-            # Recomputed server-side, not trusting the browser's numbers.
             "task1_word_count": word_count(t1),
             "task2_word_count": word_count(t2),
             "tab_switches": int(payload.get("tab_switches") or 0),
@@ -320,9 +277,6 @@ def _submit_writing(session, payload):
     )
     _complete_session(session)
 
-    # Kick off the AI Writing assessment automatically (in the background, so the
-    # student's submission isn't held up) — it's ready for the examiner by the
-    # time they open the session. Only when an Anthropic key is configured.
     if getattr(settings, "ANTHROPIC_API_KEY", "") and (t1 or t2):
         from .services.writing_ai import assess_writing_async
         assess_writing_async(writing.id)
@@ -330,11 +284,6 @@ def _submit_writing(session, payload):
     return JsonResponse({"next": reverse("exams:done", args=[session.id])})
 
 
-# ---------------------------------------------------------------------------
-# Practice drills — a single skill (optionally one part/section) sat on its own,
-# with the score shown straight away. Unlike a mock, nothing is reviewed by an
-# instructor; each finished attempt is logged as a PracticeAttempt.
-# ---------------------------------------------------------------------------
 def _active_drill(slug):
     try:
         return PracticeDrill.objects.select_related(
@@ -438,8 +387,6 @@ def practice_take(request, slug):
         "studentName": request.session.get(PRACTICE_NAME_KEY, ""),
         "submitUrl": reverse("exams:practice_submit", args=[slug]),
         "csrfToken": get_token(request),
-        # Keep the key off the page: the server scores and logs the attempt,
-        # then the results page shows every answer. Same integrity as the mock.
         "showResults": False,
         "practice": True,
     }

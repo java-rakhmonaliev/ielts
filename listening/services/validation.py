@@ -36,8 +36,6 @@ def validate_extracted_data(data, total_questions):
         errors.append("No 'answer_key' object found.")
         answer_key = {}
 
-    # question_locations: question number -> list of (part_number, block_index)
-    # it appeared in. Used to catch both "missing" and "appears twice".
     question_locations = {}
 
     for part in parts:
@@ -58,8 +56,6 @@ def validate_extracted_data(data, total_questions):
                     f"part {part_number}"
                 )
 
-            # Matching always has a pool; note/table have one only when the
-            # paper prints a word list to choose from.
             if block_type == "matching" or (block_type in ("note", "table") and block.get("pool")):
                 errors.extend(
                     _validate_pool_answers(part_number, block, answer_key, nums)
@@ -108,7 +104,6 @@ def _question_numbers_in_block(block_type, block):
     if block_type == "matching":
         return [s.get("num") for s in block.get("slots") or [] if "num" in s]
     if block_type == "table":
-        # Blanks live in the cells; headers are labels only and never numbered.
         nums = []
         for row in block.get("rows") or []:
             for cell in row or []:
@@ -132,7 +127,7 @@ def _validate_pool_answers(part_number, block, answer_key, nums):
             continue
         answer = answer_key.get(str(num))
         if answer is None:
-            continue  # already reported as a missing answer_key entry
+            continue
         if answer not in pool:
             errors.append(
                 f"Part {part_number}, question {num}: answer_key value "
@@ -202,7 +197,7 @@ def _validate_multi_mcq(container_number, block, answer_key, label):
     for num in nums:
         answer = answer_key.get(str(num))
         if answer is None:
-            continue  # missing-key already reported generically
+            continue
         letter = str(answer).strip().lower()
         index = ord(letter) - ord("a") if len(letter) == 1 and letter.isalpha() else -1
         if not (0 <= index < len(options)):

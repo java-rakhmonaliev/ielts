@@ -123,11 +123,6 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
-    # Everything the page needs, as one JSON blob rendered into a
-    # <script type="application/json"> block. Keeping Django tags out of the
-    # JavaScript itself means the script body is valid standalone JS — editors
-    # and linters can parse it, so real mistakes surface instead of being lost
-    # in a wall of "unexpected {{" errors.
     context = {
         "test": test,
         "config_json": _embeddable_json({
@@ -143,7 +138,4 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
 
 
 def _embeddable_json(data: dict) -> str:
-    # json.dumps output is safe to drop inside a <script> tag as-is except
-    # for a literal "</script>" sequence inside a string value, which would
-    # terminate the tag early — neutralize it defensively.
     return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

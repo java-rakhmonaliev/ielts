@@ -52,8 +52,6 @@ def validate_extracted_data(data, total_questions):
             for num in nums:
                 question_locations.setdefault(num, []).append(f"section {section_number}")
 
-            # Matching always has a pool; note/table have one only when the
-            # paper prints a word list to choose from.
             if block_type == "matching" or (block_type in ("note", "table") and block.get("pool")):
                 errors.extend(_validate_pool_answers(section_number, block, answer_key, nums))
             if block_type == "multi_mcq":
@@ -95,7 +93,6 @@ def _question_numbers_in_block(block_type, block):
             if found:
                 nums.extend(int(m) for m in found)
             else:
-                # fallback: "**11** question text" with no {{}} token
                 m = _PREFIX_RE.match(str(row).strip())
                 if m:
                     nums.append(int(m.group(1)))
@@ -130,7 +127,7 @@ def _validate_pool_answers(section_number, block, answer_key, nums):
             continue
         answer = answer_key.get(str(num))
         if answer is None:
-            continue  # already reported as a missing answer_key entry
+            continue
         if answer not in pool:
             errors.append(
                 f"Section {section_number}, question {num}: answer_key value "
@@ -141,10 +138,6 @@ def _validate_pool_answers(section_number, block, answer_key, nums):
 
 POOLED_BLOCK_TYPES = ("matching", "note", "table")
 
-# A printed IELTS gap: a (often bold) question number butted against a run of
-# leader dots / an underline, e.g. "larger **6** ……………", "being 11 ____".
-# The leader is what disambiguates it from an ordinary number in the prose
-# ("in 1855", "150 studies", "-18 degrees"), so we require one.
 _LEADER = r"(?:[…⋯·․‥]+|_{2,}|\.{4,}|(?:\.[ \t]){2,}\.?)"
 _INLINE_BLANK_RE = re.compile(r"\*{0,2}(\d{1,3})\*{0,2}[ \t]*" + _LEADER)
 
@@ -259,10 +252,8 @@ def canonicalize_matching_answers(data):
 
                 stripped = answer.strip()
 
-                # Roman numeral index — i → pool[0], ii → pool[1], …
                 if stripped.lower() in _ROMAN:
-                    index = _ROMAN[stripped.lower()] - 1  # 1-based → 0-based
-                # Single letter index — A → pool[0], B → pool[1], …
+                    index = _ROMAN[stripped.lower()] - 1
                 elif len(stripped) == 1 and stripped.isalpha():
                     index = ord(stripped.upper()) - ord("A")
                 else:
@@ -285,7 +276,7 @@ def _validate_multi_mcq(container_number, block, answer_key, label):
     for num in nums:
         answer = answer_key.get(str(num))
         if answer is None:
-            continue  # missing-key already reported generically
+            continue
         letter = str(answer).strip().lower()
         index = ord(letter) - ord("a") if len(letter) == 1 and letter.isalpha() else -1
         if not (0 <= index < len(options)):

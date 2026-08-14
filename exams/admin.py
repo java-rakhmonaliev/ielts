@@ -44,9 +44,6 @@ from .models import (
     WritingResult,
 )
 
-# `help_intro` on a ModelAdmin renders as an instruction panel at the top of
-# that model's list page (see templates/admin/change_list.html).
-
 
 @admin.register(MockExam)
 class MockExamAdmin(admin.ModelAdmin):
@@ -266,21 +263,13 @@ class ExamSessionAdmin(admin.ModelAdmin):
         "published_display",
         "exits_display",
     )
-    # No filter sidebar: the folders (below) already pick the mock test, and it
-    # was only crowding the results table. The mock filter still works by URL,
-    # which is how the folder links open a test — see lookup_allowed.
     list_filter = ()
     search_fields = ("student__full_name",)
     list_editable = ("speaking_band",)
-    # Opening "Exam sessions" shows a folder per mock test (see changelist_view
-    # + the custom template); clicking one filters to that test. Within a folder
-    # the rows cluster by mock then student name.
     ordering = ("mock_exam", "student__full_name")
     change_list_template = "admin/exams/examsession/change_list.html"
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
-        # The folder links filter by sitting and/or mock; allow those even though
-        # they aren't registered list_filters.
         if lookup in ("sitting__id__exact", "sitting__isnull", "mock_exam__id__exact"):
             return True
         return super().lookup_allowed(lookup, value, *args, **kwargs)
@@ -296,8 +285,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
         mock_id = request.GET.get("mock_exam__id__exact")
         folder_open = sitting_id is not None or platform is not None
         extra_context["folder_open"] = folder_open
-        # This template renders the instruction panel itself, at the very top;
-        # tell the shared changelist template not to render it a second time.
         extra_context["suppress_global_help"] = True
         if not folder_open:
             folders = []
@@ -310,8 +297,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
                     "title": s.name, "subtitle": s.mock_exam.title,
                     "count": s.n_sessions, "url": f"?sitting__id__exact={s.pk}",
                 })
-            # Self-serve attempts, split per mock so each test (and each mini mock)
-            # ranks on its own instead of all landing in one lump.
             per_mock = (
                 ExamSession.objects.filter(sitting__isnull=True)
                 .values("mock_exam").annotate(n=Count("id")).order_by()
@@ -339,15 +324,8 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 ExamSession.objects.filter(sitting_id=sitting_id))
         return super().changelist_view(request, extra_context=extra_context)
 
-    # Skills in report order; matches ExamSession.bands_by_skill keys.
     SKILL_NAMES = ("Listening", "Reading", "Writing", "Speaking")
 
-    # A writing "attempt" under this many total words isn't a real IELTS essay
-    # (the task minimums are 150 + 250 = 400). On self-serve most people type a
-    # word or two just to get past the Writing screen and see their L/R result —
-    # in the live data genuine essays are 300+ words and the junk is 2–73, with a
-    # clean gap between, so 150 cleanly excludes the bypass attempts from the
-    # chart and averages without dropping any real (if weak) essay.
     MIN_WRITING_WORDS = 150
 
     def _stats_by_skill(self, s):
@@ -357,7 +335,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
         wr = getattr(s, "writing_result", None)
         if wr is not None and by_skill["Writing"] is not None:
             if (wr.task1_word_count + wr.task2_word_count) < self.MIN_WRITING_WORDS:
-                by_skill["Writing"] = None   # not a real attempt — keep it out
+                by_skill["Writing"] = None
         return by_skill
 
     def _folder_stats(self, sessions_qs):
@@ -374,7 +352,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
             by_skill = self._stats_by_skill(s)
             present = [b for b in by_skill.values() if b is not None]
             if not present:
-                continue   # never really sat it — keep it out of the report
+                continue
             rows.append({
                 "pk": s.pk,
                 "name": s.student.full_name,
@@ -395,8 +373,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 "cells": [bands.fmt(r["skills"][name]) for name in self.SKILL_NAMES],
             })
 
-        # One shared band axis so the skill charts line up. Only bands that
-        # actually occur, low to high.
         present = sorted({
             b for r in rows for b in r["skills"].values() if b is not None
         })
@@ -414,8 +390,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 {
                     "band": label,
                     "count": counts[label],
-                    # pct is the true share (the label); h scales the bar to the
-                    # tallest bucket so the chart fills its card.
                     "pct": round(100 * counts[label] / n) if n else 0,
                     "h": round(100 * counts[label] / top) if top else 0,
                 }
@@ -436,9 +410,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
             "skills": skills,
         }
     inlines = [WritingResultInline]
-    # AI Writing assessment runs automatically on submission. Self-serve online
-    # mocks auto-accept it; for supervised sittings "Accept the AI Writing bands"
-    # applies the suggestion — the instructor's call.
     actions = [
         "accept_ai_writing_bands",
         "publish_results", "unpublish_results",
@@ -477,7 +448,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
         from .services import telegram as tg
         sessions = list(queryset.select_related("student", "mock_exam"))
         n = queryset.update(results_published=True)
-        # Tell each student on Telegram that their results are ready.
         items = []
         if getattr(settings, "TELEGRAM_BOT_TOKEN", ""):
             base = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
@@ -500,7 +470,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
             "student", "mock_exam", "listening_result", "reading_result", "writing_result",
-            # The answer sheet reads both papers' keys off the mock exam.
             "mock_exam__listening_test", "mock_exam__reading_test",
         )
 
@@ -599,13 +568,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
     @staticmethod
     def _answer_sheet_table(label, result, rows):
         symbols = {"correct": "✔", "partial": "◑", "wrong": "✕", "blank": "–"}
-        # Out of what the paper actually asks, not a hardcoded 40 — a practice
-        # paper or a single part has fewer.
         total = sum(row["possible"] for row in rows)
-        # The rows are marked live; result.score is the number that was worked
-        # out at submission time. They disagree when a marking bug has since
-        # been fixed — the stored one is what the student was told, so say so
-        # here rather than leaving a wrong total sitting next to correct rows.
         awarded = sum(row["awarded"] for row in rows)
         stale = ""
         if awarded != result.score:
@@ -628,8 +591,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
                 f'<td class="wk-as-pts">{row["awarded"]}/{row["possible"]}</td>'
                 "</tr>"
             )
-        # Collapsed by default: two 40-question tables would bury the bands and
-        # the writing marks that this page is mainly used for.
         flag = " ⚠" if stale else ""
         return (
             f'<details class="wk-answer-sheet"><summary>{escape(label)} — '
@@ -710,15 +671,6 @@ class ExamSessionAdmin(admin.ModelAdmin):
         return response
 
 
-# ---------------------------------------------------------------------------
-# Underlying records — written automatically as students take exams. They are
-# reviewed in context under Exam sessions, so putting them on the dashboard
-# only buries the handful of things an instructor actually acts on.
-#
-# `get_model_perms` returning {} hides a model from the index and the sidebar
-# while leaving its URLs, inlines and admin links fully working — decluttering
-# without removing the ability to open a record.
-# ---------------------------------------------------------------------------
 class AutoRecordAdmin(admin.ModelAdmin):
     """Saved by the app, not created by hand: reachable, but off the dashboard."""
 
@@ -829,8 +781,6 @@ class SpeakingBookingAdmin(admin.ModelAdmin):
     raw_id_fields = ("slot",)
 
     def save_model(self, request, obj, form, change):
-        # Notify the student on Telegram the moment their Speaking band is first
-        # recorded (their result appears on the Speaking page).
         was_graded = (
             change and obj.pk
             and SpeakingBooking.objects.filter(pk=obj.pk).values_list("band", flat=True).first() is not None
@@ -949,10 +899,6 @@ class VoucherAdmin(admin.ModelAdmin):
         return obj.used_count
 
 
-# Enrollment has no admin page — Pro (and the first-free rule) is the access
-# model now, so manual per-mock grants aren't part of the day-to-day UI.
-
-
 @admin.register(ListeningResult)
 class ListeningResultAdmin(AutoRecordAdmin):
     help_intro = (
@@ -1002,6 +948,4 @@ class PracticeAttemptAdmin(AutoRecordAdmin):
     list_display = ("drill", "student_name", "score", "total", "submitted_at")
 
 
-# A single instructor signs in; group-based permissions are noise on the
-# dashboard. Users stay registered so staff accounts remain manageable.
 admin.site.unregister(Group)

@@ -16,8 +16,6 @@ from django.conf import settings
 
 API = "https://api.telegram.org/bot{token}/{method}"
 
-# A reply keyboard whose single button asks Telegram to share the user's own,
-# already-verified phone number — no code to type.
 CONTACT_KEYBOARD = {
     "keyboard": [[{"text": "📱 Share my number", "request_contact": True}]],
     "resize_keyboard": True,
@@ -116,9 +114,8 @@ def process_update(update):
     """Handle one Telegram update: the `/start <token>` that links a chat to a
     pending verification, and the shared contact that completes it. Safe to call
     from either the webhook or the long-polling command."""
-    from ..models import TelegramAuth  # lazy: avoid import-order issues
+    from ..models import TelegramAuth
 
-    # An admin tapping Approve/Reject on a receipt.
     callback = update.get("callback_query")
     if callback:
         _handle_payment_callback(callback)
@@ -131,7 +128,6 @@ def process_update(update):
     if tg_id is None or chat_id is None:
         return
 
-    # A photo from a student who has a payment awaiting a receipt = their receipt.
     if message.get("photo"):
         _handle_payment_receipt(tg_id, chat_id, message["photo"])
         return
@@ -140,7 +136,6 @@ def process_update(update):
     text = message.get("text") or ""
 
     if contact:
-        # Only a user's OWN contact counts — Telegram sets user_id on it.
         if contact.get("user_id") != tg_id:
             send_message(chat_id, "Please use the button to share your own number.",
                          reply_markup=CONTACT_KEYBOARD)
@@ -179,11 +174,6 @@ def process_update(update):
     send_message(chat_id, "👋  Open the website and tap “Continue with Telegram” to get started.")
 
 
-# ---------------------------------------------------------------------------
-# Manual, bot-confirmed payments (Pro upgrade). The student pays card-to-card
-# and sends a receipt photo here; the admin chat gets it with Approve/Reject
-# buttons; Approve grants Pro. No payment gateway. See exams/models.PaymentRequest.
-# ---------------------------------------------------------------------------
 def _handle_payment_receipt(tg_id, chat_id, photos):
     from django.conf import settings
     from ..models import PaymentRequest, Student
@@ -197,7 +187,7 @@ def _handle_payment_receipt(tg_id, chat_id, photos):
         send_message(chat_id, "Thanks! If you're paying for Pro, tap “Upgrade to Pro” on the website first, then send the receipt here.")
         return
 
-    file_id = (photos[-1] or {}).get("file_id", "") if photos else ""  # last = largest size
+    file_id = (photos[-1] or {}).get("file_id", "") if photos else ""
     pr.receipt_file_id = file_id
     pr.status = PaymentRequest.Status.REVIEW
     pr.save(update_fields=["receipt_file_id", "status"])
@@ -238,7 +228,6 @@ def _handle_payment_callback(callback):
     msg = callback.get("message") or {}
     chat = msg.get("chat") or {}
 
-    # Only the configured admin chat may decide.
     admin_chat = str(getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", "") or "")
     if admin_chat and admin_chat not in (str(chat.get("id")), str(frm.get("id"))):
         answer_callback_query(cq_id, "Not allowed.")
@@ -274,7 +263,6 @@ def _handle_payment_callback(callback):
         if student.telegram_id:
             send_message(student.telegram_id, "😕 We couldn't confirm your payment yet.\nPlease double-check and send the receipt again, or message us.")
 
-    # Strip the buttons so it can't be actioned twice.
     try:
         edit_message_reply_markup(chat.get("id"), msg.get("message_id"), None)
     except Exception:

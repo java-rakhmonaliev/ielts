@@ -104,17 +104,12 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
-    # One JSON blob in a <script type="application/json"> block — see the note
-    # in the listening generator for why the JavaScript stays free of Django
-    # template tags.
     context = {
         "test": test,
         "config_json": _embeddable_json({
             "password": test.password,
             "slug": test.slug,
             "totalQuestions": settings.READING_TOTAL_QUESTIONS,
-            # A practice drill that serves only some passages gets a proportional
-            # timer (60 min / 3 passages = 20 min each), not the full paper's time.
             "durationMinutes": _scaled_duration(test, data, "sections"),
             "testData": data,
             "session": session or None,
@@ -135,7 +130,4 @@ def _scaled_duration(test, data, key):
 
 
 def _embeddable_json(data: dict) -> str:
-    # json.dumps output is safe to drop inside a <script> tag as-is except
-    # for a literal "</script>" sequence inside a string value, which would
-    # terminate the tag early — neutralize it defensively.
     return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

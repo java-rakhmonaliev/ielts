@@ -44,8 +44,6 @@ WRONG_BG = colors.HexColor("#FBE9E7")
 
 MARKS = {"correct": "✓", "partial": "~", "wrong": "✗", "blank": "–"}
 
-# Writing has no key to mark against, so its part of the sheet is a faithful
-# read-back of what the candidate wrote, under the band the examiner gave.
 _TASK_META = ParagraphStyle(
     "wkTaskMeta", fontName=BODY_BOLD, fontSize=8.4, leading=11, textColor=INK,
     spaceBefore=6, spaceAfter=2,
@@ -127,8 +125,6 @@ def _paper_table(rows, styles):
         ("TOPPADDING", (0, 0), (-1, -1), 3),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]
-    # Colour the mark column, and tint anything not fully correct, so a
-    # dispute can be walked through without reading every line.
     for index, row in enumerate(rows, start=1):
         if row["status"] == "correct":
             style.append(("TEXTCOLOR", (1, index), (1, index), CORRECT))

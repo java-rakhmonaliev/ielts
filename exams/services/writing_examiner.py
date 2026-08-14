@@ -15,9 +15,6 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-# One process-wide gate on concurrent examiner calls. Sized from settings on
-# first use (not import) so tests/env overrides are honoured. A burst of 40
-# background markings queues here instead of hammering the model API at once.
 _gate_lock = threading.Lock()
 _gate = None
 
@@ -197,7 +194,6 @@ def _generate(text, image, system, schema, temperature, check, provider):
         return _generate_gemini(text, image, system, schema, temperature, check)
 
 
-# ── Gemini backend ─────────────────────────────────────────────────────────
 def _gemini_contents(text, image):
     from google.genai import types
     if image is None:
@@ -248,9 +244,6 @@ def _generate_gemini(text, image, system, schema, temperature, check):
     raise ExaminerUnavailable("Marking is temporarily unavailable. Please try again shortly.")
 
 
-# ── Claude backend ─────────────────────────────────────────────────────────
-# Statuses worth waiting out: 429 (rate limit), 529 (overloaded), and the
-# transient 5xx family. A steady class-sized burst trips these first.
 _CLAUDE_RETRY_STATUS = {429, 500, 502, 503, 529}
 _CLAUDE_MAX_ATTEMPTS = 4
 
@@ -276,7 +269,6 @@ def _claude_create_with_backoff(client, system, content, temperature):
         except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
             last = exc
         if attempt < _CLAUDE_MAX_ATTEMPTS - 1:
-            # 1.5s, 3s, 6s (± up to 40% jitter) — spreads a synchronised burst.
             delay = 1.5 * (2 ** attempt)
             time.sleep(delay + random.uniform(0, delay * 0.4))
     logger.warning("Claude examiner call failed after %d attempts: %s", _CLAUDE_MAX_ATTEMPTS, last)
@@ -301,7 +293,6 @@ def _generate_claude(text, image, system, schema, temperature, check):
     import anthropic
     if not settings.ANTHROPIC_API_KEY:
         raise ExaminerNotConfigured("ANTHROPIC_API_KEY is not set.")
-    # We do our own backoff below (retry on 429/overload), so let the SDK fail fast.
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=0)
     system = (system + "\n\nReturn ONLY a single JSON object matching this JSON Schema — "
               "no prose, no markdown fences:\n" + _json.dumps(schema.model_json_schema()))

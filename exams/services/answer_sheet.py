@@ -80,8 +80,6 @@ def describe(block, num, value):
         index = _letter_index(letter)
         if index is not None and 0 <= index < len(options):
             option = options[index]
-            # Paragraph matching's pool really is "A"/"B"/"C", which would
-            # otherwise print as "A. A".
             if normalize(option) == letter:
                 return str(option)
             return f"{letter.upper()}. {option}"
@@ -163,8 +161,6 @@ def build_answer_sheet(extracted_data, answers, include_nums=None):
         correct = answer_key.get(str(num))
         options = options_by_num.get(num)
         ok = answer_matches(given, correct, options)
-        # Every spelling the key allows, so "September/Sept" doesn't look like
-        # one arbitrary answer was demanded.
         allowed = sorted(accepted_variants(correct))
         shown = describe(block, num, correct)
         if len(allowed) > 1 and not options:

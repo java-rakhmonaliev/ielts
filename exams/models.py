@@ -34,15 +34,8 @@ def _unique_slug(model, base_title, fallback, pk=None):
 
 class Student(models.Model):
     full_name = models.CharField(max_length=200)
-    # Phone or Telegram — collected at registration so the instructor can match
-    # an account to a payment before approving it.
     contact = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    # A Student is created either anonymously (the school flow: someone types
-    # their name to sit a coded mock) or as a registered account. When it's an
-    # account, `user` links to the login and `user.is_active` is the approval
-    # gate — a pending registration is an inactive user, which Django's auth
-    # already refuses to log in, so "approve" is simply activating them.
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -50,15 +43,9 @@ class Student(models.Model):
         blank=True,
         related_name="student",
     )
-    # Set when the account was verified through the Telegram bot; it's the stable
-    # identity for a passwordless login (a returning user is matched by this).
     telegram_id = models.BigIntegerField(null=True, blank=True, unique=True)
-    # Pro unlocks unlimited practice. The free tier gets one free of each skill.
-    # Flipped after a (Telegram) payment, or by redeeming a voucher.
     is_pro = models.BooleanField(default=False, verbose_name="Pro member")
     pro_since = models.DateTimeField(null=True, blank=True)
-    # Full access = everything free: unlimited practice AND every mock. Granted to
-    # Wunderkind LC's own students via a voucher (or by hand in the admin).
     full_access = models.BooleanField(
         default=False, verbose_name="Full access",
         help_text="Everything free — unlimited practice and all mocks (school students).",
@@ -239,7 +226,6 @@ class SpeakingBooking(models.Model):
     slot = models.ForeignKey(SpeakingSlot, on_delete=models.CASCADE, related_name="bookings")
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="speaking_bookings")
     created_at = models.DateTimeField(auto_now_add=True)
-    # Filled by the examiner after the interview; shown to the student once set.
     band = models.DecimalField(
         max_digits=3, decimal_places=1, null=True, blank=True, verbose_name="Speaking band",
         help_text="Band 0–9 in half steps.",
@@ -319,7 +305,6 @@ class OfflineBooking(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="offline_bookings")
     speaking_slot = models.ForeignKey(
         OfflineSpeakingSlot, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings")
-    # A seat is only held once the payment is confirmed (bot-approved receipt).
     confirmed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -355,7 +340,6 @@ class PaymentRequest(models.Model):
     amount = models.CharField(max_length=60, blank=True, help_text="What the student was asked to pay, shown as-is.")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.AWAITING)
     receipt_file_id = models.CharField(max_length=200, blank=True, help_text="Telegram photo id of the receipt.")
-    # What the payment unlocks (set by purpose):
     mock_exam = models.ForeignKey("MockExam", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     offline_booking = models.ForeignKey("OfflineBooking", on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -471,15 +455,13 @@ class SkillAttempt(models.Model):
     writing_prompt = models.ForeignKey(
         WritingPrompt, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
-    answers = models.JSONField(default=dict, blank=True)   # L/R
-    task1_text = models.TextField(blank=True)              # writing
+    answers = models.JSONField(default=dict, blank=True)
+    task1_text = models.TextField(blank=True)
     task2_text = models.TextField(blank=True)
-    score = models.IntegerField(null=True, blank=True)     # L/R correct count
+    score = models.IntegerField(null=True, blank=True)
     total = models.IntegerField(null=True, blank=True)
     band = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
-    ai_feedback = models.TextField(blank=True)             # writing
-    # Structured examiner output for writing: per-task marking (4 criteria with
-    # bands + quoted issues + examiner note) and, when requested, a Band-7 rewrite.
+    ai_feedback = models.TextField(blank=True)
     ai_detail = models.JSONField(default=dict, blank=True)
     completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -529,8 +511,6 @@ class ExamSession(models.Model):
 
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="sessions")
     mock_exam = models.ForeignKey(MockExam, on_delete=models.CASCADE, related_name="sessions")
-    # Set for a supervised school sitting (ranking is per-sitting); null for a
-    # self-serve platform attempt (individual — never merged into a class).
     sitting = models.ForeignKey(
         Sitting, on_delete=models.SET_NULL, null=True, blank=True, related_name="sessions"
     )
@@ -539,17 +519,12 @@ class ExamSession(models.Model):
     )
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
-    # A mock result is hidden from the student until the instructor has marked
-    # Writing and Speaking and pressed "Publish". Only then does it show on the
-    # student's results page. Drills bypass this entirely (they're instant).
     results_published = models.BooleanField(
         default=False,
         verbose_name="Results published",
         help_text="When on, the student sees their bands on their results page.",
     )
 
-    # Speaking is examined face to face, so there is nothing to auto-mark — the
-    # instructor types the band in and it joins the other three for the overall.
     speaking_band = models.DecimalField(
         max_digits=3,
         decimal_places=1,
@@ -565,9 +540,6 @@ class ExamSession(models.Model):
     def __str__(self):
         return f"{self.student.full_name} — {self.mock_exam.title}"
 
-    # -- Bands ------------------------------------------------------------
-    # Raw Listening/Reading marks are stored; bands are derived so a change to
-    # the conversion table never leaves stale numbers in the database.
     @property
     def listening_band(self):
         result = getattr(self, "listening_result", None)
@@ -650,8 +622,6 @@ class WritingResult(models.Model):
     tab_switches = models.IntegerField(default=0)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
-    # Writing can't be auto-marked — the instructor reads each task and enters a
-    # band. The combined writing band is derived from the two (Task 2 doubles).
     task1_band = models.DecimalField(
         max_digits=3,
         decimal_places=1,
@@ -668,8 +638,6 @@ class WritingResult(models.Model):
         verbose_name="Task 2 band",
         help_text="Band 0–9 in half steps. Counts double towards the writing band.",
     )
-    # Normally the writing band is the T1/T2 formula, but an examiner may want to
-    # set it by hand (rounding judgement, a re-mark). A value here wins.
     band_override = models.DecimalField(
         max_digits=3,
         decimal_places=1,
@@ -680,9 +648,6 @@ class WritingResult(models.Model):
                   "Enter a value to set the overall writing band by hand.",
     )
 
-    # AI assessment — a SUGGESTION for the examiner, never shown to the student
-    # or auto-applied. The examiner reads it, then enters the real bands above
-    # (or uses the "Accept AI bands" action) and Publishes. Task 2 counts double.
     ai_task1_band = models.DecimalField(
         max_digits=3, decimal_places=1, null=True, blank=True,
         verbose_name="AI Task 1 band",
@@ -692,8 +657,6 @@ class WritingResult(models.Model):
         verbose_name="AI Task 2 band",
     )
     ai_feedback = models.TextField(blank=True)
-    # Structured examiner output (4 criteria + quoted issues per task, and a
-    # Band-7 rewrite when requested) — shown on the result page.
     ai_detail = models.JSONField(default=dict, blank=True)
     ai_assessed_at = models.DateTimeField(null=True, blank=True)
 
@@ -714,11 +677,6 @@ class WritingResult(models.Model):
         return self.auto_band
 
 
-# ---------------------------------------------------------------------------
-# Practice drills — single skill, optional single part/section, immediate
-# results. Deliberately a separate model tree so MockExam stays strictly the
-# full-mock product.
-# ---------------------------------------------------------------------------
 class PracticeDrill(models.Model):
     class Skill(models.TextChoices):
         LISTENING = "listening", "Listening"

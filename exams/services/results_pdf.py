@@ -29,7 +29,6 @@ from reportlab.platypus import (
 
 from . import bands
 
-# Wunderkind palette
 PAPER = colors.HexColor("#F7F6F2")
 INK = colors.HexColor("#1A1917")
 SUB = colors.HexColor("#6B6760")
@@ -37,7 +36,6 @@ ACCENT = colors.HexColor("#C8360A")
 ACCENT_SUB = colors.HexColor("#F0E8E4")
 BORDER = colors.HexColor("#D9D6CE")
 
-# ReportLab's bundled fonts only — no font files to ship with the image.
 DISPLAY_FONT = "Times-Roman"
 BODY_FONT = "Helvetica"
 BODY_BOLD = "Helvetica-Bold"
@@ -66,9 +64,6 @@ def _styles():
             "wkCell", parent=base["Normal"], fontName=BODY_FONT, fontSize=8.4,
             leading=11, textColor=INK,
         ),
-        # A Paragraph carries its own colour, which wins over the table's
-        # TEXTCOLOR — so the header needs a light style of its own or it renders
-        # near-black on the near-black header band.
         "cellHead": ParagraphStyle(
             "wkCellHead", parent=base["Normal"], fontName=BODY_BOLD, fontSize=7.4,
             leading=9.5, textColor=PAPER,
@@ -179,7 +174,6 @@ def _full_table(rows, styles):
 
     table = Table(
         data,
-        # Sums to the 182mm of usable width between the page margins.
         colWidths=[8 * mm, 49 * mm, 23 * mm, 23 * mm, 19 * mm, 38 * mm, 22 * mm],
         repeatRows=1,
     )
