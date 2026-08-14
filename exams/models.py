@@ -226,6 +226,7 @@ class SpeakingBooking(models.Model):
     slot = models.ForeignKey(SpeakingSlot, on_delete=models.CASCADE, related_name="bookings")
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="speaking_bookings")
     created_at = models.DateTimeField(auto_now_add=True)
+    confirmed = models.BooleanField(default=False, help_text="Paid & confirmed (else awaiting payment).")
     band = models.DecimalField(
         max_digits=3, decimal_places=1, null=True, blank=True, verbose_name="Speaking band",
         help_text="Band 0–9 in half steps.",
@@ -328,6 +329,7 @@ class PaymentRequest(models.Model):
         PRO = "pro", "Pro upgrade"
         MOCK = "mock", "Online mock"
         OFFLINE = "offline", "CD Offline seat"
+        SPEAKING = "speaking", "Speaking test"
 
     class Status(models.TextChoices):
         AWAITING = "awaiting", "Awaiting receipt"
@@ -342,6 +344,7 @@ class PaymentRequest(models.Model):
     receipt_file_id = models.CharField(max_length=200, blank=True, help_text="Telegram photo id of the receipt.")
     mock_exam = models.ForeignKey("MockExam", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     offline_booking = models.ForeignKey("OfflineBooking", on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
+    speaking_booking = models.ForeignKey("SpeakingBooking", on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
     created_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
 
@@ -358,6 +361,8 @@ class PaymentRequest(models.Model):
             return self.mock_exam.title
         if self.purpose == self.Purpose.OFFLINE and self.offline_booking_id:
             return self.offline_booking.exam.venue
+        if self.purpose == self.Purpose.SPEAKING and self.speaking_booking_id:
+            return f"Speaking test — {self.speaking_booking.slot}"
         return "Pro — unlimited practice"
 
     def grant(self):
@@ -376,6 +381,11 @@ class PaymentRequest(models.Model):
             if not b.confirmed:
                 b.confirmed = True
                 b.save(update_fields=["confirmed"])
+        elif self.purpose == self.Purpose.SPEAKING and self.speaking_booking_id:
+            b = self.speaking_booking
+            if not b.confirmed:
+                b.confirmed = True
+                b.save(update_fields=["confirmed"])
 
     def student_notice(self):
         """The message the student gets when their payment is approved."""
@@ -387,6 +397,8 @@ class PaymentRequest(models.Model):
             b = self.offline_booking
             return (f"✅ Seat confirmed — {b.exam.venue}\n🗓 {b.exam.date:%a %d %b %Y} at {b.exam.start_time:%H:%M}"
                     "\n🪪 Bring your passport, arrive 15 min early.")
+        if self.purpose == self.Purpose.SPEAKING and self.speaking_booking_id:
+            return f"✅ Speaking test confirmed — {self.speaking_booking.slot}."
         return "✅ Payment confirmed."
 
 

@@ -1560,24 +1560,35 @@ class SpeakingBookingTests(TestCase):
             starts_at=timezone.now() + timedelta(days=days), mode="online", capacity=capacity,
         )
 
-    def test_pro_student_can_book_a_slot(self):
-        student = self._student(pro=True)
+    @override_settings(TELEGRAM_BOT_TOKEN="x", SPEAKING_PRICE="15 000 UZS")
+    def test_booking_a_slot_opens_a_speaking_payment(self):
+        from exams.models import PaymentRequest
+        from exams.services import telegram as tg
+        student = self._student(pro=False)   # everyone pays now, Pro or not
         slot = self._slot()
-        r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
-        self.assertRedirects(r, reverse("exams:speaking"), fetch_redirect_response=False)
-        self.assertTrue(SpeakingBooking.objects.filter(slot=slot, student=student).exists())
+        with patch.object(tg, "notify_async"):
+            r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
+        booking = SpeakingBooking.objects.get(slot=slot, student=student)
+        self.assertFalse(booking.confirmed)                       # pending until paid
+        pr = PaymentRequest.objects.get(student=student, purpose=PaymentRequest.Purpose.SPEAKING)
+        self.assertEqual(pr.speaking_booking_id, booking.id)
+        self.assertEqual(pr.amount, "15 000 UZS")
 
-    def test_free_student_cannot_book(self):
+    def test_approving_the_payment_confirms_the_booking(self):
+        from exams.models import PaymentRequest
         student = self._student(pro=False)
         slot = self._slot()
-        r = self.client.post(reverse("exams:speaking"), {"slot_id": slot.id}, HTTP_HOST="localhost")
-        self.assertContains(r, "Pro feature")
-        self.assertFalse(SpeakingBooking.objects.filter(student=student).exists())
+        booking = SpeakingBooking.objects.create(slot=slot, student=student)
+        pr = PaymentRequest.objects.create(
+            student=student, purpose=PaymentRequest.Purpose.SPEAKING, speaking_booking=booking)
+        pr.grant()
+        booking.refresh_from_db()
+        self.assertTrue(booking.confirmed)
 
     def test_band_shows_once_the_examiner_records_it(self):
         student = self._student(pro=True)
         slot = self._slot()
-        booking = SpeakingBooking.objects.create(slot=slot, student=student)
+        booking = SpeakingBooking.objects.create(slot=slot, student=student, confirmed=True)
         r = self.client.get(reverse("exams:speaking"), HTTP_HOST="localhost")
         self.assertContains(r, "Booked")
         booking.band = Decimal("7.0")

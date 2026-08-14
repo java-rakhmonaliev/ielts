@@ -6,25 +6,10 @@
 <div class="pf-page">
   <div class="pf-page-head">
     <h1 class="pf-page-title">Speaking</h1>
-    <p class="pf-page-sub">Book a time with an examiner — online or in person. Your band appears here once it's marked.</p>
+    <p class="pf-page-sub">Book a time with an examiner — online or in person{% if speaking_price %}, {{ speaking_price }} per test{% endif %}. Your band appears here once it's marked.</p>
   </div>
 
   {% if error %}<div class="pf-error">{{ error }}</div>{% endif %}
-
-  {% if not is_pro %}
-    <div class="pf-cta" style="margin:22px 0 0;padding:36px 24px;">
-      <div class="pf-eyebrow" style="justify-content:center;">Pro feature</div>
-      <h2 class="pf-title" style="font-size:28px;margin-top:10px;">Speaking is part of Pro</h2>
-      <p class="pf-lead pf-center" style="margin-top:8px;">
-        {% if pro_price %}{{ pro_price }} / month.{% endif %} Book examiner sessions and unlock every mock and drill.
-      </p>
-      <div class="pf-hero-actions">
-        <form method="post" action="{% url 'exams:start_pro_payment' %}">{% csrf_token %}
-          <button class="pf-btn pf-btn--gold pf-btn--lg" type="submit">Upgrade to Pro</button>
-        </form>
-      </div>
-    </div>
-  {% else %}
 
     {% if my_bookings %}
     <section class="pf-block2">
@@ -39,8 +24,10 @@
           </div>
           {% if b.band is not None %}
             <span class="pf-tag pf-tag--ready">Band {{ b.band }}</span>
-          {% else %}
+          {% elif b.confirmed %}
             <span class="pf-tag pf-tag--wait">Booked</span>
+          {% else %}
+            <span class="pf-tag pf-tag--wait">Awaiting payment</span>
           {% endif %}
         </div>
       {% endfor %}
@@ -60,7 +47,7 @@
           </div>
           <form method="post">{% csrf_token %}
             <input type="hidden" name="slot_id" value="{{ slot.id }}">
-            <button class="pf-btn pf-btn--gold" type="submit">Book</button>
+            <button class="pf-btn pf-btn--gold" type="submit">Book{% if speaking_price %} · {{ speaking_price }}{% endif %}</button>
           </form>
         </div>
       {% empty %}
@@ -68,6 +55,5 @@
       {% endfor %}
       </div>
     </section>
-  {% endif %}
 </div>
 {% endblock %}

@@ -262,7 +262,8 @@ def start_mock(request, mock_id):
     return redirect("exams:listening", session_id=session.id)
 
 
-def _open_payment(student, purpose, amount, label, mock_exam=None, offline_booking=None):
+def _open_payment(student, purpose, amount, label, mock_exam=None, offline_booking=None,
+                  speaking_booking=None):
     """Open (or reuse) a pending payment and DM the student the card + amount.
     Returns True if we could message them (bot configured + they have Telegram)."""
     tg_id = student.telegram_id
@@ -274,11 +275,14 @@ def _open_payment(student, purpose, amount, label, mock_exam=None, offline_booki
         qs = qs.filter(mock_exam=mock_exam)
     if offline_booking is not None:
         qs = qs.filter(offline_booking=offline_booking)
+    if speaking_booking is not None:
+        qs = qs.filter(speaking_booking=speaking_booking)
     pr = qs.first()
     if pr is None:
         PaymentRequest.objects.create(
             student=student, purpose=purpose, amount=amount,
-            mock_exam=mock_exam, offline_booking=offline_booking)
+            mock_exam=mock_exam, offline_booking=offline_booking,
+            speaking_booking=speaking_booking)
     elif pr.amount != amount:
         pr.amount = amount
         pr.save(update_fields=["amount"])
@@ -435,21 +439,20 @@ def speaking(request):
 
     error = ""
     if request.method == "POST":
-        if not student.is_pro:
-            error = "Speaking practice is a Pro feature."
+        slot = SpeakingSlot.objects.filter(pk=request.POST.get("slot_id"), is_active=True).first()
+        existing = SpeakingBooking.objects.filter(slot=slot, student=student).first() if slot else None
+        if slot is None:
+            error = "That slot is no longer available."
+        elif existing and existing.confirmed:
+            error = "You've already booked that slot."
+        elif existing is None and slot.is_full:
+            error = "That slot just filled up — please pick another."
         else:
-            slot = SpeakingSlot.objects.filter(
-                pk=request.POST.get("slot_id"), is_active=True
-            ).first()
-            if slot is None:
-                error = "That slot is no longer available."
-            elif slot.is_full:
-                error = "That slot just filled up — please pick another."
-            elif SpeakingBooking.objects.filter(slot=slot, student=student).exists():
-                error = "You've already booked that slot."
-            else:
-                SpeakingBooking.objects.create(slot=slot, student=student)
-                return redirect("exams:speaking")
+            booking = existing or SpeakingBooking.objects.create(slot=slot, student=student)
+            amount = getattr(settings, "SPEAKING_PRICE", "")
+            sent = _open_payment(student, PaymentRequest.Purpose.SPEAKING, amount,
+                                 f"Speaking test — {slot}", speaking_booking=booking)
+            return _pay_pending(request, amount, sent)
 
     my_bookings = (
         SpeakingBooking.objects.filter(student=student)
@@ -462,12 +465,10 @@ def speaking(request):
     ]
     return render(request, "portal/speaking.html", {
         "student": student,
-        "is_pro": student.is_pro,
         "slots": slots,
         "my_bookings": my_bookings,
         "error": error,
-        "pro_price": getattr(settings, "PRO_PRICE", ""),
-        "upgrade_url": getattr(settings, "PRO_UPGRADE_URL", ""),
+        "speaking_price": getattr(settings, "SPEAKING_PRICE", ""),
     })
 
 

@@ -838,7 +838,7 @@ class PaymentRequestAdmin(admin.ModelAdmin):
     list_filter = ("status", "purpose")
     search_fields = ("student__full_name", "student__contact")
     autocomplete_fields = ("student",)
-    raw_id_fields = ("mock_exam", "offline_booking")
+    raw_id_fields = ("mock_exam", "offline_booking", "speaking_booking")
     actions = ("approve_payments", "reject_payments")
 
     @admin.action(description="Approve — grant & notify")
@@ -846,7 +846,7 @@ class PaymentRequestAdmin(admin.ModelAdmin):
         from django.utils import timezone
         n = 0
         for pr in queryset.exclude(status=PaymentRequest.Status.APPROVED).select_related(
-                "student", "mock_exam", "offline_booking__exam"):
+                "student", "mock_exam", "offline_booking__exam", "speaking_booking__slot"):
             pr.status = PaymentRequest.Status.APPROVED
             pr.decided_at = timezone.now()
             pr.save(update_fields=["status", "decided_at"])
