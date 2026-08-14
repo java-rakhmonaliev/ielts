@@ -209,6 +209,7 @@ def dashboard(request):
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
             continue
+        mock.buy_price = _mock_price(mock)
         unlocked = student.full_access or mock.id in enrolled_ids or not has_any_session
         (to_sit if unlocked else locked).append(mock)
 
@@ -340,9 +341,14 @@ def start_mock_payment(request, mock_id):
     mock = get_object_or_404(MockExam, pk=mock_id, is_active=True)
     if _can_start(student, mock):
         return redirect("exams:dashboard")
-    amount = getattr(settings, "MOCK_PRICE", "")
+    amount = _mock_price(mock)
     sent = _open_payment(student, PaymentRequest.Purpose.MOCK, amount, mock.title, mock_exam=mock)
     return _pay_pending(request, amount, sent)
+
+
+def _mock_price(mock):
+    key = "MOCK_PRICE" if mock.has_writing else "MINI_MOCK_PRICE"
+    return getattr(settings, key, "")
 
 
 @login_required

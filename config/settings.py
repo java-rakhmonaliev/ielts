@@ -96,7 +96,9 @@ LOGOUT_REDIRECT_URL = "exams:login"
 # Pricing (env so it changes without a deploy). Pro unlocks unlimited *practice*;
 # each online *mock* is bought on its own (the first mock is free).
 PRO_PRICE = env("PRO_PRICE", default="100 000 UZS")
-MOCK_PRICE = env("MOCK_PRICE", default="50 000 UZS")
+MOCK_PRICE = env("MOCK_PRICE", default="30 000 UZS")          # full mock (L+R+W)
+MINI_MOCK_PRICE = env("MINI_MOCK_PRICE", default="15 000 UZS")  # mini mock (L+R)
+SPEAKING_PRICE = env("SPEAKING_PRICE", default="15 000 UZS")    # Speaking add-on
 # Where the "Upgrade to Pro" button sends a student (e.g. your Telegram admin
 # link, https://t.me/yourusername). Blank hides the link and just shows how.
 PRO_UPGRADE_URL = env("PRO_UPGRADE_URL", default="")
