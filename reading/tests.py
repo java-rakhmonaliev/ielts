@@ -102,6 +102,15 @@ class ValidationTests(TestCase):
     def test_valid_fixture_has_no_errors(self):
         self.assertEqual(validate_extracted_data(_valid_fixture(), total_questions=4), [])
 
+    def test_year_heading_in_notes_is_not_read_as_a_question(self):
+        # A date heading like "1948 – 1952" in a notes block must not be counted
+        # as question 1948 (only the {{N}} tokens are questions).
+        data = _valid_fixture()
+        note = data["sections"][0]["blocks"][1]
+        note["rows"].insert(0, "**1948 – 1952**")
+        errors = validate_extracted_data(data, total_questions=4)
+        self.assertFalse(any("outside the expected" in e for e in errors), errors)
+
     def test_missing_question_is_reported(self):
         data = _valid_fixture()
         data["answer_key"].pop("2")

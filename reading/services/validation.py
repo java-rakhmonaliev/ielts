@@ -9,7 +9,9 @@ import re
 from .schema import BLOCK_TYPES
 
 BLANK_TOKEN_RE = re.compile(r"\{\{\s*(\d+)\s*\}\}")
-_PREFIX_RE = re.compile(r"^\*{0,2}(\d+)\*{0,2}[\s.]")
+# 1–2 digits only: question numbers are 1–40, so a leading year in a notes
+# heading ("1948 – 1952") must not be mistaken for a printed blank marker.
+_PREFIX_RE = re.compile(r"^\*{0,2}(\d{1,2})\*{0,2}[\s.]")
 
 _ROMAN = {
     'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5,
