@@ -237,6 +237,15 @@
     gap:4px;
   }
   .audio-status .dot{color:var(--text);}
+  .check-timer{
+    position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:300;
+    display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;
+    font-size:14px;font-weight:700;white-space:nowrap;
+    background:var(--ielts-red);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);
+  }
+  .check-timer .t{font-variant-numeric:tabular-nums;}
+  .check-timer.urgent{animation:wk-blink 1s steps(2,start) infinite;}
+  @keyframes wk-blink{50%{opacity:.5;}}
   .topbar-right{display:flex;align-items:center;gap:18px;font-size:18px;color:var(--text);}
   .topbar-right .icon-btn{
     cursor:pointer;background:none;border:none;font-size:18px;color:var(--text);
@@ -1014,6 +1023,10 @@
             <span class="dot"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a3 3 0 0 1 0 6M18.5 7a6 6 0 0 1 0 10"/></svg></span><span id="audio-status-text">Audio is Playing</span>
           </div>
         </div>
+        <div class="check-timer" id="check-timer" style="display:none;" role="status" aria-live="polite">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>
+          <span class="t" id="check-timer-text">2:00</span> to check your answers
+        </div>
       </div>
       <div class="topbar-right">
         <span title="Connection"><svg class="ico" viewBox="0 0 24 24"><path d="M4 15l3-2M9 12l3-2M14 9l6-4" stroke="none"/><rect x="4" y="14" width="2.5" height="5" rx="0.6" fill="currentColor" stroke="none"/><rect x="9" y="11" width="2.5" height="8" rx="0.6" fill="currentColor" stroke="none"/><rect x="14" y="8" width="2.5" height="11" rx="0.6" fill="currentColor" stroke="none"/><rect x="19" y="5" width="2.5" height="14" rx="0.6" fill="currentColor" stroke="none"/></svg></span>
@@ -1341,7 +1354,11 @@ editor or linter can actually parse it and surface real mistakes.
     }
   });
 
+  // IELTS check time: once the recording finishes, the candidate gets a fixed
+  // window to review answers, then the paper is submitted automatically.
+  const CHECK_SECONDS = 120;
   let audioEnded = false;
+  let checkTimerId = null;
   audioEl.addEventListener("ended", () => {
     if (audioEnded) return;
     // Per-part tests chain straight into the next section's file — no gate —
@@ -1355,7 +1372,29 @@ editor or linter can actually parse it and surface real mistakes.
       return;
     }
     $("audio-status-text").textContent = "Audio finished";
+    startCheckCountdown();
   });
+
+  function startCheckCountdown() {
+    if (audioEnded || checkTimerId !== null) return;
+    let remaining = CHECK_SECONDS;
+    const banner = $("check-timer");
+    const label = $("check-timer-text");
+    if (banner) banner.style.display = "flex";
+    const tick = () => {
+      if (label) label.textContent = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+      if (remaining <= 30 && banner) banner.classList.add("urgent");
+      if (remaining <= 0) {
+        clearInterval(checkTimerId);
+        checkTimerId = null;
+        finishTest();
+        return;
+      }
+      remaining -= 1;
+    };
+    tick();
+    checkTimerId = setInterval(tick, 1000);
+  }
   audioEl.addEventListener("pause", () => {
     if (state.audioStarted && !audioEl.ended) $("audio-status-text").textContent = "Audio paused";
   });
@@ -1366,6 +1405,8 @@ editor or linter can actually parse it and surface real mistakes.
   // per-part test, went right on chaining into the next section's file).
   function stopAudio() {
     audioEnded = true;
+    if (checkTimerId !== null) { clearInterval(checkTimerId); checkTimerId = null; }
+    if ($("check-timer")) $("check-timer").style.display = "none";
     audioEl.pause();
     try { audioEl.currentTime = 0; } catch (e) { /* not seekable yet — fine */ }
     audioEl.removeAttribute("src");
