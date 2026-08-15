@@ -118,6 +118,14 @@ class HomeAndPretestTests(TestCase):
         self.assertEqual(session.mock_exam, self.exam)
         self.assertIsNone(session.sitting)   # no Sitting — self-serve style
 
+    def test_home_accepts_password_for_an_unpublished_mock(self):
+        # A password-gated /exam mock need not be published to the dashboard.
+        self.exam.password = "sundaymock"
+        self.exam.published = False
+        self.exam.save(update_fields=["password", "published"])
+        r = self.client.post(reverse("exams:home"), {"exam_code": "sundaymock"})
+        self.assertRedirects(r, reverse("exams:start"))
+
     def test_home_blank_password_never_matches(self):
         r = self.client.post(reverse("exams:home"), {"exam_code": ""})
         self.assertContains(r, "recognised")

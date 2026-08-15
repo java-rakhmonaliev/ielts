@@ -95,8 +95,10 @@ def home(request):
             request.session[SITTING_KEY] = sittings[0].id
             request.session.pop(MOCK_KEY, None)
             return redirect("exams:start")
+        # A mock with a password is meant to be entered on /exam by that code —
+        # independently of whether it's also published to the self-serve dashboard.
         mocks = (
-            list(MockExam.objects.filter(is_active=True, published=True, password__iexact=code).exclude(password="")[:2])
+            list(MockExam.objects.filter(is_active=True, password__iexact=code).exclude(password="")[:2])
             if code else []
         )
         if len(mocks) == 1:
