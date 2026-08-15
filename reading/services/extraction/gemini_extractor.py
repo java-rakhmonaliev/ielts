@@ -32,9 +32,12 @@ class GeminiExtractor(BaseExtractor):
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     temperature=0.1,
-                    max_output_tokens=8192,  # Reading JSON is 3-5x larger than Listening;
-                                             # without this the model truncates silently and
-                                             # the JSON parse fails.
+                    # gemini-3.5-flash is a thinking model: reasoning tokens are
+                    # drawn from max_output_tokens, so without disabling them the
+                    # large Reading JSON truncates mid-string. Extraction is pure
+                    # transcription — no reasoning needed — so spend it all on output.
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                    max_output_tokens=32768,
                 ),
             )
         except Exception as exc:  # noqa: BLE001 — surface any SDK/network error

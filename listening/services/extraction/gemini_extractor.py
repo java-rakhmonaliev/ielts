@@ -33,6 +33,10 @@ class GeminiExtractor(BaseExtractor):
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     temperature=0.1,
+                    # gemini-3.5-flash draws reasoning tokens from the output
+                    # budget; disable thinking so the full JSON isn't truncated.
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                    max_output_tokens=32768,
                 ),
             )
         except Exception as exc:  # noqa: BLE001 — surface any SDK/network error
