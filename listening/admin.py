@@ -12,7 +12,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from .models import ListeningMapImage, ListeningTest
-from .services.extraction import ExtractionError, get_extractor
+from .services.extraction import ExtractionError, extract_with_fallback
 from .services.html_generator import GenerationError, generate_html
 from .services.validation import (
     canonicalize_matching_answers,
@@ -358,7 +358,6 @@ class ListeningTestAdmin(admin.ModelAdmin):
         test.save(update_fields=["status", "extraction_started_at"])
 
         try:
-            extractor = get_extractor()
             pdf_bytes = test.raw_pdf.read()
             # An uploaded answer key is sent alongside the paper; when the paper
             # already contains the answers this stays empty and the AI reads
@@ -367,7 +366,7 @@ class ListeningTestAdmin(admin.ModelAdmin):
             if test.answer_key_file:
                 key_bytes = test.answer_key_file.read()
                 key_name = test.answer_key_file.name
-            data = extractor.extract(pdf_bytes, answer_key_bytes=key_bytes, answer_key_name=key_name)
+            data = extract_with_fallback(pdf_bytes, answer_key_bytes=key_bytes, answer_key_name=key_name)
         except ExtractionError as exc:
             test.status = ListeningTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)

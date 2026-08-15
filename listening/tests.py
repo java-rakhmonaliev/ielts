@@ -403,7 +403,7 @@ class AdminActionsTests(TestCase):
         )
 
     def test_extract_view_saves_valid_data_and_marks_extracted(self):
-        with patch("listening.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+        with patch("listening.admin.extract_with_fallback", return_value=_valid_fixture()):
             with patch("listening.admin.settings.LISTENING_TOTAL_QUESTIONS", 6):
                 url = reverse("admin:listening_listeningtest_extract", args=[self.test.pk])
                 response = self.client.post(url, follow=True)
@@ -417,11 +417,7 @@ class AdminActionsTests(TestCase):
     def test_extract_view_records_failure_from_provider(self):
         from listening.services.extraction.base import ExtractionError
 
-        class FailingExtractor:
-            def extract(self, pdf_bytes, answer_key_bytes=None, answer_key_name=""):
-                raise ExtractionError("bad key")
-
-        with patch("listening.admin.get_extractor", return_value=FailingExtractor()):
+        with patch("listening.admin.extract_with_fallback", side_effect=ExtractionError("bad key")):
             url = reverse("admin:listening_listeningtest_extract", args=[self.test.pk])
             self.client.post(url, follow=True)
 
@@ -447,7 +443,7 @@ class AdminActionsTests(TestCase):
         self.assertFalse(self.test.generated_html)
 
     def test_full_extract_then_generate_then_download(self):
-        with patch("listening.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+        with patch("listening.admin.extract_with_fallback", return_value=_valid_fixture()):
             with patch("listening.admin.settings.LISTENING_TOTAL_QUESTIONS", 6):
                 self.client.post(reverse("admin:listening_listeningtest_extract", args=[self.test.pk]))
                 self.client.post(reverse("admin:listening_listeningtest_generate", args=[self.test.pk]))

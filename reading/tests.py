@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import ReadingTest
@@ -403,7 +403,7 @@ class AdminActionsTests(TestCase):
         )
 
     def test_extract_view_saves_valid_data_and_marks_extracted(self):
-        with patch("reading.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+        with patch("reading.admin.extract_with_fallback", return_value=_valid_fixture()):
             with patch("reading.admin.settings.READING_TOTAL_QUESTIONS", 4):
                 url = reverse("admin:reading_readingtest_extract", args=[self.test.pk])
                 self.client.post(url, follow=True)
@@ -413,7 +413,7 @@ class AdminActionsTests(TestCase):
         self.assertEqual(self.test.validation_errors, [])
 
     def test_full_extract_then_generate_then_download(self):
-        with patch("reading.admin.get_extractor", return_value=FakeExtractor(_valid_fixture())):
+        with patch("reading.admin.extract_with_fallback", return_value=_valid_fixture()):
             with patch("reading.admin.settings.READING_TOTAL_QUESTIONS", 4):
                 self.client.post(reverse("admin:reading_readingtest_extract", args=[self.test.pk]))
                 self.client.post(reverse("admin:reading_readingtest_generate", args=[self.test.pk]))
@@ -447,3 +447,41 @@ class ScaledDurationTests(TestCase):
         from reading.services.html_generator import _scaled_duration
         test, full = self._test()
         self.assertEqual(_scaled_duration(test, full, "sections"), 60)
+
+
+class ExtractionFallbackTests(TestCase):
+    @override_settings(AI_PROVIDER="claude", ANTHROPIC_API_KEY="x", GEMINI_API_KEY="y")
+    def test_falls_back_to_gemini_when_claude_is_blocked(self):
+        from reading.services import extraction
+
+        calls = []
+
+        class Fake:
+            def __init__(self, provider):
+                self.provider = provider
+
+            def extract(self, pdf, **kw):
+                calls.append(self.provider)
+                if self.provider == "claude":
+                    raise extraction.ExtractionError("Output blocked by content filtering policy")
+                return {"ok": True, "by": self.provider}
+
+        with patch.object(extraction, "get_extractor", side_effect=lambda provider=None: Fake(provider)):
+            data = extraction.extract_with_fallback(b"pdf-bytes")
+        self.assertEqual(data["by"], "gemini")          # Claude blocked -> Gemini took over
+        self.assertEqual(calls, ["claude", "gemini"])    # primary first, then fallback
+
+    @override_settings(AI_PROVIDER="claude", ANTHROPIC_API_KEY="x", GEMINI_API_KEY="")
+    def test_no_fallback_when_other_key_missing(self):
+        from reading.services import extraction
+
+        class Fake:
+            def __init__(self, provider):
+                self.provider = provider
+
+            def extract(self, pdf, **kw):
+                raise extraction.ExtractionError("blocked")
+
+        with patch.object(extraction, "get_extractor", side_effect=lambda provider=None: Fake(provider)):
+            with self.assertRaises(extraction.ExtractionError):
+                extraction.extract_with_fallback(b"pdf-bytes")
