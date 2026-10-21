@@ -1,4 +1,5 @@
 {% extends "exam/base.html" %}
+{% load static %}
 
 {% block title %}Writing — Wunderkind LC{% endblock %}
 
@@ -8,69 +9,580 @@
   .page__body { justify-content: flex-start; align-items: stretch; padding: 0; }
   .page__footer { display: none; }
 
+  /* Top sticky invigilation & control bar */
   .w-bar {
-    position: sticky; top: 0; z-index: 10;
+    position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    padding: 10px var(--space-4);
     background: var(--color-surface);
     border-bottom: var(--border);
+    box-shadow: 0 2px 10px rgba(0,0,0,.04);
   }
-  .w-bar .eyebrow { margin: 0; }
-  .w-wrap { max-width: 820px; width: 100%; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-7); }
-  .w-task { margin-bottom: var(--space-6); }
-  .w-task-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-3); }
-  .w-task-head .qnum { font-size: 22px; }
-  .w-task-title { font-family: var(--font-display); font-size: 24px; }
-  .w-prompt {
-    border-left: 2px solid var(--color-accent);
-    padding: var(--space-2) 0 var(--space-2) var(--space-3);
-    margin-bottom: var(--space-3);
+  .w-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .w-bar-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--color-text);
+    margin: 0;
+    letter-spacing: -.01em;
+  }
+  .w-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .w-livecount {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--color-text-sub);
+    background: var(--color-bg);
+    border: var(--border);
+    padding: 5px 12px;
+    border-radius: var(--radius-sm);
+  }
+  .w-livecount b {
+    color: var(--color-text);
+  }
+
+  /* Main container */
+  .w-cd-wrap {
+    max-width: 1440px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 18px 24px 60px;
+    box-sizing: border-box;
+  }
+
+  /* IELTS-Style Task Tabs */
+  .cd-tabs-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin-bottom: -1px;
+    position: relative;
+    z-index: 2;
+    padding-left: 8px;
+  }
+  .cd-tab {
+    appearance: none;
+    background: rgba(0,0,0,.04);
+    border: 1px solid var(--color-border);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    padding: 10px 22px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-sub);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all .16s ease;
+    outline: none;
+  }
+  .cd-tab:hover {
+    color: var(--color-text);
+    background: rgba(0,0,0,.08);
+  }
+  .cd-tab.is-active {
+    background: var(--color-surface);
+    color: var(--color-text);
+    border-color: var(--color-border);
+    border-top: 2px solid var(--color-accent);
+    box-shadow: 0 -2px 8px rgba(0,0,0,.04);
+  }
+  .cd-tab-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    background: rgba(0,0,0,.08);
+    color: inherit;
+  }
+  .cd-tab.is-active .cd-tab-badge {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  .cd-tab-count {
+    font-size: 12px;
+    font-family: var(--font-mono);
+    color: var(--color-text-sub);
+  }
+
+  /* Split Screen Workspace Frame */
+  .cd-workspace {
+    position: relative;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.05);
+    overflow: hidden;
+    min-height: 580px;
+  }
+  .cd-panel {
+    display: none;
+    width: 100%;
+    min-height: 580px;
+  }
+  .cd-panel.is-active {
+    display: flex;
+  }
+
+  /* Left Pane: Prompt */
+  .cd-pane-prompt {
+    flex: 0 0 50%;
+    min-width: 280px;
+    max-width: 75%;
+    padding: 26px 30px 32px;
+    overflow-y: auto;
+    border-right: var(--border);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #fafaf8;
+  }
+  .cd-task-title {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    margin: 0;
+  }
+  .cd-time-guide {
+    font-size: 13.5px;
+    color: var(--color-text-sub);
+    line-height: 1.5;
+  }
+  .cd-time-guide strong {
+    color: var(--color-text);
+  }
+  .cd-prompt-box {
+    background: #ffffff;
+    border: var(--border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    padding: 16px 18px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--color-text);
     white-space: pre-wrap;
   }
-  .w-prompt-min { font-size: 13px; color: var(--color-text-sub); margin-top: var(--space-2); }
-  .w-img { max-width: 100%; border: var(--border); border-radius: var(--radius-sm); margin: var(--space-3) 0; display: block; }
-  .w-textarea {
-    width: 100%; min-height: 320px; resize: vertical;
-    font-family: var(--font-body); font-size: 16px; line-height: 1.7;
-    color: var(--color-text); background: var(--color-surface);
-    border: var(--border); border-radius: var(--radius-sm);
-    padding: var(--space-3);
+  .cd-fig-wrap {
+    margin: 4px 0;
+    text-align: center;
+    background: #ffffff;
+    border: var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    cursor: zoom-in;
   }
-  .w-textarea:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
-  .w-count { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-sub); margin-top: var(--space-2); }
-  .w-submit-row { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
-  .w-hint { font-size: 13px; color: var(--color-text-sub); }
+  .cd-fig-img {
+    max-width: 100%;
+    max-height: 380px;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+  .cd-fig-hint {
+    display: block;
+    font-size: 11px;
+    color: var(--color-text-sub);
+    margin-top: 6px;
+    font-family: var(--font-mono);
+  }
+  .cd-requirement {
+    font-size: 13.5px;
+    color: var(--color-text-sub);
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .cd-requirement strong {
+    color: var(--color-text);
+  }
+
+  /* Splitter */
+  .cd-splitter {
+    flex: 0 0 12px;
+    background: transparent;
+    cursor: col-resize;
+    position: relative;
+    user-select: none;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    margin: 0 -6px;
+  }
+  .cd-splitter::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 5px;
+    width: 2px;
+    background: var(--color-border);
+    transition: background-color .15s ease;
+  }
+  .cd-splitter:hover::before,
+  .cd-splitter.is-dragging::before {
+    background: var(--color-accent);
+  }
+  .cd-handle-badge {
+    position: relative;
+    z-index: 2;
+    width: 20px;
+    height: 34px;
+    border-radius: 4px;
+    background: #ffffff;
+    border: var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--color-text-sub);
+    box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  }
+  .cd-splitter:hover .cd-handle-badge,
+  .cd-splitter.is-dragging .cd-handle-badge {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+  .cd-handle-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* Right Pane: Answer */
+  .cd-pane-answer {
+    flex: 1 1 0%;
+    min-width: 320px;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 26px;
+    box-sizing: border-box;
+    background: var(--color-surface);
+  }
+  .cd-answer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .cd-answer-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 0;
+  }
+  .cd-answer-counter {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-sub);
+    background: var(--color-bg);
+    border: var(--border);
+    padding: 3px 10px;
+    border-radius: var(--radius-sm);
+  }
+  .cd-answer-counter.is-complete {
+    color: var(--color-success);
+    border-color: var(--color-success);
+    background: rgba(29, 106, 58, .08);
+  }
+
+  /* Textarea */
+  .cd-textarea {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 440px;
+    resize: none;
+    padding: 16px 18px;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    border: var(--border);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.75;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease;
+  }
+  .cd-textarea:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px rgba(200, 54, 10, .18);
+  }
+
+  .cd-answer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--color-text-sub);
+    font-family: var(--font-mono);
+  }
+  .cd-progress-track {
+    flex: 1;
+    max-width: 200px;
+    height: 4px;
+    background: rgba(0,0,0,.08);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-right: 12px;
+  }
+  .cd-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--color-accent);
+    transition: width .2s ease;
+  }
+  .cd-progress-bar.is-complete {
+    background: var(--color-success);
+  }
+
+  /* Bottom Switch Bar */
+  .cd-bottom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+  .cd-switch-btn {
+    appearance: none;
+    background: var(--color-surface);
+    border: var(--border);
+    color: var(--color-text);
+    padding: 9px 16px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all .15s ease;
+  }
+  .cd-switch-btn:hover {
+    background: var(--color-accent-sub);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  /* Lightbox */
+  .cd-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 24px;
+  }
+  .cd-modal.is-open { display: flex; }
+  .cd-modal-inner {
+    max-width: 90vw;
+    max-height: 90vh;
+    background: #fff;
+    padding: 16px;
+    border-radius: 8px;
+    position: relative;
+  }
+  .cd-modal-img {
+    max-width: 100%;
+    max-height: 82vh;
+    display: block;
+    object-fit: contain;
+  }
+  .cd-modal-close {
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #111;
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+
+  @media (max-width: 899px) {
+    .cd-panel.is-active { flex-direction: column; }
+    .cd-pane-prompt { flex: none; width: 100%; max-width: 100%; border-right: none; border-bottom: var(--border); }
+    .cd-splitter { display: none; }
+    .cd-pane-answer { flex: none; width: 100%; }
+    .cd-textarea { min-height: 350px; }
+  }
 </style>
 {% endblock %}
 
 {% block body %}
 <div class="w-bar">
-  <span class="eyebrow">Writing · 2 tasks</span>
-  <span class="timer" id="timer"><span id="timer-text">60:00</span></span>
+  <div class="w-bar-left">
+    <span class="eyebrow" style="margin:0;">Mock IELTS</span>
+    <h1 class="w-bar-title">Writing</h1>
+  </div>
+  <div class="w-bar-right">
+    <div class="w-livecount">
+      <span>T1: <b id="bar-c1">0</b>w</span>
+      <span style="opacity:.4;">·</span>
+      <span>T2: <b id="bar-c2">0</b>w</span>
+    </div>
+    <span class="timer" id="timer"><span id="timer-text">60:00</span></span>
+    <button class="btn btn--accent" id="submit-btn" type="button" disabled>Submit writing</button>
+  </div>
 </div>
 
-<div class="w-wrap">
-  <div class="w-task">
-    <div class="w-task-head"><span class="qnum">1</span><span class="w-task-title">Task 1</span></div>
-    <div class="w-prompt">{{ prompt.task1_question }}</div>
-    {% if prompt.task1_image %}<img class="w-img" src="{{ prompt.task1_image.url }}" alt="Task 1 figure">{% endif %}
-    <div class="w-prompt-min">Write at least 150 words.</div>
-    <textarea class="w-textarea" id="task1" aria-label="Task 1 response"></textarea>
-    <div class="w-count"><span id="task1-count">0</span> words</div>
+<div class="w-cd-wrap">
+  <!-- Tabs -->
+  <div class="cd-tabs-bar" role="tablist">
+    <button class="cd-tab is-active" id="tab-1" type="button" role="tab" aria-selected="true" data-task="1">
+      <span class="cd-tab-badge">1</span>
+      <span>Task 1</span>
+      <span class="cd-tab-count">(<span id="tab-c1">0</span> words)</span>
+    </button>
+    <button class="cd-tab" id="tab-2" type="button" role="tab" aria-selected="false" data-task="2">
+      <span class="cd-tab-badge">2</span>
+      <span>Task 2</span>
+      <span class="cd-tab-count">(<span id="tab-c2">0</span> words)</span>
+    </button>
   </div>
 
-  <div class="w-task">
-    <div class="w-task-head"><span class="qnum">2</span><span class="w-task-title">Task 2</span></div>
-    <div class="w-prompt">{{ prompt.task2_question }}</div>
-    <div class="w-prompt-min">Write at least 250 words.</div>
-    <textarea class="w-textarea" id="task2" aria-label="Task 2 response"></textarea>
-    <div class="w-count"><span id="task2-count">0</span> words</div>
+  <!-- Workspace Card -->
+  <div class="cd-workspace" id="cd-workspace">
+    <!-- Task 1 -->
+    <div class="cd-panel is-active" id="panel-1" role="tabpanel" aria-labelledby="tab-1">
+      <div class="cd-pane-prompt" id="prompt-pane-1">
+        <h2 class="cd-task-title">Writing Task 1</h2>
+        <div class="cd-time-guide">
+          You should spend about <strong>20 minutes</strong> on this task.
+        </div>
+        <div class="cd-prompt-box">{{ prompt.task1_question }}</div>
+        {% if prompt.task1_image %}
+        <div class="cd-fig-wrap" id="t1-fig" title="Click to enlarge diagram">
+          <img class="cd-fig-img" src="{{ prompt.task1_image.url }}" alt="Task 1 diagram">
+          <span class="cd-fig-hint">Click image to enlarge</span>
+        </div>
+        {% endif %}
+        <div class="cd-requirement">
+          You should write <strong>at least 150 words</strong>.
+        </div>
+      </div>
+
+      <div class="cd-splitter" id="splitter-1" title="Drag to resize panes (double-click to reset)">
+        <div class="cd-handle-badge">
+          <span class="cd-handle-dot"></span>
+          <span class="cd-handle-dot"></span>
+          <span class="cd-handle-dot"></span>
+        </div>
+      </div>
+
+      <div class="cd-pane-answer" id="answer-pane-1">
+        <div class="cd-answer-head">
+          <h3 class="cd-answer-title">Your Answer</h3>
+          <span class="cd-answer-counter" id="badge-c1">0 words</span>
+        </div>
+        <textarea
+          class="cd-textarea"
+          id="task1"
+          placeholder="Type your essay here.."
+          spellcheck="false"
+          aria-label="Task 1 Answer"
+        ></textarea>
+        <div class="cd-answer-foot">
+          <div class="cd-progress-track">
+            <div class="cd-progress-bar" id="pbar-1"></div>
+          </div>
+          <span id="foot-c1">0 of 150 words</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 2 -->
+    <div class="cd-panel" id="panel-2" role="tabpanel" aria-labelledby="tab-2">
+      <div class="cd-pane-prompt" id="prompt-pane-2">
+        <h2 class="cd-task-title">Writing Task 2</h2>
+        <div class="cd-time-guide">
+          You should spend about <strong>40 minutes</strong> on this task.
+        </div>
+        <div class="cd-prompt-box">{{ prompt.task2_question }}</div>
+        <div class="cd-requirement">
+          You should write <strong>at least 250 words</strong>.
+        </div>
+      </div>
+
+      <div class="cd-splitter" id="splitter-2" title="Drag to resize panes (double-click to reset)">
+        <div class="cd-handle-badge">
+          <span class="cd-handle-dot"></span>
+          <span class="cd-handle-dot"></span>
+          <span class="cd-handle-dot"></span>
+        </div>
+      </div>
+
+      <div class="cd-pane-answer" id="answer-pane-2">
+        <div class="cd-answer-head">
+          <h3 class="cd-answer-title">Your Answer</h3>
+          <span class="cd-answer-counter" id="badge-c2">0 words</span>
+        </div>
+        <textarea
+          class="cd-textarea"
+          id="task2"
+          placeholder="Type your essay here.."
+          spellcheck="false"
+          aria-label="Task 2 Answer"
+        ></textarea>
+        <div class="cd-answer-foot">
+          <div class="cd-progress-track">
+            <div class="cd-progress-bar" id="pbar-2"></div>
+          </div>
+          <span id="foot-c2">0 of 250 words</span>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="w-submit-row">
-    <button class="btn btn--accent" id="submit-btn" type="button" disabled>Submit writing</button>
-    <span class="w-hint" id="submit-hint">Write at least one word in each task to submit.</span>
+  <div class="cd-bottom-controls">
+    <button type="button" class="cd-switch-btn" id="task-switch-btn">
+      <span>Go to Task 2</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+    <div style="font-size:12.5px;color:var(--color-text-sub);" id="submit-hint">
+      Write both tasks to enable submission.
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox Modal -->
+<div class="cd-modal" id="cd-modal" role="dialog" aria-modal="true">
+  <div class="cd-modal-inner">
+    <button class="cd-modal-close" id="cd-modal-close" type="button" aria-label="Close image">&times;</button>
+    <img class="cd-modal-img" id="cd-modal-img" src="" alt="Enlarged diagram">
   </div>
 </div>
 
@@ -85,43 +597,169 @@
   const CSRF = "{{ csrf_token }}";
   const DURATION_SECONDS = {{ duration_minutes }} * 60;
 
-  const $ = (id) => document.getElementById(id);
-  const t1 = $("task1"), t2 = $("task2");
+  const t1 = document.getElementById("task1");
+  const t2 = document.getElementById("task2");
+  const tab1 = document.getElementById("tab-1");
+  const tab2 = document.getElementById("tab-2");
+  const panel1 = document.getElementById("panel-1");
+  const panel2 = document.getElementById("panel-2");
+  const switchBtn = document.getElementById("task-switch-btn");
+  const submitBtn = document.getElementById("submit-btn");
+  const submitHint = document.getElementById("submit-hint");
+
+  let activeTask = 1;
   let tabSwitches = 0;
 
   function wordCount(text) {
-    const t = text.trim();
-    return t ? t.split(/\s+/).length : 0;
+    const trimmed = (text || "").trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
   }
-  function refresh() {
-    const c1 = wordCount(t1.value), c2 = wordCount(t2.value);
-    $("task1-count").textContent = c1;
-    $("task2-count").textContent = c2;
-    const ready = c1 >= 1 && c2 >= 1;
-    $("submit-btn").disabled = !ready;
-    $("submit-hint").style.visibility = ready ? "hidden" : "visible";
-  }
-  t1.addEventListener("input", refresh);
-  t2.addEventListener("input", refresh);
-  refresh();
 
-  // ---- Wall-clock countdown (same rationale as the Reading timer) ----
+  function updateCounts() {
+    const c1 = wordCount(t1.value);
+    const c2 = wordCount(t2.value);
+
+    // Header & tab badges
+    document.getElementById("bar-c1").textContent = c1;
+    document.getElementById("bar-c2").textContent = c2;
+    document.getElementById("tab-c1").textContent = c1;
+    document.getElementById("tab-c2").textContent = c2;
+
+    // Task 1 panel
+    document.getElementById("badge-c1").textContent = `${c1} words`;
+    document.getElementById("badge-c1").classList.toggle("is-complete", c1 >= 150);
+    document.getElementById("foot-c1").textContent = `${c1} of 150 words`;
+    const pct1 = Math.min(100, Math.round((c1 / 150) * 100));
+    const pbar1 = document.getElementById("pbar-1");
+    pbar1.style.width = `${pct1}%`;
+    pbar1.classList.toggle("is-complete", c1 >= 150);
+
+    // Task 2 panel
+    document.getElementById("badge-c2").textContent = `${c2} words`;
+    document.getElementById("badge-c2").classList.toggle("is-complete", c2 >= 250);
+    document.getElementById("foot-c2").textContent = `${c2} of 250 words`;
+    const pct2 = Math.min(100, Math.round((c2 / 250) * 100));
+    const pbar2 = document.getElementById("pbar-2");
+    pbar2.style.width = `${pct2}%`;
+    pbar2.classList.toggle("is-complete", c2 >= 250);
+
+    const ready = c1 >= 1 && c2 >= 1;
+    submitBtn.disabled = !ready;
+    submitHint.style.visibility = ready ? "hidden" : "visible";
+  }
+
+  t1.addEventListener("input", updateCounts);
+  t2.addEventListener("input", updateCounts);
+  updateCounts();
+
+  function setTask(n) {
+    activeTask = n;
+    if (n === 1) {
+      tab1.classList.add("is-active");
+      tab1.setAttribute("aria-selected", "true");
+      tab2.classList.remove("is-active");
+      tab2.setAttribute("aria-selected", "false");
+      panel1.classList.add("is-active");
+      panel2.classList.remove("is-active");
+      switchBtn.innerHTML = `<span>Go to Task 2</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`;
+      t1.focus();
+    } else {
+      tab2.classList.add("is-active");
+      tab2.setAttribute("aria-selected", "true");
+      tab1.classList.remove("is-active");
+      tab1.setAttribute("aria-selected", "false");
+      panel2.classList.add("is-active");
+      panel1.classList.remove("is-active");
+      switchBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Back to Task 1</span>`;
+      t2.focus();
+    }
+  }
+
+  tab1.addEventListener("click", () => setTask(1));
+  tab2.addEventListener("click", () => setTask(2));
+  switchBtn.addEventListener("click", () => setTask(activeTask === 1 ? 2 : 1));
+
+  // ---- Resizable Splitter Logic ----
+  let splitPercent = 50;
+  function applySplit(pct) {
+    splitPercent = Math.max(28, Math.min(72, pct));
+    const p1 = document.getElementById("prompt-pane-1");
+    const p2 = document.getElementById("prompt-pane-2");
+    if (p1) p1.style.flex = `0 0 ${splitPercent}%`;
+    if (p2) p2.style.flex = `0 0 ${splitPercent}%`;
+  }
+
+  function initSplitter(splitterEl, getContainer) {
+    let dragging = false;
+    function onDown(e) {
+      if (window.innerWidth < 900) return;
+      dragging = true;
+      splitterEl.classList.add("is-dragging");
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+      e.preventDefault();
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+      if (!clientX) return;
+      const box = getContainer().getBoundingClientRect();
+      const pct = ((clientX - box.left) / box.width) * 100;
+      applySplit(pct);
+    }
+    function onUp() {
+      if (!dragging) return;
+      dragging = false;
+      splitterEl.classList.remove("is-dragging");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    }
+    splitterEl.addEventListener("mousedown", onDown);
+    splitterEl.addEventListener("touchstart", onDown, { passive: false });
+    splitterEl.addEventListener("dblclick", () => applySplit(50));
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchend", onUp);
+  }
+
+  initSplitter(document.getElementById("splitter-1"), () => panel1);
+  initSplitter(document.getElementById("splitter-2"), () => panel2);
+
+  // ---- Lightbox for Figure Image ----
+  const figWrap = document.getElementById("t1-fig");
+  const modal = document.getElementById("cd-modal");
+  const modalImg = document.getElementById("cd-modal-img");
+  const modalClose = document.getElementById("cd-modal-close");
+
+  if (figWrap) {
+    const srcImg = figWrap.querySelector("img");
+    figWrap.addEventListener("click", () => {
+      if (srcImg) {
+        modalImg.src = srcImg.src;
+        modal.classList.add("is-open");
+      }
+    });
+    modalClose.addEventListener("click", () => modal.classList.remove("is-open"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("is-open");
+    });
+  }
+
+  // ---- Wall-clock countdown ----
   let submitted = false;
   const deadline = Date.now() + DURATION_SECONDS * 1000;
   function tick() {
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
     const m = Math.floor(left / 60), s = left % 60;
-    $("timer-text").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    $("timer").classList.toggle("is-warning", left <= 300);
+    document.getElementById("timer-text").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    document.getElementById("timer").classList.toggle("is-warning", left <= 300);
     if (left <= 0) { clearInterval(timer); submit(true); }
   }
   const timer = setInterval(tick, 1000);
   tick();
 
   // ---- Copy / paste lockout ----
-  // The essays must be the candidate's own typing, so pasting prepared text in
-  // is blocked, as is copying the prompt out. A deterrent for a supervised
-  // room, not real DRM.
   ["copy", "cut", "paste", "dragstart"].forEach((evt) => {
     document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
   });
@@ -131,7 +769,7 @@
     if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) e.preventDefault();
   });
 
-  // ---- Tab-switch warning (recorded, never auto-submits) ----
+  // ---- Tab-switch warning ----
   let leftWhileActive = false;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (!submitted) { tabSwitches++; leftWhileActive = true; } }
@@ -140,7 +778,10 @@
 
   function submit(auto) {
     if (submitted) return;
-    if (!auto && (wordCount(t1.value) < 1 || wordCount(t2.value) < 1)) return;
+    const c1 = wordCount(t1.value), c2 = wordCount(t2.value);
+    if (!auto && (c1 < 1 || c2 < 1)) return;
+    if (!auto && !confirm("Submit your writing? Once submitted, your exam cannot be changed.")) return;
+
     submitted = true;
     clearInterval(timer);
     fetch(SUBMIT_URL, {
@@ -150,16 +791,23 @@
         session_id: SESSION_ID,
         task1_text: t1.value,
         task2_text: t2.value,
-        task1_word_count: wordCount(t1.value),
-        task2_word_count: wordCount(t2.value),
+        task1_word_count: c1,
+        task2_word_count: c2,
         tab_switches: tabSwitches
       })
     })
       .then((r) => r.json())
-      .then((data) => { if (data && data.next) window.location.href = data.next; else submitted = false; })
-      .catch(() => { submitted = false; alert("Could not submit. Check your connection and try again."); });
+      .then((data) => {
+        if (data && data.next) window.location.href = data.next;
+        else submitted = false;
+      })
+      .catch(() => {
+        submitted = false;
+        alert("Could not submit. Check your connection and try again.");
+      });
   }
-  $("submit-btn").addEventListener("click", () => submit(false));
+
+  submitBtn.addEventListener("click", () => submit(false));
 })();
 </script>
 {% endblock %}
