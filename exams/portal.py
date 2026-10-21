@@ -639,10 +639,6 @@ def practice_writing_take(request, attempt_id):
     return _no_store(render(request, "portal/practice_writing.html", {
         "attempt": attempt,
         "prompt": prompt,
-        "tasks": [
-            {"n": 1, "question": prompt.task1_question, "image": getattr(prompt, "task1_image", None), "min": 150},
-            {"n": 2, "question": prompt.task2_question, "image": None, "min": 250},
-        ],
         "submit_url": reverse("exams:practice_writing_submit"),
     }))
 

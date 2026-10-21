@@ -5,54 +5,14 @@
 
 {% block extra_head %}
 <style>
-  .as-intro { text-align: center; margin: 4px 0 8px; }
-  /* One IELTS-style answer sheet (white paper on the dark platform) */
-  .as-sheet {
-    max-width: 860px; margin: 0 auto 30px; background: #fff; color: #16161a;
-    border: 1px solid #d7d7dc; border-radius: 6px; box-shadow: 0 14px 40px rgba(0,0,0,.4);
-    padding: clamp(22px, 4vw, 44px) clamp(20px, 4vw, 50px) clamp(24px, 4vw, 46px);
-    font-family: 'Helvetica Neue', Arial, sans-serif;
-  }
-  .as-brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  .as-brand .wk { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .04em; font-size: 15px; color: #16161a; }
-  .as-brand .wk img { height: 26px; width: auto; }
-  .as-brand .mock { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8a8a90; }
-  .as-title { text-align: center; font-weight: 800; font-size: clamp(17px, 2.6vw, 22px); margin: 20px 0 22px; color: #16161a; }
-
-  .as-row { display: flex; align-items: center; gap: 14px; margin: 10px 0; flex-wrap: wrap; }
-  .as-lbl { flex: none; width: 128px; text-align: right; font-size: 14px; color: #33333a; line-height: 1.2; }
-  .as-name { flex: 1; min-width: 200px; border: 1px solid #cfcfd6; border-radius: 3px; padding: 11px 14px; font-size: 15px; background: #fff; color: #16161a; }
-  .as-cells { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-  .as-cell { width: 34px; height: 40px; border: 1px solid #cfcfd6; border-radius: 3px; display: grid; place-items: center; font-size: 17px; color: #33333a; background: #fff; }
-  .as-cell.sep { border: none; width: 12px; color: #9a9aa0; }
-  .as-inline { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
-  .as-check { display: inline-flex; align-items: center; gap: 9px; font-size: 15px; color: #33333a; }
-  .as-box { width: 20px; height: 20px; border: 1.5px solid #b7b7bd; border-radius: 3px; display: grid; place-items: center; }
-  .as-box.on { background: #c1272d; border-color: #c1272d; color: #fff; font-size: 13px; font-weight: 800; }
-  .as-two-col { display: flex; gap: 32px; flex-wrap: wrap; }
-  .as-two-col > div { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-
-  .as-banner {
-    margin-top: 22px; background: #c1272d; color: #fff; text-align: center;
-    padding: 12px 18px; font-weight: 800; letter-spacing: .04em; font-size: 14px; line-height: 1.9;
-    border-radius: 3px; word-spacing: 6px;
-  }
-  .as-prompt { border: 1px dashed #cdcdd4; background: #fafafb; border-radius: 4px; padding: 14px 16px; margin-top: 16px; }
-  .as-prompt .q { font-size: 15px; line-height: 1.6; color: #1c1c22; white-space: pre-wrap; }
-  .as-prompt .min { font-size: 12.5px; color: #7a7a80; margin-top: 8px; }
-  .as-prompt img { max-width: 100%; display: block; margin: 12px 0 2px; border: 1px solid #e2e2e6; border-radius: 4px; }
-
-  .as-lines {
-    display: block; width: 100%; margin-top: 12px; min-height: 400px; resize: vertical;
-    border: 1px solid #dcdce1; border-radius: 4px; background-color: #fff; color: #16161a;
-    font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 16.5px; line-height: 34px;
-    padding: 5px 20px 14px;
-    background-image: repeating-linear-gradient(#fff 0 33px, #dbdbe0 33px 34px);
-    background-attachment: local;
-  }
-  .as-lines:focus { outline: none; border-color: #c1272d; box-shadow: 0 0 0 2px rgba(193,39,45,.18); }
-  .as-count { text-align: right; font-family: var(--font-mono, monospace); font-size: 12.5px; color: #7a7a80; margin-top: 8px; }
-
+  .pw-task { background: var(--black-mid); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 22px; margin-top: 18px; }
+  .pw-task h3 { font-family: var(--font-ui); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); margin: 0 0 8px; }
+  .pw-q { color: rgba(var(--ink),.85); line-height: 1.55; white-space: pre-wrap; }
+  .pw-q img { max-width: 100%; border-radius: 10px; margin-top: 12px; }
+  .pw-ta { width: 100%; margin-top: 14px; min-height: 220px; resize: vertical; padding: 14px; border-radius: var(--radius);
+    background: var(--input-bg); border: 1px solid var(--hairline); color: var(--white); font: inherit; font-size: 15px; line-height: 1.6; }
+  .pw-ta:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(245,200,0,.16); }
+  .pw-count { text-align: right; font-size: 12px; color: var(--muted); margin-top: 6px; }
   .pw-overlay { position: fixed; inset: 0; background: rgba(13,13,13,.85); display: none; align-items: center; justify-content: center; z-index: 50; }
   .pw-overlay.on { display: flex; }
   .pw-overlay .box { text-align: center; color: var(--white); }
@@ -63,56 +23,26 @@
 
 {% block content %}
 <div class="pf-page">
-  <div class="pf-page-head as-intro">
+  <div class="pf-page-head">
     <h1 class="pf-page-title">Writing practice</h1>
-    <p class="pf-page-sub">Write both tasks on the answer sheet, then submit for an instant AI band and feedback.</p>
+    <p class="pf-page-sub">Write both tasks, then submit for an instant AI band and feedback.</p>
   </div>
 
-  {% now "d" as day %}{% now "m" as month %}{% now "Y" as year %}
-  {% for task in tasks %}
-  <section class="as-sheet">
-    <div class="as-brand">
-      <span class="wk"><img src="{% static 'wk/logo-mark.png' %}" alt="">WUNDERKIND&nbsp;LC</span>
-      <span class="mock">Mock IELTS · Practice</span>
-    </div>
-    <h2 class="as-title">Writing Answer Sheet &ndash; Task {{ task.n }}</h2>
+  <div class="pw-task">
+    <h3>Task 1</h3>
+    <div class="pw-q">{{ prompt.task1_question }}{% if prompt.task1_image %}<img src="{{ prompt.task1_image.url }}" alt="Task 1 figure">{% endif %}</div>
+    <textarea class="pw-ta" id="t1" placeholder="Write your Task 1 answer (at least 150 words)…"></textarea>
+    <div class="pw-count"><span id="c1">0</span> words</div>
+  </div>
 
-    <div class="as-row">
-      <span class="as-lbl">Candidate Name</span>
-      <span class="as-name">{{ attempt.student.full_name }}</span>
-    </div>
-    <div class="as-two-col">
-      <div><span class="as-lbl">Candidate No.</span><span class="as-cells">{% for c in "      "|make_list %}<span class="as-cell"></span>{% endfor %}</span></div>
-      <div><span class="as-lbl">Centre No.</span><span class="as-cells">{% for c in "     "|make_list %}<span class="as-cell"></span>{% endfor %}</span></div>
-    </div>
-    <div class="as-two-col">
-      <div>
-        <span class="as-lbl">Test Module</span>
-        <span class="as-inline">
-          <span class="as-check"><span class="as-box on">&check;</span> Academic</span>
-          <span class="as-check"><span class="as-box"></span> General Training</span>
-        </span>
-      </div>
-      <div>
-        <span class="as-lbl">Test Date</span>
-        <span class="as-cells">{% for c in day|make_list %}<span class="as-cell">{{ c }}</span>{% endfor %}<span class="as-cell sep">/</span>{% for c in month|make_list %}<span class="as-cell">{{ c }}</span>{% endfor %}<span class="as-cell sep">/</span>{% for c in year|make_list %}<span class="as-cell">{{ c }}</span>{% endfor %}</span>
-      </div>
-    </div>
+  <div class="pw-task">
+    <h3>Task 2</h3>
+    <div class="pw-q">{{ prompt.task2_question }}</div>
+    <textarea class="pw-ta" id="t2" placeholder="Write your Task 2 answer (at least 250 words)…"></textarea>
+    <div class="pw-count"><span id="c2">0</span> words</div>
+  </div>
 
-    <div class="as-banner">WRITING TASK {{ task.n }}&nbsp;&nbsp; WRITING TASK {{ task.n }}&nbsp;&nbsp; WRITING TASK {{ task.n }}&nbsp;&nbsp; WRITING TASK {{ task.n }}&nbsp;&nbsp; WRITING TASK {{ task.n }}</div>
-
-    <div class="as-prompt">
-      <div class="q">{{ task.question }}</div>
-      {% if task.image %}<img src="{{ task.image.url }}" alt="Task {{ task.n }} figure">{% endif %}
-      <div class="min">Write at least {{ task.min }} words. Type your answer on the lines below.</div>
-    </div>
-
-    <textarea class="as-lines" id="t{{ task.n }}" aria-label="Task {{ task.n }} response" spellcheck="false"></textarea>
-    <div class="as-count"><span id="c{{ task.n }}">0</span> words</div>
-  </section>
-  {% endfor %}
-
-  <div style="max-width:860px;margin:0 auto;">
+  <div style="margin-top:22px;">
     <button id="pw-submit" class="pf-btn pf-btn--gold pf-btn--lg">Submit for AI marking</button>
   </div>
 </div>

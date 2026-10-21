@@ -170,30 +170,18 @@ def reading(request, session_id):
     return _no_store(HttpResponse(html))
 
 
-def _writing_context(session, prompt):
-    """Shared context for the IELTS-style writing answer sheet."""
-    today = timezone.localdate()
-    tasks = [
-        {"n": 1, "question": prompt.task1_question, "image": getattr(prompt, "task1_image", None), "min": 150},
-        {"n": 2, "question": prompt.task2_question, "image": None, "min": 250},
-    ]
-    return {
-        "session": session,
-        "student_name": session.student.full_name,
-        "tasks": tasks,
-        "day": f"{today.day:02d}", "month": f"{today.month:02d}", "year": str(today.year),
-        "submit_url": reverse("exams:submit", args=["writing"]),
-        "duration_minutes": 60,
-    }
-
-
 def writing(request, session_id):
     session = _owned_session(request, session_id)
     if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
-    ctx = _writing_context(session, session.mock_exam.writing_prompt)
-    ctx["csrf_token"] = get_token(request)
-    return _no_store(render(request, "exam/writing.html", ctx))
+    prompt = session.mock_exam.writing_prompt
+    return _no_store(render(request, "exam/writing.html", {
+        "session": session,
+        "prompt": prompt,
+        "submit_url": reverse("exams:submit", args=["writing"]),
+        "csrf_token": get_token(request),
+        "duration_minutes": 60,
+    }))
 
 
 def done(request, session_id):
