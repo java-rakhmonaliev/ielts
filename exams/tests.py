@@ -217,6 +217,8 @@ class FlowTests(TestCase):
         w = self.client.get(reverse("exams:writing", args=[self.session.id]))
         self.assertEqual(w.status_code, 200)
         self.assertContains(w, "Describe the chart.")
+        self.assertContains(w, 'onpaste="return false;"')
+        self.assertContains(w, '["copy", "cut", "paste", "drop", "dragstart"]')
 
         r = self._post("writing", {
             "session_id": self.session.id,
@@ -1757,6 +1759,15 @@ class PortalPracticeTests(TestCase):
                 {"name": "Grammatical Range and Accuracy", "band": 6.0, "summary": "Mixed.", "strengths": [], "issues": []},
             ],
         }
+
+    def test_writing_practice_page_has_copy_paste_lockout(self):
+        student = self._student(tg=700099)
+        self.client.post(reverse("exams:practice_writing_start", args=[self.wp.id]), HTTP_HOST="localhost")
+        attempt = SkillAttempt.objects.get(student=student, writing_prompt=self.wp)
+        r = self.client.get(reverse("exams:practice_writing_take", args=[attempt.id]), HTTP_HOST="localhost")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'onpaste="return false;"')
+        self.assertContains(r, '["copy", "cut", "paste", "drop", "dragstart"]')
 
     @override_settings(ANTHROPIC_API_KEY="x")
     def test_writing_practice_gives_structured_examiner_feedback(self):

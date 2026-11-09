@@ -351,6 +351,7 @@
     line-height: 1.75;
     box-sizing: border-box;
     outline: none;
+    -webkit-touch-callout: none;
     transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
   }
   .cd-textarea::placeholder {
@@ -576,6 +577,13 @@
           id="t1"
           placeholder="Type your essay here.."
           spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          oncopy="return false;"
+          oncut="return false;"
+          onpaste="return false;"
+          ondrop="return false;"
           aria-label="Task 1 Answer"
         ></textarea>
         <div class="cd-answer-foot">
@@ -620,6 +628,13 @@
           id="t2"
           placeholder="Type your essay here.."
           spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          oncopy="return false;"
+          oncut="return false;"
+          onpaste="return false;"
+          ondrop="return false;"
           aria-label="Task 2 Answer"
         ></textarea>
         <div class="cd-answer-foot">
@@ -807,6 +822,25 @@
       if (e.target === modal) modal.classList.remove("is-open");
     });
   }
+
+  // ---- Copy / paste / drop / context-menu lockout ----
+  ["copy", "cut", "paste", "drop", "dragstart"].forEach((evt) => {
+    document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
+  });
+  document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+      if (e.key === "Insert") {
+        e.preventDefault();
+      }
+    }
+    if (e.shiftKey && (e.key === "Insert" || e.key === "Delete")) {
+      e.preventDefault();
+    }
+  });
 
   // ---- Submit Logic ----
   const submitBtn = document.getElementById("pw-submit");
