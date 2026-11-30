@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ test.title }} — CEFR Multi-level Listening</title>
+<style>
+{% include "fonts/embedded_fonts.css" %}
+  :root{
+    --ielts-red:#C8360A;          /* brand accent (var name kept to limit churn) */
+    --accent:#C8360A;
+    --accent-sub:#F0E8E4;
+    --border:#D9D6CE;
+    --text:#1A1917;
+    --muted:#6B6760;
+    --bg-panel:#EFEDE7;
+    --focus-blue:#1A1917;         /* interactive outline = ink, accent stays rare */
+    --highlight:#F5E4C0;
+    --hl-yellow:#FCE96A;
+    --hl-green:#A7E8A0;
+    --hl-blue:#9FD4F5;
+    --hl-pink:#F7A8C4;
+    --timer-warn:#92400E;
+    --paper:#F7F6F2;
+    /* Semantic surface / text / border tokens. The dark theme redefines only
+       these, so every element flips together instead of a handful of them. */
+    --surface:#FFFFFF;         /* cards, panels, inputs, tables */
+    --surface-2:#EFEDE7;       /* banners, table headers (== bg-panel) */
+    --surface-3:#F0F0F0;       /* notes panel, submit button, hovers */
+    --surface-hover:#E7E4DC;
+    --text-strong:#111111;
+    --muted-2:#8F8B83;
+    --border-strong:#333333;   /* the printed black-boxed option/word-bank look */
+    --field-bg:#FAFCFF;        /* empty drop slot */
+    --btn-bg:#111111;
+    --btn-bg-hover:#000000;
+    --btn-fg:#FFFFFF;
+    --on-accent:#FFFFFF;       /* text on the red accent — white in both themes */
+    --selected-bg:#EEF4FF;
+    --awaiting-bg:#FFF5F5;
+    --ok:#1A8A3D;
+    --map-bg:#FFFFFF;          /* scanned diagrams sit on white in both themes */
+    --overlay:rgba(20,20,20,0.6);
+    --font-display:'Instrument Serif', Georgia, serif;
+    --font-body:'IBM Plex Sans', system-ui, sans-serif;
+    --font-mono:'IBM Plex Mono', ui-monospace, monospace;
+  }
+  /* Dark theme: only the semantic tokens change. A warm near-black keeps the
+     paper feel; highlight marks force dark ink so text stays readable on the
+     bright highlighter colours. */
+  body.theme-dark{
+    --accent:#F0703F;
+    --ielts-red:#F0703F;
+    --accent-sub:#3A2A22;
+    --border:#3A382F;
+    --text:#ECEAE3;
+    --muted:#A8A49B;
+    --bg-panel:#2C2B26;
+    --focus-blue:#CFE6FF;
+    --paper:#1B1A16;
+    --surface:#242320;
+    --surface-2:#2C2B26;
+    --surface-3:#2C2B26;
+    --surface-hover:#333127;
+    --text-strong:#FFFFFF;
+    --muted-2:#8B877E;
+    --border-strong:#57544A;
+    --field-bg:#1F1E1A;
+    --btn-bg:#ECEAE3;
+    --btn-bg-hover:#FFFFFF;
+    --btn-fg:#1B1A16;
+    --selected-bg:#2A3340;
+    --awaiting-bg:#3A2622;
+    --ok:#6DD48A;
+    --timer-warn:#F6B26B;
+  }
+  body.theme-dark mark.hl{color:#1B1A16;}
+  body.theme-dark{color-scheme:dark;}
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    font-family:var(--font-body);
+    color:var(--text);
+    background:var(--paper);
+    color-scheme:light;
+  }
+  /* Text fields must carry their own colours so typed answers stay legible in
+     the dark theme (a bare input would default to black-on-dark). */
+  input, textarea, select{color:var(--text);}
+  input.blank, .gate-card input{background:var(--field-bg);}
+  #app{
+    height:100vh;
+    height:100dvh; /* dvh excludes mobile browser chrome so the bottom bar isn't cut off */
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ---------------- BRAND BADGE ---------------- */
+  .brand-badge{
+    position:relative;
+    width:60px;height:60px;
+    flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    text-decoration:none;
+    cursor:pointer;
+  }
+  .brand-badge .ring{
+    position:absolute;
+    inset:-4px;
+    border-radius:50%;
+    background:conic-gradient(from 0deg, #d2122e, #ff8a3d, #ffd23f, #2b6fd6, #d2122e);
+    animation:spin 4s linear infinite;
+  }
+  .brand-badge .photo{
+    position:relative;
+    width:52px;height:52px;
+    border-radius:50%;
+    object-fit:cover;
+    border:2px solid #fff;
+    z-index:2;
+    animation:pulse 2.4s ease-in-out infinite;
+    font-size:20px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes pulse{
+    0%,100%{ box-shadow:0 0 0 0 rgba(210,18,46,0.35); }
+    50%{ box-shadow:0 0 0 6px rgba(210,18,46,0); }
+  }
+  .brand-wrap{display:flex;align-items:center;gap:10px;}
+
+  /* ---------------- SCREENS: PASSWORD / ID ---------------- */
+  .gate-screen{
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--paper);
+  }
+  .gate-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:40px 44px;
+    width:380px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    text-align:center;
+  }
+  .gate-brand-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-bottom:8px;
+  }
+  .gate-logo{
+    font-size:28px;
+    font-weight:800;
+    color:var(--ielts-red);
+    letter-spacing:1px;
+  }
+  .gate-sub{
+    font-size:13px;
+    color:var(--muted);
+    margin-bottom:28px;
+  }
+  .gate-card label{
+    display:block;
+    text-align:left;
+    font-size:13px;
+    font-weight:bold;
+    margin-bottom:6px;
+  }
+  .gate-card input[type=text],
+  .gate-card input[type=password]{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:3px;
+    font-size:15px;
+    margin-bottom:18px;
+  }
+  .gate-card input:focus{
+    outline:2px solid var(--focus-blue);
+    border-color:var(--focus-blue);
+  }
+  .gate-btn{
+    width:100%;
+    padding:11px;
+    background:var(--btn-bg);
+    color:var(--btn-fg);
+    border:none;
+    border-radius:3px;
+    font-size:15px;
+    cursor:pointer;
+  }
+  .gate-btn:hover{background:var(--btn-bg-hover);}
+  .gate-error{
+    color:var(--ielts-red);
+    font-size:13px;
+    margin:-10px 0 14px;
+    min-height:16px;
+    text-align:left;
+  }
+  .gate-footer{
+    margin-top:18px;
+    font-size:11px;
+    color:var(--muted-2);
+  }
+  .gate-footer a{color:var(--focus-blue);text-decoration:none;}
+
+  /* ---------------- TOP BAR ---------------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 20px;
+    border-bottom:1px solid var(--border);
+    flex-shrink:0;
+    background:var(--surface);
+    min-height:76px;
+  }
+  .topbar-left{display:flex;align-items:center;gap:14px;}
+  .ielts-logo{
+    font-size:20px;
+    font-weight:800;
+    color:var(--ielts-red);
+    letter-spacing:0.5px;
+  }
+  .taker-id-block{font-size:12px;line-height:1.3;}
+  .taker-id-block .label{font-weight:bold;font-size:12px;}
+  .audio-status{
+    color:var(--text);
+    font-size:11px;
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .audio-status .dot{color:var(--text);}
+  .check-timer{
+    position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:300;
+    display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;
+    font-size:14px;font-weight:700;white-space:nowrap;
+    background:var(--ielts-red);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);
+  }
+  .check-timer .t{font-variant-numeric:tabular-nums;}
+  .check-timer.urgent{animation:wk-blink 1s steps(2,start) infinite;}
+  @keyframes wk-blink{50%{opacity:.5;}}
+  .topbar-right{display:flex;align-items:center;gap:18px;font-size:18px;color:var(--text);}
+  .topbar-right .icon-btn{
+    cursor:pointer;background:none;border:none;font-size:18px;color:var(--text);
+    padding:4px;
+    display:flex;align-items:center;
+  }
+
+  /* ---------------- MAIN CONTENT ---------------- */
+  .main-wrap{
+    flex:1;
+    display:flex;
+    overflow:hidden;
+    position:relative;
+  }
+  .content{
+    flex:1;
+    overflow-y:auto;
+    /* Bottom padding clears the floating nav arrows (bottom:70px, 36px tall),
+       so the last block can always be scrolled out from under them. */
+    padding:20px 24px 120px;
+  }
+  .part-banner{
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:2px;
+    padding:12px 16px;
+    margin-bottom:18px;
+  }
+  /* Type scale: serif display for titles, muted sans for subtitles/instructions,
+     comfortable sans for running text — three clearly distinct tiers. */
+  .part-banner b{font-family:var(--font-display);font-weight:400;font-size:23px;line-height:1.2;letter-spacing:-0.01em;color:var(--text-strong);}
+  .part-banner div.instr{font-size:13.5px;margin-top:5px;line-height:1.55;color:var(--muted);}
+  .part-banner div.instr strong, .part-banner div.instr b{color:var(--text-strong);font-weight:600;}
+
+  .q-instructions{font-size:13.5px;margin-bottom:6px;line-height:1.55;color:var(--muted);}
+  .q-instructions strong, .q-instructions b{color:var(--text-strong);font-weight:600;}
+  .q-title{font-weight:600;font-size:14px;line-height:1.4;color:var(--text-strong);}
+  .section-title{font-family:var(--font-display);font-weight:400;margin:22px 0 10px;font-size:20px;line-height:1.25;letter-spacing:-0.01em;color:var(--text-strong);}
+
+  .notes-block{font-size:14px;line-height:2.1;margin-bottom:6px;}
+  .notes-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;margin:2px 0;}
+
+  input.blank{
+    border:1px solid var(--focus-blue);
+    border-radius:2px;
+    padding:5px 8px;
+    font-size:14px;
+    width:130px;
+    text-align:center;
+    font-family:inherit;
+  }
+  input.blank:focus{outline:none;border-color:var(--focus-blue);box-shadow:0 0 0 1px var(--focus-blue);}
+
+  .mc-question{margin-bottom:24px;}
+  /* Signature: question numbers as typeset mono numerals in the accent, no box. */
+  .mc-question .qnum{
+    font-family:var(--font-mono);
+    font-size:22px;
+    font-weight:500;
+    color:var(--accent);
+    margin-right:12px;
+  }
+  .mc-opts label{
+    display:block;
+    font-size:13px;
+    margin:6px 0 0 22px;
+    cursor:pointer;
+  }
+  .mc-opts input{margin-right:8px;}
+
+  .drag-pool{display:flex;flex-direction:column;gap:8px;width:230px;}
+  .drag-pool.wide{width:280px;}
+  /* Bare letters wrap into chips instead of a tall column of wide boxes. */
+  .drag-pool.compact{flex-direction:row;flex-wrap:wrap;width:auto;max-width:210px;gap:6px;}
+  .drag-pool.compact .drag-item{min-width:42px;text-align:center;padding:7px 10px;}
+  .drag-item{
+    border:1px solid var(--border-strong);
+    padding:8px 12px;
+    font-size:13px;
+    background:var(--surface);
+    border-radius:2px;
+    cursor:grab;
+    /* Text stays selectable so the word can be highlighted with a quick drag;
+       a brief hold arms the chip for dragging (see the pointer wiring). */
+    user-select:text;
+  }
+  .drag-item.armed{cursor:grabbing;box-shadow:0 0 0 2px var(--accent);}
+  .drag-item.big{
+    padding:14px 16px;
+    font-size:14px;
+    font-weight:500;
+    line-height:1.4;
+  }
+  .drag-item.used{opacity:0.35;cursor:not-allowed;}
+  .drop-slot{
+    border:1px dashed var(--focus-blue);
+    min-width:60px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:5px 8px;
+    font-size:13px;
+    min-height:16px;
+    background:var(--field-bg);
+  }
+  .drop-slot.big{
+    min-width:260px;
+    min-height:44px;
+    padding:10px 14px;
+    font-size:14px;
+  }
+  .drop-slot.filled{border-style:solid;background:var(--accent-sub);}
+  /* Word-bank completion ("complete the notes using the list of words A–I
+     below"): the blanks sit inline in the notes and take a dragged word, and
+     the paper's lettered option box is printed underneath. */
+  .drop-slot.inline{min-width:104px;vertical-align:middle;margin:0 3px;}
+  .drop-slot.inline:empty::before{content:attr(data-ph);color:var(--muted-2);}
+  .word-bank{
+    margin-top:16px;border:1px solid var(--border-strong);border-radius:3px;
+    padding:14px 16px;background:var(--surface);
+  }
+  .word-bank-title{
+    font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:10px;
+  }
+  .word-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;}
+  .word-bank-grid .drag-item{display:flex;align-items:center;gap:8px;}
+  .wb-letter{font-weight:700;font-size:12px;color:var(--accent);min-width:14px;}
+  /* Non-draggable lettered legend: options are answered by typing the letter,
+     so the pool is a reference list, not a set of chips. */
+  .wb-option{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.45;}
+  .wb-option .wb-letter{min-width:16px;}
+  /* Single-column legend used beside a matching diagram, where width is tight. */
+  .word-bank.column{margin-top:0;min-width:180px;}
+  .word-bank.column .word-bank-grid{grid-template-columns:1fr;}
+  /* Letter box: a gap-fill blank sized for a single option letter, typed in
+     any case. Replaces the old drag-and-drop slot so highlighting never has to
+     compete with a drag gesture. */
+  input.blank.blank-letter{
+    width:48px;text-align:center;text-transform:uppercase;
+    font-weight:600;letter-spacing:0.04em;
+  }
+  .people-list{display:flex;flex-direction:column;gap:16px;}
+  .people-row{display:flex;align-items:center;gap:10px;}
+  .people-row .pname{width:220px;font-size:13px;}
+  .people-row.big-row{align-items:flex-start;}
+  .people-row.big-row .pname{padding-top:10px;}
+
+  /* A labelling map is unreadable shrunk to a thumbnail, so it fills the
+     available width and opens full-screen on click. */
+  .map-ref-wrap{margin-top:14px;text-align:left;}
+  .map-ref-wrap img{
+    display:block;width:auto;height:auto;max-width:100%;
+    max-height:calc(100vh - 330px);
+    border:1px solid var(--border);border-radius:2px;cursor:zoom-in;
+  }
+  .map-caption{font-size:11px;color:var(--muted);margin-top:4px;}
+  /* Map labelling: the map and the questions it labels have to be on screen
+     together. The map takes the right-hand side and stays put while the
+     question list scrolls, so no answer needs a round trip up the page. */
+  .matching-layout{display:flex;gap:22px;align-items:flex-start;margin-top:6px;}
+  .matching-side{flex:0 1 auto;min-width:0;display:flex;gap:24px;flex-wrap:wrap;}
+  .matching-map{flex:1 1 auto;min-width:0;text-align:left;}
+  .matching-map img{
+    /* Sized to the space actually left on screen, so the questions, the option
+       letters and the whole map fit one page with no scrolling — 100vh less
+       the top/bottom bars (128px) and everything above the map in the pane.
+       width:auto keeps the map's own proportions instead of letterboxing it
+       inside a full-width box. */
+    display:block;width:auto;height:auto;
+    max-width:100%;max-height:calc(100vh - 450px);
+    border:1px solid var(--border);border-radius:2px;background:var(--map-bg);cursor:zoom-in;
+  }
+  .map-zoom{
+    position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.86);
+    display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;
+  }
+  .map-zoom img{max-width:100%;max-height:100%;object-fit:contain;background:var(--map-bg);border-radius:4px;}
+  .map-zoom .zoom-hint{
+    position:absolute;left:0;right:0;bottom:14px;text-align:center;
+    color:#FFFFFF;font-size:12px;letter-spacing:0.04em;
+  }
+
+  /* Highlight/note popover */
+  .selection-menu{
+    position:absolute;
+    background:var(--surface);
+    border:1px solid var(--border);
+    box-shadow:0 2px 8px rgba(0,0,0,0.2);
+    display:flex;
+    z-index:50;
+    border-radius:2px;
+  }
+  .selection-menu button{
+    border:none;background:none;padding:8px 12px;font-size:11px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+  }
+  .selection-menu button:hover{background:var(--surface-3);}
+  .selection-menu button + button{border-left:1px solid var(--border);}
+  /* IELTS on-computer offers four highlighter colours plus a clear option. */
+  mark.hl{background:var(--hl-yellow);border-radius:2px;}
+  mark.hl[data-c="yellow"]{background:var(--hl-yellow);}
+  mark.hl[data-c="green"]{background:var(--hl-green);}
+  mark.hl[data-c="blue"]{background:var(--hl-blue);}
+  mark.hl[data-c="pink"]{background:var(--hl-pink);}
+  .selection-menu .swatch{
+    width:22px;height:22px;padding:0;border-radius:50%;
+    border:1px solid rgba(0,0,0,0.22);
+    margin:0 2px;cursor:pointer;
+  }
+  .selection-menu .swatch[data-c="yellow"]{background:var(--hl-yellow);}
+  .selection-menu .swatch[data-c="green"]{background:var(--hl-green);}
+  .selection-menu .swatch[data-c="blue"]{background:var(--hl-blue);}
+  .selection-menu .swatch[data-c="pink"]{background:var(--hl-pink);}
+  .selection-menu .swatch:hover{transform:scale(1.14);}
+  .selection-menu .swatch + .swatch{border-left:1px solid rgba(0,0,0,0.22);}
+  .selection-menu .swatches{display:flex;align-items:center;padding:0 6px;}
+
+  /* Notes side panel */
+  .notes-panel{
+    width:260px;
+    border-left:1px solid var(--border);
+    background:var(--surface-3);
+    padding:16px;
+    flex-shrink:0;
+    display:none;
+    overflow-y:auto;
+  }
+  .notes-panel.open{display:block;}
+  .notes-panel-title{font-weight:bold;font-size:13px;margin-bottom:14px;color:var(--ielts-red);}
+  .notes-panel-empty{
+    color:var(--muted);font-size:13px;text-align:center;margin-top:40px;line-height:1.6;
+  }
+  .note-entry{
+    background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:8px 10px;margin-bottom:10px;font-size:12px;
+  }
+  .note-entry .quoted{font-style:italic;color:var(--text);margin-bottom:4px;}
+
+  /* nav arrows */
+  .nav-arrows{
+    position:absolute;
+    right:20px;
+    bottom:70px;
+    display:flex;
+    gap:4px;
+  }
+  .nav-arrows button{
+    width:44px;height:36px;
+    background:var(--btn-bg);color:var(--btn-fg);border:none;cursor:pointer;
+    font-size:16px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .nav-arrows button:disabled{background:var(--surface-3);cursor:not-allowed;color:var(--muted-2);}
+  .nav-arrows button:hover:not(:disabled){background:var(--btn-bg-hover);}
+
+  /* bottom bar */
+  .bottombar{
+    border-top:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    padding:0 20px;
+    height:52px;
+    flex-shrink:0;
+    background:var(--surface);
+    font-size:13px;
+    justify-content:space-between;
+    overflow-x:auto;
+  }
+  .part-nav-group{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .part-nav-group .part-label{font-weight:bold;color:var(--text);white-space:nowrap;}
+  .part-nav-group .part-label.active-part{color:var(--ielts-red);}
+  .qnum-btn{
+    width:22px;height:22px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;
+    border:1px solid transparent;
+    color:var(--text);
+    cursor:default;
+    background:none;
+    border-radius:2px;
+  }
+  .qnum-btn.answered{color:var(--focus-blue);}
+  .part-count{color:var(--muted-2);font-size:12px;white-space:nowrap;}
+  .submit-check{
+    width:36px;height:36px;
+    background:var(--surface-3);
+    border:none;
+    display:flex;align-items:center;justify-content:center;
+    font-size:16px;
+    cursor:pointer;
+    color:var(--text);
+    flex-shrink:0;
+  }
+  .submit-check:hover{background:var(--surface-hover);}
+
+  ul.notes-bullets{
+    margin:4px 0 10px;
+    padding-left:22px;
+    font-size:14px;
+    line-height:2.1;
+  }
+  ul.notes-bullets li{margin:2px 0;}
+  ul.notes-bullets li::marker{color:var(--accent);}
+
+
+  /* Choose TWO/THREE (checkbox) */
+  .mc-choose{font-size:13px;color:var(--muted);margin:4px 0 8px;}
+  .mc-question.multi .mc-opts label{display:flex;align-items:flex-start;gap:8px;}
+  .mc-question.multi .mc-opts input[type=checkbox]{margin-top:3px;flex-shrink:0;}
+
+  /* ---------------- TABLE-COMPLETION ---------------- */
+  .table-wrap{overflow-x:auto;margin:10px 0 18px;}
+  table.q-table{
+    border-collapse:collapse;
+    width:100%;
+    font-size:14px;
+    background:var(--surface);
+  }
+  table.q-table th, table.q-table td{
+    border:1px solid var(--border);
+    padding:9px 12px;
+    text-align:left;
+    vertical-align:top;
+    line-height:1.6;
+  }
+  table.q-table thead th{
+    background:var(--bg-panel);
+    font-weight:600;
+    white-space:nowrap;
+  }
+  table.q-table tbody th{font-weight:600;}
+  table.q-table input.blank{width:112px;}
+
+  /* audio intro overlay */
+  .audio-gate-overlay{
+    position:absolute;
+    inset:0;
+    background:rgba(120,120,120,0.55);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    z-index:30;
+    color:var(--btn-fg);
+    text-align:center;
+  }
+  .headphone-icon{font-size:70px;margin-bottom:10px;}
+  .audio-gate-overlay p{max-width:600px;font-size:14px;margin:6px 0 4px;}
+  .play-btn{
+    margin-top:16px;
+    background:var(--btn-bg);
+    color:var(--btn-fg);
+    border:none;
+    padding:10px 24px;
+    font-size:15px;
+    border-radius:3px;
+    cursor:pointer;
+    display:flex;align-items:center;gap:8px;
+  }
+  .play-btn:hover{background:var(--btn-bg-hover);}
+  .play-btn:disabled{background:var(--muted-2);cursor:wait;}
+  .audio-gate-error{
+    color:#ffcccc;
+    font-size:13px;
+    margin-top:10px;
+    max-width:400px;
+  }
+
+  /* Options / hamburger menu overlay */
+  .menu-overlay{
+    position:absolute;inset:0;background:var(--surface);z-index:40;
+    display:none;
+    flex-direction:column;
+  }
+  .menu-overlay.open{display:flex;}
+  .menu-header{
+    display:grid;
+    grid-template-columns:96px 1fr 40px;
+    align-items:center;
+    padding:14px 16px;border-bottom:1px solid var(--border);
+    font-size:15px;font-weight:600;
+  }
+  .menu-header .back-btn{
+    grid-column:1;justify-self:start;
+    background:none;border:none;cursor:pointer;
+    font-size:14px;color:var(--text-strong);display:none;align-items:center;gap:2px;
+    padding:4px 0;white-space:nowrap;
+  }
+  .menu-header .back-btn.show{display:flex;}
+  .menu-header .title-text{
+    grid-column:2;text-align:center;font-size:15px;font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .menu-header .close-btn{
+    grid-column:3;justify-self:end;
+    background:none;border:none;cursor:pointer;font-size:18px;
+  }
+  .menu-body{padding:20px;max-width:440px;margin:0 auto;width:100%;}
+  .menu-item{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;border:1px solid var(--border);cursor:pointer;font-size:14px;
+  }
+  .menu-item + .menu-item{border-top:none;}
+  .menu-item.danger{background:var(--ielts-red);color:var(--on-accent);border-color:var(--ielts-red);font-weight:600;}
+  .menu-item .chev{font-size:15px;}
+  .option-row{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:12px 14px;border:1px solid var(--border);font-size:13px;cursor:pointer;
+  }
+  .option-row + .option-row{border-top:none;}
+  .option-row .check{width:16px;color:var(--text-strong);display:inline-block;}
+  .swatch{
+    width:60px;height:22px;border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;gap:2px;
+  }
+  .swatch .bar{width:3px;height:12px;}
+  .sw-light{background:#f4f2ec;}
+  .sw-light .bar{background:#3a3a3a;}
+  .sw-dark{background:#242320;}
+  .sw-dark .bar{background:#ece9e2;}
+  .textsize-regular{font-size:13px;}
+  .textsize-large{font-size:16px;}
+  .textsize-extralarge{font-size:19px;}
+
+  /* transition / final screens */
+  .transition-body{
+    flex:1;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding-top:10px;
+  }
+  .final-action-btn{
+    background:var(--surface);color:var(--text-strong);border:1px solid var(--border-strong);
+    padding:7px 16px;border-radius:3px;font-size:12px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .final-action-btn:hover{background:var(--surface-hover);}
+  .final-action-btn.primary{background:var(--btn-bg);color:var(--btn-fg);}
+  .final-action-btn.primary:hover{background:var(--btn-bg-hover);}
+
+  /* results screen — always rendered in light mode (the score sheet reads
+     cleanest on paper-white regardless of the test's theme), so it pins the
+     light token values even under body.theme-dark. */
+  #screen-results{
+    --paper:#F7F6F2; --surface:#FFFFFF; --surface-2:#EFEDE7; --surface-3:#F0F0F0;
+    --bg-panel:#EFEDE7; --text:#1A1917; --text-strong:#111111; --muted:#6B6760;
+    --muted-2:#8F8B83; --border:#D9D6CE; --accent:#C8360A; --ielts-red:#C8360A;
+    --ok:#1A8A3D; --btn-bg:#111111; --btn-fg:#FFFFFF; --btn-bg-hover:#000000;
+    color-scheme:light; background:var(--paper); color:var(--text);
+  }
+  .results-wrap{padding:30px 40px;overflow-y:auto;height:100%;}
+  .results-wrap h1{font-family:var(--font-display);font-weight:400;color:var(--text);font-size:32px;margin-bottom:4px;}
+  .score-summary{
+    display:flex;gap:24px;margin:20px 0 28px;flex-wrap:wrap;
+  }
+  .score-box{
+    border:1px solid var(--border);border-radius:6px;padding:16px 24px;text-align:center;min-width:120px;background:var(--surface,#fff);
+  }
+  .score-box .num{font-family:var(--font-mono);font-size:30px;font-weight:500;color:var(--accent);}
+  .score-box .lbl{font-size:12px;color:var(--muted);margin-top:4px;}
+  table.review-table{width:100%;border-collapse:collapse;font-size:13px;}
+  table.review-table th, table.review-table td{border:1px solid var(--border);padding:8px 10px;text-align:left;}
+  table.review-table th{background:var(--bg-panel);}
+  .ok{color:var(--ok);font-weight:bold;}
+  .no{color:var(--ielts-red);font-weight:bold;}
+  .restart-btn{
+    margin-top:24px;background:var(--btn-bg);color:var(--btn-fg);border:none;padding:10px 22px;border-radius:3px;cursor:pointer;font-size:14px;
+  }
+
+
+
+  /* Inline line-icons (replaces the old emoji). Stroke follows the text colour
+     so they recolour correctly in both themes. */
+  .ico{
+    width:18px;height:18px;flex-shrink:0;
+    display:inline-block;vertical-align:middle;
+    fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;
+  }
+  .ico-sm{width:15px;height:15px;}
+  .menu-item > span:first-child, .option-row > span:first-child{
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .menu-item .lead-ico{color:var(--accent);}
+
+  .hidden{display:none !important;}
+
+  /* Tab-switch warning (shown on return; never submits the test) */
+  .tab-warning{
+    position:fixed;inset:0;z-index:100;
+    background:rgba(20,20,20,0.6);
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .tab-warning-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:4px;
+    padding:28px 30px;max-width:420px;width:100%;text-align:center;
+  }
+  .tab-warning-title{font-size:18px;font-weight:800;color:var(--ielts-red);margin-bottom:10px;}
+  .tab-warning-card p{font-size:14px;line-height:1.6;color:var(--text);margin:0 0 12px;}
+  .tab-warning-count{font-weight:700;color:var(--text-strong);}
+  .tab-warning-card .gate-btn{margin-top:6px;}
+
+  /* Tap-to-place selection state for matching (works without drag on touch) */
+  .drag-item.selected{outline:2px solid var(--focus-blue);outline-offset:1px;background:var(--selected-bg);}
+  .drop-slot.awaiting{border-color:var(--ielts-red);background:var(--awaiting-bg);}
+
+  /* While the audio gate is up, part navigation is locked so a student can't
+     open a part whose audio hasn't been started. */
+  body.audio-gate-open .bottombar, body.audio-gate-open .nav-arrows{pointer-events:none;opacity:0.5;}
+
+
+  /* ============================================================
+     CRAFT & MOTION — a small design system layered on top of the
+     base styles: one radius scale, soft layered elevation, custom
+     form controls, and restrained, elegant motion. The light look
+     is preserved; this only tightens corners, weights and timing.
+     ============================================================ */
+  :root{
+    --r-xs:6px; --r-sm:8px; --r-md:11px; --r-lg:16px; --r-pill:999px;
+    --ease:cubic-bezier(.4,0,.2,1);
+    --ease-out:cubic-bezier(.16,1,.3,1);
+    --dur:.15s; --dur-md:.22s; --dur-lg:.34s;
+    --shadow-1:0 1px 2px rgba(26,22,16,.05), 0 1px 1px rgba(26,22,16,.04);
+    --shadow-2:0 6px 18px rgba(26,22,16,.10), 0 2px 6px rgba(26,22,16,.06);
+    --shadow-3:0 20px 50px rgba(26,22,16,.20), 0 8px 16px rgba(26,22,16,.10);
+    --ring:rgba(200,54,10,.30);
+  }
+  body.theme-dark{
+    --shadow-1:0 1px 2px rgba(0,0,0,.45);
+    --shadow-2:0 6px 20px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.45);
+    --shadow-3:0 24px 56px rgba(0,0,0,.65), 0 10px 20px rgba(0,0,0,.5);
+    --ring:rgba(240,112,63,.40);
+  }
+
+  /* Icons: one optical weight everywhere. */
+  .ico{stroke-width:1.7;}
+
+  /* Theme crossfade — only after first paint (body.ready), so returning
+     dark-theme users don't see the initial light→dark flip animate. */
+  body.ready{transition: background-color var(--dur-md) var(--ease), color var(--dur-md) var(--ease);}
+  body.ready :is(.topbar,.bottombar,.part-banner,.passage-pane,.questions-pane,
+    .content,.drag-item,.drop-slot,input.blank,.mc-opts input,.menu-item,
+    .option-row,.score-box,.notes-panel,.gate-card,.selection-menu,
+    .final-action-btn,.nav-arrows button,.submit-check,.icon-btn,table.q-table){
+    transition: background-color var(--dur-md) var(--ease),
+                border-color var(--dur-md) var(--ease),
+                color var(--dur-md) var(--ease),
+                box-shadow var(--dur) var(--ease);
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+
+  /* --- Radius scale, applied consistently --- */
+  .gate-card{border-radius:var(--r-lg); box-shadow:var(--shadow-2);}
+  .gate-card input[type=text], .gate-card input[type=password]{border-radius:var(--r-sm);}
+  .gate-btn, .final-action-btn, .final-action-btn.primary, .restart-btn, .play-btn{border-radius:var(--r-sm);}
+  .part-banner{border-radius:var(--r-md); box-shadow:var(--shadow-1);}
+  input.blank{border-radius:var(--r-sm);}
+  .drag-item{border-radius:var(--r-sm);}
+  .drop-slot{border-radius:var(--r-sm);}
+  .word-bank{border-radius:var(--r-md);}
+  .score-box{border-radius:var(--r-md);}
+  .note-entry{border-radius:var(--r-sm);}
+  table.q-table{border-radius:var(--r-sm); overflow:hidden;}
+  .tab-warning-card{border-radius:var(--r-lg); box-shadow:var(--shadow-3);}
+
+  /* --- Buttons: hover lift, active press, honest focus ring --- */
+  .gate-btn, .final-action-btn, .restart-btn, .play-btn, .submit-check, .nav-arrows button{
+    transition: background-color var(--dur) var(--ease),
+                box-shadow var(--dur) var(--ease),
+                transform var(--dur) var(--ease-out),
+                color var(--dur) var(--ease);
+  }
+  .gate-btn:hover, .restart-btn:hover, .final-action-btn.primary:hover{box-shadow:var(--shadow-2);}
+  .gate-btn:active, .final-action-btn:active, .restart-btn:active,
+  .play-btn:active, .submit-check:active, .nav-arrows button:active:not(:disabled){
+    transform:translateY(1px) scale(.985);
+  }
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--r-xs);}
+  button:focus:not(:focus-visible){outline:none;}
+
+  /* --- Top-bar icon buttons: circular hover pad, centred glyph --- */
+  .icon-btn{width:38px; height:38px; justify-content:center; border-radius:var(--r-pill); padding:0;}
+  .icon-btn:hover{background:var(--surface-hover);}
+  .topbar-right > span[title]{display:inline-flex; align-items:center; color:var(--muted-2);}
+
+  /* --- Nav arrows: cohesive rounded, elevated, animated --- */
+  .nav-arrows{gap:8px;}
+  .nav-arrows button{
+    width:42px; height:38px; border-radius:var(--r-sm);
+    background:var(--surface); color:var(--text); border:1px solid var(--border);
+    box-shadow:var(--shadow-1);
+  }
+  .nav-arrows button:hover:not(:disabled){background:var(--surface-hover); color:var(--text-strong); box-shadow:var(--shadow-2);}
+  .nav-arrows button:disabled{background:var(--surface); color:var(--muted-2); opacity:.5; box-shadow:none;}
+
+  .submit-check{border-radius:var(--r-sm);}
+  .submit-check:hover{background:var(--surface-hover);}
+
+  /* --- Menu / option rows: separated rounded cards --- */
+  .menu-item{border-radius:var(--r-sm); box-shadow:var(--shadow-1);}
+  .option-row{border-radius:var(--r-sm);}
+  .menu-item + .menu-item{border-top:1px solid var(--border); margin-top:8px;}
+  .option-row + .option-row{border-top:1px solid var(--border); margin-top:8px;}
+  .menu-item:hover, .option-row:hover{background:var(--surface-hover);}
+  .menu-item.danger:hover{background:var(--ielts-red); filter:brightness(1.06);}
+
+  /* --- Drag chips: tactile hover, smooth arm --- */
+  .drag-item{
+    box-shadow:var(--shadow-1);
+    transition: background-color var(--dur) var(--ease),
+                box-shadow var(--dur) var(--ease),
+                transform var(--dur) var(--ease-out),
+                border-color var(--dur) var(--ease);
+  }
+  .drag-item:hover:not(.used){box-shadow:var(--shadow-2); transform:translateY(-1px);}
+  .drag-item.armed{transform:translateY(-1px) scale(1.02); box-shadow:var(--shadow-2), 0 0 0 2px var(--accent);}
+  .drag-item.used{box-shadow:none; transform:none;}
+  .drop-slot{transition:background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease-out);}
+  .drop-slot.awaiting{animation:wk-breathe 1.6s var(--ease) infinite;}
+  .drop-slot.filled{animation:wk-pop var(--dur-md) var(--ease-out);}
+
+  /* --- Text field focus: soft accent ring --- */
+  input.blank:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--ring);}
+
+  /* --- Custom radios & checkboxes: the on-screen IELTS controls, done right --- */
+  .mc-opts input[type=radio], .mc-opts input[type=checkbox]{
+    appearance:none; -webkit-appearance:none;
+    width:18px; height:18px; margin:0 8px 0 0; flex-shrink:0;
+    border:1.5px solid var(--muted-2); background:var(--surface);
+    position:relative; cursor:pointer; vertical-align:-4px;
+    transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .mc-opts input[type=radio]{border-radius:var(--r-pill);}
+  .mc-opts input[type=checkbox]{border-radius:var(--r-xs);}
+  .mc-opts input:hover{border-color:var(--accent);}
+  .mc-opts input[type=radio]:checked{border-color:var(--accent);}
+  .mc-opts input[type=radio]:checked::after{
+    content:""; position:absolute; inset:3px; border-radius:var(--r-pill);
+    background:var(--accent); animation:wk-pop var(--dur-md) var(--ease-out);
+  }
+  .mc-opts input[type=checkbox]:checked{border-color:var(--accent); background:var(--accent);}
+  .mc-opts input[type=checkbox]:checked::after{
+    content:""; position:absolute; left:5px; top:2px; width:4px; height:8px;
+    border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+  .mc-opts input:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring);}
+  .mc-question.multi .mc-opts input[type=checkbox]{margin:2px 0 0 0;}
+  .mc-opts label{transition:color var(--dur) var(--ease);}
+  .mc-opts label:hover{color:var(--text-strong);}
+
+  /* --- Overlays & popovers: fade / rise in --- */
+  .selection-menu{border-radius:var(--r-md); box-shadow:var(--shadow-2); overflow:hidden; animation:wk-rise var(--dur-md) var(--ease-out);}
+  .menu-overlay.open{animation:wk-fade var(--dur-md) var(--ease);}
+  .map-zoom{animation:wk-fade var(--dur-md) var(--ease);}
+  .map-zoom img{animation:wk-rise var(--dur-lg) var(--ease-out);}
+  .tab-warning{animation:wk-fade var(--dur-md) var(--ease);}
+  .tab-warning-card{animation:wk-rise var(--dur-lg) var(--ease-out);}
+
+  @keyframes wk-fade{from{opacity:0;}to{opacity:1;}}
+  @keyframes wk-rise{from{opacity:0; transform:translateY(6px) scale(.98);}to{opacity:1; transform:none;}}
+  @keyframes wk-pop{0%{transform:scale(.6); opacity:.4;}60%{transform:scale(1.06);}100%{transform:scale(1); opacity:1;}}
+  @keyframes wk-breathe{0%,100%{background:var(--awaiting-bg);}50%{background:var(--accent-sub);}}
+
+  /* The phone part-nav and the Submit label are phone-only; hidden on desktop. */
+  .submit-label{display:none;}
+  .mob-nav{display:none;}
+  .mob-arrow{
+    flex-shrink:0; width:40px; height:40px; display:inline-flex;
+    align-items:center; justify-content:center; cursor:pointer;
+    background:var(--surface); color:var(--text);
+    border:1px solid var(--border); border-radius:var(--r-sm);
+  }
+  .mob-arrow:disabled{opacity:.4; cursor:not-allowed;}
+  .mob-status{flex:1; min-width:0; line-height:1.25; overflow:hidden;}
+  .mob-status b{display:block; font-size:14px; color:var(--ielts-red);}
+  .mob-status span{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+  @media (max-width:700px){
+    .notes-panel{position:absolute;right:0;top:0;bottom:0;z-index:45;}
+    .people-row{flex-direction:column;align-items:flex-start;}
+    input.blank{width:110px;}
+    .matching-layout{flex-direction:column;}
+    .matching-map{position:static;width:100%;min-width:0;}
+    .matching-map img{max-height:none;}
+    .word-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .people-row .pname{width:100%;}
+    /* Nav arrows are hidden on mobile, so the content doesn't need to clear them. */
+    .nav-arrows{display:none;}
+    .content{padding:16px 14px 28px;}
+    /* 16px fields stop iOS from zooming the page in when one is focused. */
+    input.blank, .gate-card input{font-size:16px;}
+    input.blank.blank-letter{font-size:16px;width:52px;}
+    /* Tighter top bar so brand + audio state + tools fit one row on a phone. */
+    .topbar{padding:10px 12px;min-height:0;gap:8px;}
+    .topbar-left{gap:8px;min-width:0;}
+    .taker-id-block{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;}
+    .topbar-right{gap:12px;}
+    .ielts-logo{font-size:18px;}
+    /* Bottom action bar: current part + a clear "answered" count on the left,
+       one obvious labelled Submit button on the right — no tiny dots. */
+    .bottombar{height:auto; min-height:58px; padding:9px 12px; gap:10px;}
+    /* The desktop per-part strip is replaced by the compact prev/next nav. */
+    .part-nav-group{display:none;}
+    .mob-nav{display:flex; align-items:center; gap:8px; flex:1; min-width:0;}
+    .submit-check{
+      width:auto; height:auto; flex-shrink:0;
+      padding:12px 20px; gap:8px; border-radius:var(--r-sm);
+      background:var(--btn-bg); color:var(--btn-fg); font-size:15px; font-weight:600;
+    }
+    .submit-check .ico{width:16px;height:16px;}
+    .submit-check:hover{background:var(--btn-bg-hover);}
+    .submit-label{display:inline;}
+    /* Results screen */
+    .results-wrap{padding:18px 14px;}
+    .results-wrap h1{font-size:26px;}
+    .score-summary{gap:10px;margin:14px 0 20px;}
+    .score-box{flex:1 1 90px;min-width:0;padding:12px 8px;}
+    .score-box .num{font-size:26px;}
+    table.review-table{font-size:12px;}
+    table.review-table th, table.review-table td{padding:6px 6px;word-break:break-word;}
+    .restart-btn{width:100%;padding:13px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SCREEN 1: PASSWORD ============ -->
+  <div class="gate-screen" id="screen-password">
+    <div class="gate-card">
+      <div class="gate-brand-row">
+        {% include "listening/_brand_badge.html" %}
+        <div class="gate-logo">IELTS</div>
+      </div>
+      <div class="gate-sub">Listening Test Access</div>
+      <label for="pwd-input">Enter Password</label>
+      <input type="password" id="pwd-input" placeholder="Password" autocomplete="off">
+      <div class="gate-error" id="pwd-error"></div>
+      <button class="gate-btn" id="pwd-submit">Continue</button>
+      <div class="gate-footer">{{ test.title }}{% if test.brand_name %} — <a href="{{ test.brand_telegram_url|default:'#' }}" target="_blank" rel="noopener">{{ test.brand_name }}</a>{% endif %}</div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 2: TEST TAKER ID ============ -->
+  <div class="gate-screen hidden" id="screen-id">
+    <div class="gate-card">
+      <div class="gate-brand-row">
+        {% include "listening/_brand_badge.html" %}
+        <div class="gate-logo">IELTS</div>
+      </div>
+      <div class="gate-sub">Enter your Test Taker ID</div>
+      <label for="id-input">Test Taker ID</label>
+      <input type="text" id="id-input" placeholder="e.g. 123456789" autocomplete="off">
+      <div class="gate-error" id="id-error"></div>
+      <button class="gate-btn" id="id-submit">Start Test</button>
+      <div class="gate-footer">{{ test.title }}{% if test.brand_name %} — <a href="{{ test.brand_telegram_url|default:'#' }}" target="_blank" rel="noopener">{{ test.brand_name }}</a>{% endif %}</div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 3: TEST ============ -->
+  <div class="hidden" id="screen-test" style="height:100%;display:flex;flex-direction:column;">
+
+    <div class="topbar">
+      <div class="topbar-left">
+        {% include "listening/_brand_badge.html" %}
+        <div class="ielts-logo" style="color:#0284c7;font-size:16px;">CEFR Multi-level</div>
+        <div class="taker-id-block">
+          <div><span class="label">Test taker ID</span></div>
+          <div id="taker-id-display" style="color:var(--text);"></div>
+          <div class="audio-status" id="audio-status-line" style="display:none;">
+            <span class="dot"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a3 3 0 0 1 0 6M18.5 7a6 6 0 0 1 0 10"/></svg></span><span id="audio-status-text">Audio is Playing</span>
+          </div>
+        </div>
+        <div class="check-timer" id="check-timer" style="display:none;" role="status" aria-live="polite">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>
+          <span class="t" id="check-timer-text">2:00</span> to check your answers
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span title="Connection"><svg class="ico" viewBox="0 0 24 24"><path d="M4 15l3-2M9 12l3-2M14 9l6-4" stroke="none"/><rect x="4" y="14" width="2.5" height="5" rx="0.6" fill="currentColor" stroke="none"/><rect x="9" y="11" width="2.5" height="8" rx="0.6" fill="currentColor" stroke="none"/><rect x="14" y="8" width="2.5" height="11" rx="0.6" fill="currentColor" stroke="none"/><rect x="19" y="5" width="2.5" height="14" rx="0.6" fill="currentColor" stroke="none"/></svg></span>
+        <span title="Notifications"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.5 21a1.8 1.8 0 0 0 3 0"/></svg></span>
+        <button class="icon-btn" id="theme-toggle-btn" title="Light / dark"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="icon-btn" id="notes-toggle-btn" title="Notes"><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M4 20l1.2-4.2L15.5 5.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2L8.2 18.8 4 20z"/></svg></button>
+        <button class="icon-btn" id="hamburger-btn" title="Menu"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
+    </div>
+
+    <div class="main-wrap">
+
+      <div class="content" id="content-area">
+        <!-- Parts injected by JS -->
+      </div>
+
+      <div class="notes-panel" id="notes-panel">
+        <div class="notes-panel-title">Notes</div>
+        <div id="notes-list"></div>
+      </div>
+
+      <div class="audio-gate-overlay" id="audio-gate-overlay">
+        <div class="headphone-icon"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg></div>
+        <p>You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.</p>
+        <p><b>To continue, click Play.</b></p>
+        <button class="play-btn" id="play-audio-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg> Play</button>
+        <div class="audio-gate-error hidden" id="audio-gate-error"></div>
+      </div>
+
+      <div class="menu-overlay" id="menu-overlay">
+        <div class="menu-header">
+          <button class="back-btn" id="menu-back-btn">‹ Options</button>
+          <span id="menu-header-title" class="title-text">Options</span>
+          <button class="close-btn" id="menu-close-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="menu-body">
+          <div id="menu-root-view">
+            <div class="menu-item danger" id="menu-submit-btn" style="margin-bottom:16px;">
+              <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h13M12 6l6 6-6 6"/></svg> Go to submission page</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+            </div>
+            <div class="menu-item" id="menu-contrast-btn">
+              <span><svg class="ico lead-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg> Theme</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+            </div>
+            <div class="menu-item" id="menu-textsize-btn">
+              <span><svg class="ico lead-ico" viewBox="0 0 24 24"><path d="M3 18L8 6l5 12M4.6 14h6.8"/><path d="M15 18l3.2-7.5L21.4 18M16 15h4.4"/></svg> Text size</span><span class="chev"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+            </div>
+          </div>
+          <div id="menu-contrast-view" class="hidden">
+            <div class="option-row" data-theme="light"><span><span class="check"></span> Light</span><span class="swatch sw-light"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
+            <div class="option-row" data-theme="dark"><span><span class="check"></span> Dark</span><span class="swatch sw-dark"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span></div>
+          </div>
+          <div id="menu-textsize-view" class="hidden">
+            <div class="option-row" data-textsize="regular"><span><span class="check"></span> Regular</span></div>
+            <div class="option-row" data-textsize="large"><span><span class="check"></span> Large</span></div>
+            <div class="option-row" data-textsize="extralarge"><span><span class="check"></span> Extra large</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-arrows">
+        <button id="prev-btn" title="Previous"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button id="next-btn" title="Next"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <div class="bottombar" id="bottombar">
+      <!-- injected -->
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 4: RESULTS ============ -->
+  <div class="hidden results-wrap" id="screen-results">
+    <h1>Test Results</h1>
+    <p style="color:var(--muted);font-size:13px;">Test taker ID: <span id="results-taker-id"></span></p>
+    <div class="score-summary">
+      <div class="score-box"><div class="num" id="score-correct">0</div><div class="lbl">Correct</div></div>
+      <div class="score-box"><div class="num" id="score-total">{{ total_questions }}</div><div class="lbl">Total Questions</div></div>
+      <div class="score-box" id="band-box"><div class="num" id="score-band">0.0</div><div class="lbl">Estimated Band</div></div>
+    </div>
+    <div class="table-wrap">
+      <table class="review-table">
+        <thead><tr><th style="width:60px;">Q#</th><th>Your Answer</th><th>Correct Answer</th><th style="width:70px;">Result</th></tr></thead>
+        <tbody id="review-body"></tbody>
+      </table>
+    </div>
+    <button class="restart-btn" id="restart-btn">Restart Test</button>
+  </div>
+
+</div>
+
+<audio id="test-audio" preload="none"></audio>
+
+<!-- Shown when the student returns after leaving the test screen. Never submits. -->
+<div class="tab-warning hidden" id="tab-warning">
+  <div class="tab-warning-card">
+    <div class="tab-warning-title">You left the test screen</div>
+    <p>Leaving the test — switching apps, locking the screen, or opening another tab — is recorded and shared with your instructor. Please stay on this screen until you finish.</p>
+    <p class="tab-warning-count" id="tab-warning-count"></p>
+    <button class="gate-btn" id="tab-warning-dismiss">Continue test</button>
+  </div>
+</div>
+
+{% comment %}
+Page data lives in a JSON block, not inline in the JavaScript. Keeping Django
+tags out of the script means the script body is valid standalone JS, so an
+editor or linter can actually parse it and surface real mistakes.
+{% endcomment %}
+<script id="wk-config" type="application/json">{{ config_json|safe }}</script>
+<script>
+(() => {
+  // ---------------- CONFIG ----------------
+  const CFG = JSON.parse(document.getElementById("wk-config").textContent);
+  const REQUIRED_PASSWORD = CFG.password;
+  const TEST_SLUG = CFG.slug;
+  const TOTAL_QUESTIONS = CFG.totalQuestions;
+  const TEST_DATA = CFG.testData;
+  const AUDIO = CFG.audio;
+  // Non-null only when served inside an exam/practice session: the page then
+  // skips its own password/ID gates and POSTs answers back on finish.
+  const SESSION = CFG.session;
+
+  const answerKey = TEST_DATA.answer_key || {};
+  const testParts = (TEST_DATA.parts || []).slice().sort((a, b) => a.part_number - b.part_number);
+
+  const state = {
+    answers: {},
+    audioStarted: false,
+    notes: [],
+    highlights: [],
+    theme: "light",
+    textsize: "regular",
+    takerId: "",
+    testActive: false,
+    tabSwitches: 0
+  };
+  let currentPartIndex = 0;
+
+  // ---------------- SCREEN NAV ----------------
+  const $ = (id) => document.getElementById(id);
+  const show = (el) => el.classList.remove("hidden");
+  const hide = (el) => el.classList.add("hidden");
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // ---- Password screen ----
+  $("pwd-submit").addEventListener("click", () => {
+    const val = $("pwd-input").value.trim();
+    if (val === REQUIRED_PASSWORD) {
+      hide($("screen-password"));
+      show($("screen-id"));
+      $("id-input").focus();
+    } else {
+      $("pwd-error").textContent = "Incorrect password. Please try again.";
+    }
+  });
+  $("pwd-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("pwd-submit").click(); });
+
+  // ---- Start the test (shared by the ID screen and session auto-start) ----
+  function startTest(takerId) {
+    state.takerId = takerId;
+    $("taker-id-display").textContent = takerId;
+    $("results-taker-id").textContent = takerId;
+    hide($("screen-password"));
+    hide($("screen-id"));
+    show($("screen-test"));
+    state.testActive = true;
+
+    // Restore an attempt interrupted by a refresh/crash, so the candidate
+    // picks up where they left off rather than starting again.
+    const saved = loadProgress();
+    if (saved) {
+      state.answers = saved.answers || {};
+      state.notes = saved.notes || [];
+      state.highlights = saved.highlights || [];
+      state.tabSwitches = saved.tabSwitches || 0;
+      if (saved.audioStartedOnce) {
+        restoredAudio = {
+          trackIndex: saved.audioTrackIndex || 0,
+          time: saved.audioTime || 0
+        };
+      }
+    }
+    const startIndex = saved && saved.partIndex ? Math.min(saved.partIndex, testParts.length - 1) : 0;
+    renderPart(startIndex);
+    // Deliberately no fullscreen request here — that browser API is
+    // unreliable inside embedded/in-app browsers (e.g. Telegram's WebView)
+    // and its own transition can fire spurious focus/visibility events,
+    // which was auto-submitting the test before the student saw a question.
+  }
+  $("id-submit").addEventListener("click", () => {
+    const val = $("id-input").value.trim();
+    if (!val) {
+      $("id-error").textContent = "Please enter your Test Taker ID.";
+      return;
+    }
+    startTest(val);
+  });
+  $("id-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("id-submit").click(); });
+
+  // ---- Tab/app-switch tracking (warn, never auto-submit) ----
+  // The exam must NEVER end just because the screen locked, a call came in,
+  // or a notification pulled the app to the background. On mobile — and in
+  // Telegram's in-app WebView especially — those visibility changes fire
+  // constantly, and the old behavior (instant, irreversible auto-submit)
+  // destroyed legitimate sessions. Instead we count each time the test loses
+  // visibility while active and warn the student when they return.
+  // state.tabSwitches is what the server-backed session flow later reports to
+  // the instructor, so leaving is still visible — just not fatal.
+  let leftWhileActive = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (state.testActive) { state.tabSwitches++; leftWhileActive = true; }
+    } else if (leftWhileActive) {
+      leftWhileActive = false;
+      showTabWarning();
+    }
+  });
+  function showTabWarning() {
+    $("tab-warning-count").textContent =
+      state.tabSwitches === 1
+        ? "This is the first time you have left the test screen."
+        : `You have now left the test screen ${state.tabSwitches} times.`;
+    show($("tab-warning"));
+  }
+  $("tab-warning-dismiss").addEventListener("click", () => hide($("tab-warning")));
+
+  // ---- Audio gate ----
+  // Two shapes, from AUDIO.mode: "single" (one file for the whole test —
+  // gated once, before Part 1, then plays continuously in the background
+  // while the student navigates between parts) or "per_part" (each part
+  // has its own file — gated again the first time that part is opened,
+  // never replayed once the student has moved past it).
+  const audioEl = $("test-audio");
+  // Audio is gated exactly once — before the test's first part. After the
+  // student presses Play it runs continuously in the background and is never
+  // touched by part navigation, exactly like a real IELTS recording. A
+  // per-part test simply chains its section files into one continuous
+  // playlist (Part 1 → 2 → 3 → 4) rather than playing a single file.
+  const audioPlaylist = (AUDIO.mode === "per_part")
+    ? testParts.map((p) => (AUDIO.part_urls && AUDIO.part_urls[String(p.part_number)]) || "")
+    : [AUDIO.url || ""];
+  let audioTrackIndex = 0;
+  let audioStartedOnce = false;
+  let audioGateForIndex = null;
+
+  function openAudioGate(index) {
+    audioGateForIndex = index;
+    // Block part navigation while the gate is up (see the audio-gate-open CSS)
+    // so the student can't start answering before the recording is playing.
+    document.body.classList.add("audio-gate-open");
+    show($("audio-gate-overlay"));
+  }
+  function closeAudioGate() {
+    audioGateForIndex = null;
+    document.body.classList.remove("audio-gate-open");
+    hide($("audio-gate-overlay"));
+  }
+
+  function handleAudioForPart(index) {
+    // Once the recording is playing, moving between parts must never
+    // interrupt it or re-show the gate — so there's nothing to do.
+    if (audioStartedOnce) { closeAudioGate(); return; }
+    // First part shown: preload the track to gate on — the one the candidate
+    // was on if a reload restored their attempt, otherwise the first.
+    audioTrackIndex = restoredAudio
+      ? Math.min(restoredAudio.trackIndex, audioPlaylist.length - 1)
+      : 0;
+    audioEl.src = audioPlaylist[audioTrackIndex] || "";
+    audioEl.load();
+    openAudioGate(index);
+  }
+
+  $("play-audio-btn").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Loading…";
+
+    // Clear any previous error message
+    const errEl = $("audio-gate-error");
+    errEl.textContent = "";
+    hide(errEl);
+
+    // Resume where a reloaded attempt left off; otherwise start from the top.
+    // currentTime can only be set once metadata has loaded.
+    const resumeAt = restoredAudio ? restoredAudio.time : 0;
+    const seek = () => { try { audioEl.currentTime = resumeAt; } catch (err) { /* not seekable */ } };
+    if (audioEl.readyState >= 1) seek();
+    else audioEl.addEventListener("loadedmetadata", seek, { once: true });
+
+    const proceed = () => {
+      restoredAudio = null;
+      closeAudioGate();
+      state.audioStarted = true;
+      audioStartedOnce = true;
+      $("audio-status-line").style.display = "flex";
+      btn.disabled = false;
+      btn.textContent = "▶ Play";
+      saveProgress();
+    };
+
+    const fail = (err) => {
+      // play() rejected — audio didn't actually start. Don't hide the gate
+      // or show "Audio is Playing"; instead surface the error so the student
+      // (or admin) knows something is wrong with the audio source.
+      btn.disabled = false;
+      btn.textContent = "▶ Play";
+      errEl.textContent = "Audio failed to load. Check that the audio file URL is correct and accessible.";
+      show(errEl);
+      console.error("Audio play() rejected:", err);
+    };
+
+    const p = audioEl.play();
+    if (p && p.then) {
+      p.then(proceed).catch(fail);
+    } else {
+      // Legacy browsers that return undefined from play() — just proceed.
+      proceed();
+    }
+  });
+
+  // CEFR Multi-level: Audio plays TWICE for each recording/part!
+  const CHECK_SECONDS = 120;
+  let audioEnded = false;
+  let checkTimerId = null;
+  let repeatCount = 0;
+
+  audioEl.addEventListener("ended", () => {
+    if (audioEnded) return;
+    if (repeatCount < 1) {
+      repeatCount++;
+      $("audio-status-text").textContent = "Audio repeating — 2nd listening";
+      setTimeout(() => {
+        if (!audioEnded) {
+          audioEl.currentTime = 0;
+          const p = audioEl.play();
+          if (p && p.catch) p.catch((err) => console.error("2nd listening play failed:", err));
+        }
+      }, 1200);
+      return;
+    }
+    repeatCount = 0;
+    // Per-part tests chain straight into the next section's file
+    if (AUDIO.mode === "per_part" && audioTrackIndex < audioPlaylist.length - 1) {
+      audioTrackIndex += 1;
+      audioEl.src = audioPlaylist[audioTrackIndex] || "";
+      audioEl.load();
+      const p = audioEl.play();
+      if (p && p.catch) p.catch((err) => console.error("Auto-advance to next part failed:", err));
+      return;
+    }
+    $("audio-status-text").textContent = "Audio finished";
+    startCheckCountdown();
+  });
+
+  function startCheckCountdown() {
+    if (audioEnded || checkTimerId !== null) return;
+    let remaining = CHECK_SECONDS;
+    const banner = $("check-timer");
+    const label = $("check-timer-text");
+    if (banner) banner.style.display = "flex";
+    const tick = () => {
+      if (label) label.textContent = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+      if (remaining <= 30 && banner) banner.classList.add("urgent");
+      if (remaining <= 0) {
+        clearInterval(checkTimerId);
+        checkTimerId = null;
+        finishTest();
+        return;
+      }
+      remaining -= 1;
+    };
+    tick();
+    checkTimerId = setInterval(tick, 1000);
+  }
+  audioEl.addEventListener("pause", () => {
+    if (state.audioStarted && !audioEl.ended) $("audio-status-text").textContent = "Audio paused";
+  });
+  audioEl.addEventListener("play", () => {
+    $("audio-status-text").textContent = (repeatCount === 0)
+      ? "Audio is Playing (1st listening)"
+      : "Audio is Playing (2nd listening)";
+  });
+
+  // The recording is part of the exam: once the test is actually ended, it has
+  // to stop. Without this it kept playing over the results screen (and, in a
+  // per-part test, went right on chaining into the next section's file).
+  function stopAudio() {
+    audioEnded = true;
+    if (checkTimerId !== null) { clearInterval(checkTimerId); checkTimerId = null; }
+    if ($("check-timer")) $("check-timer").style.display = "none";
+    audioEl.pause();
+    try { audioEl.currentTime = 0; } catch (e) { /* not seekable yet — fine */ }
+    audioEl.removeAttribute("src");
+    audioEl.load();
+    $("audio-status-line").style.display = "none";
+  }
+
+  // ---------------- PROGRESS PERSISTENCE ----------------
+  // Everything the candidate has typed lived only in memory, so an accidental
+  // refresh, the back button or a browser crash wiped the whole attempt and
+  // restarted the recording from Part 1. Mirror the working state into
+  // localStorage and restore it on load — including how far into the audio
+  // they were, so a reload resumes instead of starting the test over.
+  const STORAGE_KEY = SESSION
+    ? "wk-listening-session-" + SESSION.sessionId
+    : "wk-listening-" + TEST_SLUG;
+  // Set when a reload restored an in-progress attempt; consumed by the audio
+  // gate so Play resumes at the saved position.
+  let restoredAudio = null;
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 1,
+        answers: state.answers,
+        notes: state.notes,
+        highlights: state.highlights,
+        tabSwitches: state.tabSwitches,
+        takerId: state.takerId,
+        partIndex: currentPartIndex,
+        audioTrackIndex: audioTrackIndex,
+        audioTime: (audioEl && isFinite(audioEl.currentTime)) ? audioEl.currentTime : 0,
+        audioStartedOnce: audioStartedOnce,
+        savedAt: Date.now()
+      }));
+    } catch (e) {
+      // Private mode or quota exceeded — the test still works from memory.
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      return (saved && saved.v === 1) ? saved : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nothing to do */ }
+  }
+
+  // Catches what the per-change hooks don't: audio position, notes, highlights.
+  setInterval(saveProgress, 5000);
+  window.addEventListener("pagehide", saveProgress);
+
+
+  // ---- Copy / paste / context-menu lockout ----
+  // Reading passages must not be copied out, and answers must be typed rather
+  // than pasted in. Selection itself stays enabled — highlighting depends on
+  // it. This is a deterrent for a supervised room, not real DRM: anyone with
+  // devtools can still read the DOM.
+  ["copy", "cut", "paste"].forEach((evt) => {
+    document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
+  });
+  // Dragging can't be blocked outright: it is how matching questions are
+  // answered. Only a drag that would carry selected text out of the page is
+  // cancelled — a drag starting on a pool item is left alone.
+  document.addEventListener("dragstart", (e) => {
+    const el = e.target instanceof Element ? e.target : e.target.parentElement;
+    if (!el || !el.closest(".drag-item")) e.preventDefault();
+  }, true);
+  document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+
+  // ---- Reference-image zoom ----
+  // Maps and diagrams carry small printed labels that a candidate has to read
+  // to answer. Clicking one opens it full-screen; anything dismisses it.
+  document.addEventListener("click", (e) => {
+    const img = e.target.closest && e.target.closest("img.zoomable");
+    if (!img) return;
+    const overlay = document.createElement("div");
+    overlay.className = "map-zoom";
+    const big = document.createElement("img");
+    big.src = img.src;
+    big.alt = img.alt;
+    const hint = document.createElement("div");
+    hint.className = "zoom-hint";
+    hint.textContent = "Click anywhere to close";
+    overlay.append(big, hint);
+    overlay.addEventListener("click", () => overlay.remove());
+    document.body.appendChild(overlay);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".map-zoom").forEach((o) => o.remove());
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+    }
+  });
+
+  // ---------------- QUESTION-NUMBER HELPERS ----------------
+  // A blank token in a "note" row looks like two braces around a digit,
+  // e.g. the second word of "Cost: $ " + a token for question 2.
+  const BLANK_TOKEN_RE = /\{\{\s*(\d+)\s*\}\}/g;
+
+  function blockQuestionNumbers(block) {
+    if (block.type === "note") {
+      const nums = [];
+      (block.rows || []).forEach((row) => {
+        let m;
+        BLANK_TOKEN_RE.lastIndex = 0;
+        while ((m = BLANK_TOKEN_RE.exec(row))) nums.push(parseInt(m[1], 10));
+      });
+      return nums;
+    }
+    if (block.type === "table") {
+      const nums = [];
+      (block.rows || []).forEach((row) => {
+        (row || []).forEach((cell) => {
+          let m;
+          BLANK_TOKEN_RE.lastIndex = 0;
+          while ((m = BLANK_TOKEN_RE.exec(String(cell)))) nums.push(parseInt(m[1], 10));
+        });
+      });
+      return nums;
+    }
+    if (block.type === "mcq") return (block.questions || []).map((q) => q.num);
+    if (block.type === "multi_mcq") return (block.nums || []).filter((n) => typeof n === "number");
+    if (block.type === "matching") return (block.slots || []).map((s) => s.num);
+    return [];
+  }
+
+  const partQuestionRanges = {};
+  testParts.forEach((part) => {
+    const nums = part.blocks.flatMap(blockQuestionNumbers);
+    partQuestionRanges[part.part_number] = [Math.min(...nums), Math.max(...nums)];
+  });
+
+  // The question numbers this test actually contains. A full test is 1..40,
+  // but a single-part practice drill might only be questions 27..33. Scoring
+  // and the results screen key off this set — not a hardcoded 1..40 — so
+  // partial tests score correctly instead of marking the absent questions wrong.
+  const allQuestionNums = [...new Set(
+    testParts.flatMap((p) => p.blocks.flatMap(blockQuestionNumbers))
+  )].sort((a, b) => a - b);
+  const isFullLength = allQuestionNums.length === TOTAL_QUESTIONS;
+
+  // ---- Choose TWO/THREE (multi_mcq) grouping ----
+  // A choose-N question awards one mark per number but is answered as a single
+  // set of letters, so it is scored by set membership — order never matters.
+  const MULTI_GROUPS = [];
+  const MULTI_NUM_TO_GROUP = {};
+  (TEST_DATA.parts || TEST_DATA.sections || []).forEach((c) => {
+    (c.blocks || []).forEach((b) => {
+      if (b.type !== "multi_mcq") return;
+      const nums = (b.nums || []).filter((n) => typeof n === "number");
+      if (!nums.length) return;
+      MULTI_GROUPS.push(nums);
+      nums.forEach((n) => { MULTI_NUM_TO_GROUP[n] = nums; });
+    });
+  });
+
+  // Where a question is answered by picking rather than typing, the page holds
+  // the letter clicked or the pool item dragged, while the paper's key may
+  // print the other form — "TRUE" for option A, or "B" for a pool word. Both
+  // sides reduce to the option's letter before being compared, mirroring
+  // exams/services/scoring.py, or a whole question type reads as wrong for
+  // every candidate. ANSWER_OPTIONS maps a question to the list it picks from.
+  const ANSWER_OPTIONS = {};
+  (TEST_DATA.parts || TEST_DATA.sections || []).forEach((c) => {
+    (c.blocks || []).forEach((b) => {
+      if (b.type === "mcq") {
+        (b.questions || []).forEach((q) => {
+          if (q.num !== undefined && (q.options || []).length) ANSWER_OPTIONS[q.num] = q.options;
+        });
+        return;
+      }
+      const opts = b.type === "multi_mcq" ? (b.options || []) : (b.pool || []);
+      if (!opts.length) return;
+      blockQuestionNumbers(b).forEach((n) => { ANSWER_OPTIONS[n] = opts; });
+    });
+  });
+
+  function canonicalChoice(value, options) {
+    const text = normalize(value);
+    if (!text) return "";
+    if (text.length === 1 && /[a-z]/.test(text)) {
+      const index = text.charCodeAt(0) - 97;
+      if (index >= 0 && index < options.length) return text;
+    }
+    for (let i = 0; i < options.length; i++) {
+      if (normalize(options[i]) === text) return String.fromCharCode(97 + i);
+    }
+    return text;
+  }
+
+  function answerMatches(given, correct, options) {
+    if (options && options.length) {
+      const chosen = canonicalChoice(given, options);
+      if (!chosen) return false;
+      const wanted = Array.isArray(correct) ? correct : [correct];
+      return wanted.some((c) => canonicalChoice(c, options) === chosen);
+    }
+    return isCorrect(given, correct);
+  }
+
+  // For the review table: a bare "a" next to a key that reads "True" looks
+  // like a mismatch even on a question that was marked correct. Show the
+  // option itself on both sides.
+  function describeAnswer(q, value) {
+    if (value === undefined || value === null || String(value).trim() === "") return "";
+    if (Array.isArray(value)) return value.map((v) => describeAnswer(q, v)).join(" / ");
+    const options = ANSWER_OPTIONS[q] || [];
+    if (options.length) {
+      const letter = canonicalChoice(value, options);
+      const index = letter.length === 1 ? letter.charCodeAt(0) - 97 : -1;
+      if (index >= 0 && index < options.length) {
+        const option = options[index];
+        // A pool of real letters would otherwise read "A. A".
+        if (normalize(option) === letter) return String(option);
+        return letter.toUpperCase() + ". " + option;
+      }
+    }
+    return String(value);
+  }
+
+  function choiceSet(values, options) {
+    const out = new Set();
+    values.forEach((v) => { const c = canonicalChoice(v, options || []); if (c) out.add(c); });
+    return out;
+  }
+  const groupOptions = (nums) => ANSWER_OPTIONS[nums[0]] || [];
+  const groupSelected = (nums) => choiceSet(nums.map((n) => state.answers[n]), groupOptions(nums));
+  const groupCorrect = (nums) => choiceSet(nums.map((n) => answerKey[n]), groupOptions(nums));
+  function groupMarks(nums, inScope) {
+    const want = groupCorrect(nums);
+    let hit = 0;
+    groupSelected(nums).forEach((l) => { if (want.has(l)) hit += 1; });
+    return Math.min(hit, inScope.length);
+  }
+
+  // ---------------- GENERIC RENDERERS (note / mcq / matching) ----------------
+  // The extractor marks the paper's own emphasis with Markdown (**bold**,
+  // *italic*) so the rendered test matches the printed page. Escaping happens
+  // first and the tags are added afterwards, so nothing in the PDF text can
+  // inject markup.
+  function inlineFmt(value) {
+    return escapeHtml(value)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+  }
+
+  function inputBlank(qnum) {
+    const val = state.answers[qnum] || "";
+    return `<input class="blank" data-q="${qnum}" value="${escapeHtml(val)}" placeholder="${qnum}">`;
+  }
+
+  // A blank that takes the option's letter (A, B, C…). Any case is accepted —
+  // scoring reduces it to the letter — and the full word works too. This is how
+  // matching / classification / word-list questions are answered now: by typing
+  // the letter, not dragging, so text can always be highlighted freely.
+  function letterBlank(qnum) {
+    const val = state.answers[qnum] || "";
+    return `<input class="blank blank-letter" data-q="${qnum}" value="${escapeHtml(val)}"` +
+      ` placeholder="${qnum}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="18">`;
+  }
+
+  // The paper's lettered option box, shown as a reference list. The candidate
+  // reads the letter and types it into the matching blank.
+  function optionLegendHTML(items, heading, column) {
+    const rows = items.map((item, idx) => {
+      const letter = String.fromCharCode(65 + idx);
+      const text = String(item === null || item === undefined ? "" : item);
+      // A pool of bare letters (map labels A–H) would otherwise read "A  A".
+      const same = text.trim().toUpperCase() === letter;
+      return `<div class="wb-option"><span class="wb-letter">${letter}</span>` +
+        (same ? "" : `<span class="wb-text">${inlineFmt(text)}</span>`) + `</div>`;
+    }).join("");
+    return `<div class="word-bank${column ? " column" : ""}"><div class="word-bank-title">${heading}</div>` +
+      `<div class="word-bank-grid">${rows}</div></div>`;
+  }
+
+  // "Write the letter (A–I) of the correct word in each blank."
+  function poolHeading(pool) {
+    const last = String.fromCharCode(64 + pool.length);
+    return `Write the letter (A–${last}) of the correct word in each blank.`;
+  }
+
+  // `pooled` blocks pick from a lettered option list, so their blanks take the
+  // option's letter (typed); plain blanks take free text.
+  function renderRowWithBlanks(row, pooled) {
+    return row.split(/(\{\{\s*\d+\s*\}\})/g).map((segment) => {
+      const m = segment.match(/^\{\{\s*(\d+)\s*\}\}$/);
+      if (!m) return inlineFmt(segment);
+      const qnum = parseInt(m[1], 10);
+      return pooled ? letterBlank(qnum) : inputBlank(qnum);
+    }).join("");
+  }
+
+  function renderTableBlock(block, poolId) {
+    const pool = block.pool || [];
+    let html = "";
+    if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
+    const headers = block.headers || [];
+    // A table scrolls inside its own container rather than widening the page,
+    // so a wide timetable can't push the whole paper sideways.
+    html += `<div class="table-wrap"><table class="q-table">`;
+    if (headers.length) {
+      html += `<thead><tr>` +
+        headers.map((h) => `<th>${inlineFmt(h)}</th>`).join("") +
+        `</tr></thead>`;
+    }
+    html += `<tbody>`;
+    (block.rows || []).forEach((row) => {
+      html += `<tr>` + (row || []).map((cell, i) => {
+        const content = renderRowWithBlanks(String(cell === null || cell === undefined ? "" : cell), pool.length > 0);
+        // With headers present the first column is the row's stub label.
+        const isStub = headers.length > 0 && i === 0;
+        return isStub ? `<th scope="row">${content}</th>` : `<td>${content}</td>`;
+      }).join("") + `</tr>`;
+    });
+    html += `</tbody></table></div>`;
+    if (pool.length) html += optionLegendHTML(pool, poolHeading(pool));
+    return html;
+  }
+
+  function renderNoteBlock(block, poolId) {
+    const pool = block.pool || [];
+    let html = "";
+    if (block.title) html += `<div class="section-title">${inlineFmt(block.title)}</div>`;
+    html += `<div class="notes-block">`;
+    // Rows the paper bulleted come through prefixed with "- ". Consecutive
+    // bulleted rows collapse into one real <ul> so they indent and align like
+    // the printed list instead of reading as loose lines.
+    let inList = false;
+    (block.rows || []).forEach((row) => {
+      const text = String(row === null || row === undefined ? "" : row);
+      const bullet = text.match(/^\s*[-•*]\s+(.*)$/);
+      if (bullet) {
+        if (!inList) { html += `<ul class="notes-bullets">`; inList = true; }
+        html += `<li>${renderRowWithBlanks(bullet[1], pool.length > 0)}</li>`;
+        return;
+      }
+      if (inList) { html += `</ul>`; inList = false; }
+      html += `<div class="notes-row"><span>${renderRowWithBlanks(text, pool.length > 0)}</span></div>`;
+    });
+    if (inList) html += `</ul>`;
+    html += `</div>`;
+    if (pool.length) html += optionLegendHTML(pool, poolHeading(pool));
+    return html;
+  }
+
+  function mcQuestion(qnum, text, options) {
+    const selected = state.answers[qnum];
+    const optsHtml = options.map((opt, i) => {
+      const val = String.fromCharCode(97 + i);
+      return `<label><input type="radio" name="q${qnum}" value="${val}" ${selected === val ? "checked" : ""}> ${inlineFmt(opt)}</label>`;
+    }).join("");
+    return `<div class="mc-question"><span class="qnum">${qnum}</span> ${inlineFmt(text)}<div class="mc-opts">${optsHtml}</div></div>`;
+  }
+
+  function renderMultiMcqBlock(block) {
+    const nums = (block.nums || []).filter((n) => typeof n === "number");
+    const limit = nums.length;
+    const chosen = groupSelected(nums);
+    const word = limit === 2 ? "TWO" : limit === 3 ? "THREE" : String(limit);
+    let html = "";
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
+    const label = nums.length ? `${nums[0]}\u2013${nums[nums.length - 1]}` : "";
+    html += `<div class="mc-question multi" data-mmnums="${nums.join(",")}">`;
+    html += `<span class="qnum">${label}</span> ${inlineFmt(block.text || "")}`;
+    html += `<div class="mc-choose">Choose <b>${word}</b> answers.</div>`;
+    html += `<div class="mc-opts">`;
+    (block.options || []).forEach((opt, i) => {
+      const letter = String.fromCharCode(97 + i);
+      html += `<label><input type="checkbox" value="${letter}" ${chosen.has(letter) ? "checked" : ""}> ${inlineFmt(opt)}</label>`;
+    });
+    html += `</div></div>`;
+    return html;
+  }
+
+  function renderMcqBlock(block) {
+    let html = "";
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
+    (block.questions || []).forEach((q) => { html += mcQuestion(q.num, q.text, q.options || []); });
+    return html;
+  }
+
+  function dragPoolHTML(poolId, items, big, compact) {
+    return `<div class="drag-pool ${big ? "wide" : ""} ${compact ? "compact" : ""}" id="${poolId}">` + items.map((it, idx) =>
+      `<div class="drag-item ${big ? "big" : ""}" draggable="true" data-value="${escapeHtml(it)}" data-poolid="${poolId}-${idx}">${escapeHtml(it)}</div>`
+    ).join("") + `</div>`;
+  }
+
+  function dropSlotHTML(qnum, big, inline) {
+    const val = state.answers[qnum] || "";
+    const cls = ["drop-slot"];
+    if (big) cls.push("big");
+    if (inline) cls.push("inline");
+    if (val) cls.push("filled");
+    // An inline slot sitting in prose shows its question number until filled,
+    // the way a printed blank is numbered.
+    const ph = inline ? ` data-ph="${qnum}"` : "";
+    return `<span class="${cls.join(" ")}" data-slot="${qnum}"${ph}>${escapeHtml(val)}</span>`;
+  }
+
+  // The paper's lettered option box, printed under the notes it belongs to.
+  // The letters are what the answer sheet uses, so they are shown, but the
+  // candidate drags the word itself into the blank.
+  function wordBankHTML(poolId, items) {
+    return `<div class="word-bank">` +
+      `<div class="word-bank-title">Drag a word into each blank</div>` +
+      `<div class="word-bank-grid" id="${poolId}">` +
+      items.map((item, idx) =>
+        `<div class="drag-item" draggable="true" data-value="${escapeHtml(item)}" data-poolid="${poolId}-${idx}">` +
+        `<span class="wb-letter">${String.fromCharCode(65 + idx)}</span>${escapeHtml(item)}</div>`
+      ).join("") +
+      `</div></div>`;
+  }
+
+  // A map or diagram can be attached to any block by question range, not just
+  // a matching one. Matching lays the image out beside its own options; every
+  // other block prints it under the questions it belongs to.
+  function blockImageHTML(block) {
+    return `<div class="map-ref-wrap"><img class="zoomable" src="${escapeHtml(block.image_url)}"` +
+      ` alt="Map for these questions"><div class="map-caption">Click to enlarge</div></div>`;
+  }
+
+  function renderMatchingBlock(block, poolId) {
+    const pool = block.pool || [];
+    const avgLen = pool.reduce((sum, item) => sum + item.length, 0) / (pool.length || 1);
+    const big = avgLen > 12;
+    // A pool of bare letters (A, B, C…) doesn't need a full-width box each —
+    // stacked, ten of them push the map right off the screen.
+    const compact = avgLen <= 3;
+    let html = "";
+    if (block.title) html += `<div class="q-title" style="margin:6px 0 14px;">${inlineFmt(block.title)}</div>`;
+    // The map has to be readable at the same time as the questions it labels,
+    // so it sits alongside them and stays put while the list scrolls. Putting
+    // it underneath meant scrolling up and down for every single answer.
+    html += `<div class="matching-layout">`;
+    html += `<div class="matching-side">`;
+    html += `<div class="people-list">`;
+    (block.slots || []).forEach((slot) => {
+      html += `<div class="people-row ${big ? "big-row" : ""}"><span class="pname">${slot.num}. ${escapeHtml(slot.label)}</span>${letterBlank(slot.num)}</div>`;
+    });
+    html += `</div><div style="min-width:0;">`;
+    html += optionLegendHTML(pool, "Write the correct letter in each box.", true);
+    html += `</div></div>`;
+    if (block.image_url) {
+      html += `<div class="matching-map"><img class="zoomable" src="${escapeHtml(block.image_url)}" alt="Map for these questions"><div class="map-caption">Click to enlarge</div></div>`;
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function blockInstructionsHTML(block) {
+    const nums = blockQuestionNumbers(block).slice().sort((a, b) => a - b);
+    const label = nums.length > 1 ? `Questions ${nums[0]}–${nums[nums.length - 1]}` : `Question ${nums[0]}`;
+    return `<div class="q-instructions"><span class="q-title">${label}</span><br>${inlineFmt(block.instructions)}</div>`;
+  }
+
+  function partBanner(part) {
+    const nums = part.blocks.flatMap(blockQuestionNumbers);
+    const lo = Math.min(...nums), hi = Math.max(...nums);
+    const instr = part.instructions || `Listen and answer questions ${lo}–${hi}.`;
+    return `<div class="part-banner"><b>Part ${part.part_number}</b><div class="instr">${escapeHtml(instr)}</div></div>`;
+  }
+
+  function renderPartContent(part) {
+    let html = partBanner(part);
+    let prevInstructions = "";
+    part.blocks.forEach((block, idx) => {
+      const instr = block.instructions || "";
+      if (instr && instr !== prevInstructions) {
+        html += blockInstructionsHTML(block);
+        prevInstructions = instr;
+      }
+      const poolId = `pool-p${part.part_number}-b${idx}`;
+      if (block.type === "note") html += renderNoteBlock(block, poolId);
+      else if (block.type === "table") html += renderTableBlock(block, poolId);
+      else if (block.type === "mcq") html += renderMcqBlock(block);
+      else if (block.type === "multi_mcq") html += renderMultiMcqBlock(block);
+      else if (block.type === "matching") html += renderMatchingBlock(block, `pool-p${part.part_number}-b${idx}`);
+      if (block.type !== "matching" && block.image_url) html += blockImageHTML(block);
+    });
+    return html;
+  }
+
+  // ---------------- PART NAVIGATION ----------------
+  function renderPart(index) {
+    currentPartIndex = index;
+    const part = testParts[index];
+    $("content-area").innerHTML = renderPartContent(part);
+    attachContentListeners();
+    renderBottomBar();
+    reapplyHighlights(index);
+    $("content-area").scrollTop = 0;
+    $("prev-btn").disabled = (index === 0);
+    $("next-btn").disabled = (index === testParts.length - 1);
+    handleAudioForPart(index);
+  }
+
+  function attachContentListeners() {
+    document.querySelectorAll("#content-area input.blank").forEach((inp) => {
+      inp.addEventListener("input", (e) => {
+        state.answers[e.target.dataset.q] = e.target.value;
+        renderBottomBar();
+      });
+    });
+    document.querySelectorAll("#content-area input[type=radio]").forEach((r) => {
+      r.addEventListener("change", (e) => {
+        state.answers[e.target.name.replace("q", "")] = e.target.value;
+        renderBottomBar();
+      });
+    });
+    // Choose TWO/THREE: one widget writes the selected letters (sorted) across
+    // the group's numbers, and blocks selecting more than allowed.
+    document.querySelectorAll("#content-area .mc-question.multi").forEach((wrap) => {
+      const nums = (wrap.dataset.mmnums || "").split(",").filter(Boolean).map(Number);
+      wrap.querySelectorAll('input[type=checkbox]').forEach((cb) => {
+        cb.addEventListener("change", (e) => {
+          let checked = [...wrap.querySelectorAll("input[type=checkbox]")].filter((b) => b.checked);
+          if (checked.length > nums.length) {
+            e.target.checked = false;
+            checked = checked.filter((b) => b !== e.target);
+          }
+          const letters = checked.map((b) => b.value).sort();
+          nums.forEach((n, i) => { state.answers[n] = letters[i] || ""; });
+          renderBottomBar();
+        });
+      });
+    });
+    // --- Matching: drag-and-drop (desktop) + tap-to-place (touch) ---
+    // Touch devices don't fire HTML5 drag events at all, so matching (map
+    // labelling, opinion/heading matching) was impossible on phones. Tapping a
+    // pool item selects it, then tapping a slot places it. Both paths share
+    // placeAnswer()/refreshUsedItems() so desktop and mobile stay consistent.
+    let selectedItem = null;
+    function clearSelection() {
+      if (selectedItem) selectedItem.classList.remove("selected");
+      selectedItem = null;
+      document.querySelectorAll("#content-area .drop-slot.awaiting").forEach((s) => s.classList.remove("awaiting"));
+    }
+    // Recompute which pool items are "used" from the slots that are actually
+    // filled right now. (The old code cleared .used from every item whenever
+    // any single slot was cleared, wrongly re-enabling items still in use.)
+    function refreshUsedItems() {
+      const placed = new Set();
+      document.querySelectorAll("#content-area .drop-slot.filled").forEach((s) => placed.add(s.textContent));
+      document.querySelectorAll("#content-area .drag-item").forEach((it) => {
+        it.classList.toggle("used", placed.has(it.dataset.value));
+      });
+    }
+    function placeAnswer(slot, value) {
+      state.answers[slot.dataset.slot] = value;
+      slot.textContent = value;
+      slot.classList.add("filled");
+      refreshUsedItems();
+      renderBottomBar();
+    }
+    function clearSlot(slot) {
+      delete state.answers[slot.dataset.slot];
+      slot.textContent = "";
+      slot.classList.remove("filled");
+      refreshUsedItems();
+      renderBottomBar();
+    }
+
+    // A draggable chip and text-selection fight over the same press-and-drag.
+    // Split them by intent: a quick press-and-drag selects the chip's text (so
+    // it can be highlighted); holding ~180ms first arms the chip, after which
+    // dragging moves it. Touch is unaffected — it uses tap-to-place below.
+    document.querySelectorAll("#content-area .drag-item").forEach((item) => {
+      item.draggable = false;
+      let holdTimer = null, startX = 0, startY = 0;
+      function disarm() {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        item.draggable = false;
+        item.classList.remove("armed");
+      }
+      item.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || item.classList.contains("used")) return;
+        startX = e.clientX; startY = e.clientY;
+        holdTimer = setTimeout(() => {
+          holdTimer = null; item.draggable = true; item.classList.add("armed");
+        }, 180);
+      });
+      item.addEventListener("pointermove", (e) => {
+        // Moved before the hold elapsed → the candidate is selecting text, not
+        // dragging. Cancel the arm and let the browser make the selection.
+        if (holdTimer && (Math.abs(e.clientX - startX) > 4 || Math.abs(e.clientY - startY) > 4)) {
+          clearTimeout(holdTimer); holdTimer = null;
+        }
+      });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => item.addEventListener(ev, disarm));
+      item.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/plain", JSON.stringify({ value: item.dataset.value, poolid: item.dataset.poolid }));
+      });
+      item.addEventListener("dragend", disarm);
+      item.addEventListener("click", () => {
+        // Ignore the click that ends a text selection — that was a highlight.
+        if (window.getSelection && String(window.getSelection()).trim().length) return;
+        if (selectedItem === item) { clearSelection(); return; }
+        clearSelection();
+        selectedItem = item;
+        item.classList.add("selected");
+        document.querySelectorAll("#content-area .drop-slot:not(.filled)").forEach((s) => s.classList.add("awaiting"));
+      });
+    });
+    document.querySelectorAll("#content-area .drop-slot").forEach((slot) => {
+      slot.addEventListener("dragover", (e) => e.preventDefault());
+      slot.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const data = JSON.parse(e.dataTransfer.getData("text/plain"));
+        placeAnswer(slot, data.value);
+        clearSelection();
+      });
+      slot.addEventListener("click", () => {
+        if (selectedItem) {
+          placeAnswer(slot, selectedItem.dataset.value);
+          clearSelection();
+        } else if (state.answers[slot.dataset.slot]) {
+          clearSlot(slot);
+        }
+      });
+    });
+    $("content-area").addEventListener("mouseup", handleTextSelection);
+  }
+
+  // ---------------- SELECTION / NOTE / HIGHLIGHT ----------------
+  // content-area's innerHTML gets fully replaced every time renderPart()
+  // runs (switching parts, going back to one already visited), which wipes
+  // out any <mark> elements a highlight created. A highlight is therefore
+  // stored as a character span into the part's *flat* text — every text node
+  // concatenated — and re-wrapped from those offsets each time the part is
+  // shown. Wrapping text in a <mark> never changes the text itself, so the
+  // offsets stay valid however many highlights are added.
+  //
+  // Storing a span rather than a DOM range also fixes two things the old
+  // Range.surroundContents() approach got wrong: a selection crossing an
+  // element boundary (a <strong>, or two rows) threw and silently
+  // highlighted nothing, and a selection ending mid-word split the word in
+  // two. Selections now snap out to whole words, like the real test.
+  let activeSelectionMenu = null;
+  function removeSelectionMenu() {
+    if (activeSelectionMenu) { activeSelectionMenu.remove(); activeSelectionMenu = null; }
+  }
+
+  function hlTextNodes() {
+    const walker = document.createTreeWalker($("content-area"), NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue.length) nodes.push(node);
+    }
+    return nodes;
+  }
+
+  function hlFlatText() {
+    return hlTextNodes().map((n) => n.nodeValue).join("");
+  }
+
+  // A selection boundary can land on an element (selecting whole rows), not
+  // just inside a text node. Resolve it to a concrete text-node position.
+  function hlTextPosition(container, offset) {
+    if (container.nodeType === Node.TEXT_NODE) return { node: container, offset };
+    const nodes = hlTextNodes();
+    const child = container.childNodes[offset];
+    if (!child) {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        if (container.contains(nodes[i])) {
+          return { node: nodes[i], offset: nodes[i].nodeValue.length };
+        }
+      }
+      return null;
+    }
+    for (const node of nodes) {
+      if (node === child || child.contains(node)) return { node, offset: 0 };
+    }
+    return null;
+  }
+
+  function hlFlatOffset(container, offset) {
+    const pos = hlTextPosition(container, offset);
+    if (!pos) return null;
+    let total = 0;
+    for (const node of hlTextNodes()) {
+      if (node === pos.node) return total + pos.offset;
+      total += node.nodeValue.length;
+    }
+    return null;
+  }
+
+  // Anything that can be part of a word. A drag that stops halfway through
+  // one grows outwards to cover the whole word.
+  const HL_WORD_CHAR = /[\p{L}\p{N}'’-]/u;
+  function hlSnapToWords(flat, start, end) {
+    // Drop the whitespace/punctuation a drag overshot on either edge first, so
+    // selecting one word can't leave a highlighted gap or clip the next word.
+    while (start < end && !HL_WORD_CHAR.test(flat[start])) start++;
+    while (end > start && !HL_WORD_CHAR.test(flat[end - 1])) end--;
+    // Then grow each edge outwards to cover a word only partially caught.
+    while (start > 0 && HL_WORD_CHAR.test(flat[start - 1])) start--;
+    while (end < flat.length && HL_WORD_CHAR.test(flat[end])) end++;
+    return [start, end];
+  }
+
+  // A highlight stays inside the block it began in — the paragraph, matching
+  // row, list item or table cell — so dragging a little past the end of a line
+  // can't spill the highlight onto the next line's first word or question
+  // number. Inline spans (bold, the "18." label) aren't boundaries, so
+  // highlighting across bold within one line still works.
+  function hlBlockOf(node) {
+    let el = node && node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    const root = $("content-area");
+    while (el && el !== root) {
+      const disp = getComputedStyle(el).display;
+      if (disp && !disp.startsWith("inline")) return el;
+      el = el.parentElement;
+    }
+    return root;
+  }
+  function hlBlockRange(block) {
+    let pos = 0, start = -1, end = -1;
+    for (const node of hlTextNodes()) {
+      const len = node.nodeValue.length;
+      if (block.contains(node)) { if (start < 0) start = pos; end = pos + len; }
+      pos += len;
+    }
+    return [start, end];
+  }
+
+  // Every text node the span touches, with the slice of it that is covered.
+  function hlSlices(start, end) {
+    const slices = [];
+    let pos = 0;
+    for (const node of hlTextNodes()) {
+      const len = node.nodeValue.length;
+      const from = Math.max(start, pos);
+      const to = Math.min(end, pos + len);
+      if (from < to) slices.push({ node, from: from - pos, to: to - pos });
+      pos += len;
+      if (pos >= end) break;
+    }
+    return slices;
+  }
+
+  // Wrap each covered text node separately, so a span crossing <strong> or a
+  // row break highlights the whole thing instead of failing.
+  function hlWrap(start, end, colour) {
+    if (!(end > start)) return;
+    hlSlices(start, end).forEach((slice) => {
+      let node = slice.node;
+      if (slice.to < node.nodeValue.length) node.splitText(slice.to);
+      if (slice.from > 0) node = node.splitText(slice.from);
+      const mark = document.createElement("mark");
+      mark.className = "hl";
+      mark.dataset.c = colour || "yellow";
+      node.parentNode.insertBefore(mark, node);
+      mark.appendChild(node);
+    });
+  }
+
+  function hlUnwrap(start, end) {
+    const marks = new Set();
+    hlSlices(start, end).forEach((slice) => {
+      const parent = slice.node.parentElement;
+      const mark = parent && parent.closest("mark.hl");
+      if (mark) marks.add(mark);
+    });
+    marks.forEach((mark) => mark.replaceWith(...mark.childNodes));
+    if (marks.size) $("content-area").normalize();
+  }
+
+  const HL_COLOURS = ["yellow", "green", "blue", "pink"];
+
+  function reapplyHighlights(partIndex) {
+    state.highlights
+      .filter((h) => h.partIndex === partIndex)
+      .forEach((h) => {
+        // Highlights saved by an older build recorded "the Nth occurrence of
+        // this text" — resolve those to a span once, then treat them alike.
+        if (typeof h.start !== "number" && h.text) {
+          const flat = hlFlatText();
+          let idx = -1;
+          for (let i = 0; i <= (h.occurrence || 0); i++) {
+            idx = flat.indexOf(h.text, idx + 1);
+            if (idx < 0) return;
+          }
+          h.start = idx;
+          h.end = idx + h.text.length;
+        }
+        hlWrap(h.start, h.end, h.colour);
+      });
+  }
+
+  function handleTextSelection() {
+    removeSelectionMenu();
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.toString().trim().length === 0) return;
+    if (!$("content-area").contains(sel.anchorNode)) return;
+
+    const range = sel.getRangeAt(0);
+    // Resolve the selection to a character span now, while the DOM still
+    // matches what the candidate dragged over, and grow it to whole words.
+    const flat = hlFlatText();
+    let from = hlFlatOffset(range.startContainer, range.startOffset);
+    let to = hlFlatOffset(range.endContainer, range.endOffset);
+    if (from === null || to === null) return;
+    if (from > to) { const swap = from; from = to; to = swap; }
+    [from, to] = hlSnapToWords(flat, from, to);
+    // Keep the highlight inside the block the selection started in.
+    const [bStart, bEnd] = hlBlockRange(hlBlockOf(range.startContainer));
+    if (bStart >= 0) { from = Math.max(from, bStart); to = Math.min(to, bEnd); }
+    while (to > from && !HL_WORD_CHAR.test(flat[to - 1])) to--;
+    if (!(to > from)) return;
+    const selectedText = flat.slice(from, to);
+
+    const rect = range.getBoundingClientRect();
+    const menu = document.createElement("div");
+    menu.className = "selection-menu";
+    menu.style.left = (rect.left + window.scrollX) + "px";
+    menu.style.top = (rect.bottom + window.scrollY + 4) + "px";
+    menu.innerHTML =
+      `<span class="swatches">` +
+      HL_COLOURS.map((c) => `<button class="swatch" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+      `</span>` +
+      `<button data-action="unhighlight"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Clear</span></button>` +
+      `<button data-action="note"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M4 20l1.2-4.2L15.5 5.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2L8.2 18.8 4 20z"/></svg><span>Note</span></button>`;
+    document.body.appendChild(menu);
+    activeSelectionMenu = menu;
+
+    // Dropping every overlapping highlight before adding the new one keeps
+    // colours from stacking: re-highlighting a span simply recolours it.
+    function dropOverlapping() {
+      hlUnwrap(from, to);
+      state.highlights = state.highlights.filter(
+        (h) => h.partIndex !== currentPartIndex || h.end <= from || h.start >= to
+      );
+    }
+
+    menu.querySelectorAll(".swatch").forEach((swatch) => {
+      swatch.addEventListener("click", () => {
+        dropOverlapping();
+        hlWrap(from, to, swatch.dataset.c);
+        state.highlights.push({
+          partIndex: currentPartIndex, start: from, end: to,
+          text: selectedText, colour: swatch.dataset.c,
+        });
+        saveProgress();
+        window.getSelection().removeAllRanges();
+        removeSelectionMenu();
+      });
+    });
+    menu.querySelector('[data-action="unhighlight"]').addEventListener("click", () => {
+      dropOverlapping();
+      saveProgress();
+      window.getSelection().removeAllRanges();
+      removeSelectionMenu();
+    });
+    menu.querySelector('[data-action="note"]').addEventListener("click", () => {
+      state.notes.push(selectedText);
+      saveProgress();
+      renderNotesPanel();
+      show($("notes-panel"));
+      removeSelectionMenu();
+    });
+  }
+  document.addEventListener("mousedown", (e) => {
+    if (activeSelectionMenu && !activeSelectionMenu.contains(e.target)) removeSelectionMenu();
+  });
+
+  function renderNotesPanel() {
+    const list = $("notes-list");
+    if (state.notes.length === 0) {
+      list.innerHTML = `<div class="notes-panel-empty">Your private notes will show here<br><br>Select text to highlight or create a note.</div>`;
+      return;
+    }
+    list.innerHTML = state.notes.map((n) => `<div class="note-entry"><div class="quoted">"${escapeHtml(n)}"</div></div>`).join("");
+  }
+  renderNotesPanel();
+
+  $("notes-toggle-btn").addEventListener("click", () => { $("notes-panel").classList.toggle("open"); });
+
+  // ---------------- BOTTOM BAR ----------------
+  function countAnswered(partNumber) {
+    const [start, end] = partQuestionRanges[partNumber];
+    let c = 0;
+    for (let i = start; i <= end; i++) { if (state.answers[i] && String(state.answers[i]).trim() !== "") c++; }
+    return c;
+  }
+
+  function renderBottomBar() {
+    // Called after every answer change and every part switch, so it is the one
+    // place that reliably captures progress.
+    saveProgress();
+    let html = "";
+    testParts.forEach((part, idx) => {
+      const [start, end] = partQuestionRanges[part.part_number];
+      if (idx === currentPartIndex) {
+        html += `<div class="part-nav-group active"><span class="part-label active-part">Part ${part.part_number}</span>`;
+        // A compact "answered / total" that reads clearly on a phone where the
+        // per-question dots are too small to tap.
+        html += `<span class="part-count active-count">${countAnswered(part.part_number)} of ${end - start + 1} answered</span>`;
+        for (let q = start; q <= end; q++) {
+          const answered = state.answers[q] && String(state.answers[q]).trim() !== "";
+          html += `<button class="qnum-btn ${answered ? "answered" : ""}">${q}</button>`;
+        }
+        html += `</div>`;
+      } else {
+        html += `<div class="part-nav-group"><span class="part-label" data-partjump="${idx}" style="cursor:pointer;">Part ${part.part_number}</span><span class="part-count">${countAnswered(part.part_number)} of ${end - start + 1}</span></div>`;
+      }
+    });
+    // Phone-only part navigation. On a phone the per-part labels are hidden (no
+    // room), so this prev / status / next control is the only way to move
+    // between parts — without it a candidate is stranded on Part 1.
+    const cur = testParts[currentPartIndex];
+    const [cs, ce] = partQuestionRanges[cur.part_number];
+    html += `<div class="mob-nav">` +
+      `<button class="mob-arrow" id="mob-prev" ${currentPartIndex === 0 ? "disabled" : ""} aria-label="Previous part"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>` +
+      `<div class="mob-status"><b>Part ${cur.part_number}</b><span>${countAnswered(cur.part_number)} of ${ce - cs + 1} answered</span></div>` +
+      `<button class="mob-arrow" id="mob-next" ${currentPartIndex === testParts.length - 1 ? "disabled" : ""} aria-label="Next part"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` +
+      `</div>`;
+    html += `<button class="submit-check" id="submit-check-btn" title="Submit"><svg class="ico" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><span class="submit-label">Submit</span></button>`;
+    $("bottombar").innerHTML = html;
+
+    document.querySelectorAll("#bottombar [data-partjump]").forEach((el) => {
+      el.addEventListener("click", () => renderPart(parseInt(el.dataset.partjump, 10)));
+    });
+    $("mob-prev").addEventListener("click", () => { if (currentPartIndex > 0) renderPart(currentPartIndex - 1); });
+    $("mob-next").addEventListener("click", () => { if (currentPartIndex < testParts.length - 1) renderPart(currentPartIndex + 1); });
+    $("submit-check-btn").addEventListener("click", confirmFinish);
+  }
+
+
+  $("prev-btn").addEventListener("click", () => { if (currentPartIndex > 0) renderPart(currentPartIndex - 1); });
+  $("next-btn").addEventListener("click", () => { if (currentPartIndex < testParts.length - 1) renderPart(currentPartIndex + 1); else confirmFinish(); });
+
+  // ---------------- HAMBURGER MENU ----------------
+  $("hamburger-btn").addEventListener("click", () => { $("menu-overlay").classList.add("open"); showMenuRoot(); });
+  $("menu-close-btn").addEventListener("click", () => $("menu-overlay").classList.remove("open"));
+  $("menu-back-btn").addEventListener("click", () => showMenuRoot());
+
+  function showMenuRoot() {
+    $("menu-header-title").textContent = "Options";
+    $("menu-back-btn").classList.remove("show");
+    $("menu-root-view").classList.remove("hidden");
+    $("menu-contrast-view").classList.add("hidden");
+    $("menu-textsize-view").classList.add("hidden");
+  }
+  $("menu-submit-btn").addEventListener("click", () => { $("menu-overlay").classList.remove("open"); confirmFinish(); });
+  $("menu-contrast-btn").addEventListener("click", () => {
+    $("menu-header-title").textContent = "Theme";
+    $("menu-back-btn").classList.add("show");
+    $("menu-root-view").classList.add("hidden");
+    $("menu-contrast-view").classList.remove("hidden");
+  });
+  $("menu-textsize-btn").addEventListener("click", () => {
+    $("menu-header-title").textContent = "Text size";
+    $("menu-back-btn").classList.add("show");
+    $("menu-root-view").classList.add("hidden");
+    $("menu-textsize-view").classList.remove("hidden");
+  });
+  // A tick icon marks the chosen row (SVG, so it matches the other icons).
+  const CHECK_ICON = '<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>';
+  function markChoice(selector, activeRow) {
+    document.querySelectorAll(selector + " .check").forEach((c) => (c.innerHTML = ""));
+    if (activeRow) activeRow.querySelector(".check").innerHTML = CHECK_ICON;
+  }
+  const THEME_KEY = TEST_SLUG + "-theme";
+  function applyTheme(theme) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    document.body.classList.toggle("theme-dark", state.theme === "dark");
+    markChoice("[data-theme]", document.querySelector(`[data-theme="${state.theme}"]`));
+    try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) { /* ignore */ }
+  }
+  document.querySelectorAll('[data-theme]').forEach((row) => {
+    row.addEventListener("click", () => applyTheme(row.dataset.theme));
+  });
+  $("theme-toggle-btn").addEventListener("click", () => {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  });
+  function applyTextsize(size) {
+    state.textsize = size;
+    $("content-area").classList.remove("textsize-regular", "textsize-large", "textsize-extralarge");
+    $("content-area").classList.add("textsize-" + size);
+    markChoice("[data-textsize]", document.querySelector(`[data-textsize="${size}"]`));
+  }
+  document.querySelectorAll('[data-textsize]').forEach((row) => {
+    row.addEventListener("click", () => applyTextsize(row.dataset.textsize));
+  });
+  // Restore a previously chosen theme and set the initial ticks.
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; } catch (e) { /* ignore */ }
+  applyTheme(savedTheme);
+  applyTextsize(state.textsize);
+  requestAnimationFrame(() => document.body.classList.add("ready"));
+
+  // ---------------- FINISH (session POST-back vs standalone results) --------
+  // Submitting ends the Listening paper and moves straight on to Reading, so
+  // confirm once here — this replaces the old "click next to continue" screen.
+  function confirmFinish() {
+    const answered = allQuestionNums.filter((q) => {
+      const v = state.answers[q];
+      return v !== undefined && String(v).trim() !== "";
+    }).length;
+    const total = allQuestionNums.length;
+    const warning = answered < total
+      ? `You have answered ${answered} of ${total} questions.\n\n`
+      : "";
+    const finishMsg = (SESSION && SESSION.practice)
+      ? "Submit your answers and see your score?"
+      : "Submit your Listening answers and continue to Reading?\n\nYou cannot return to this section.";
+    if (confirm(warning + finishMsg)) {
+      finishTest();
+    }
+  }
+
+  function finishTest() {
+    // Ending the test ends the recording, before anything else happens.
+    stopAudio();
+    if (SESSION) submitToServer();
+    else checkAnswersAndShowResults();
+  }
+  function collectAnswers() {
+    const out = {};
+    allQuestionNums.forEach((q) => {
+      const v = state.answers[q];
+      if (v !== undefined && String(v).trim() !== "") out[q] = v;
+    });
+    return out;
+  }
+  function clientScore() {
+    let c = 0;
+    const grouped = new Set();
+    MULTI_GROUPS.forEach((nums) => {
+      const inScope = nums.filter((n) => allQuestionNums.includes(n));
+      if (!inScope.length) return;
+      inScope.forEach((n) => grouped.add(n));
+      c += groupMarks(nums, inScope);
+    });
+    allQuestionNums.forEach((q) => {
+      if (grouped.has(q)) return;
+      if (answerMatches(state.answers[q], answerKey[q], ANSWER_OPTIONS[q])) c++;
+    });
+    return c;
+  }
+  let submitting = false;
+  function submitToServer() {
+    if (submitting) return;
+    submitting = true;
+    state.testActive = false;
+    // The server ignores `score` and re-scores `answers` itself — it's sent
+    // only to match the documented payload shape. `next` in the response is
+    // where the flow goes (the next part, or the done page).
+    fetch(SESSION.submitUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": SESSION.csrfToken || "" },
+      body: JSON.stringify({
+        session_id: SESSION.sessionId,
+        score: clientScore(),
+        answers: collectAnswers(),
+        tab_switches: state.tabSwitches
+      })
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.next) {
+          // Submitted and banked server-side — the local copy is now stale and
+          // must not be restored over the next part of the exam.
+          clearProgress();
+          window.location.href = data.next;
+        } else {
+          submitting = false;
+        }
+      })
+      .catch(() => { submitting = false; alert("Could not submit your answers. Check your connection and try again."); });
+  }
+
+  // ---------------- RESULTS ----------------
+  function normalize(str) {
+    return String(str || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/^the /, "");
+  }
+
+  // Accepted spellings for one question, mirroring
+  // exams/services/scoring.py so client-side feedback and the server's
+  // authoritative re-score never disagree. A key entry may be a list, or a
+  // string with "/" or " OR " alternatives, or "(optional)" text.
+  function acceptedVariants(correct) {
+    if (correct === undefined || correct === null) return [];
+    const raw = Array.isArray(correct) ? correct : [correct];
+    const parts = [];
+    raw.forEach((item) => {
+      String(item).split(/\s+OR\s+|\/|\s*\|\s*/i).forEach((alt) => {
+        alt = alt.trim();
+        if (alt) parts.push(alt);
+      });
+    });
+    const out = [];
+    parts.forEach((alt) => {
+      out.push(normalize(alt.replace(/[()]/g, "")));
+      out.push(normalize(alt.replace(/\([^)]*\)/g, " ")));
+    });
+    return out.filter((v) => v !== "");
+  }
+
+  function isCorrect(given, correct) {
+    const g = normalize(given);
+    if (!g) return false;
+    return acceptedVariants(correct).indexOf(g) !== -1;
+  }
+
+  function checkAnswersAndShowResults() {
+    state.testActive = false;
+    // The attempt is over — don't restore it if the results page is reloaded.
+    clearProgress();
+    let correctCount = 0;
+    let rows = "";
+    const emitted = new Set();
+    const upper = (set) => [...set].map((x) => x.toUpperCase()).sort().join(", ");
+    allQuestionNums.forEach((q) => {
+      const group = MULTI_NUM_TO_GROUP[q];
+      if (group) {
+        const gid = group.join(",");
+        if (emitted.has(gid)) return;
+        emitted.add(gid);
+        const inScope = group.filter((n) => allQuestionNums.includes(n));
+        const marks = groupMarks(group, inScope);
+        correctCount += marks;
+        const chosen = groupSelected(group);
+        const label = `${group[0]}\u2013${group[group.length - 1]}`;
+        rows += `<tr>
+          <td>${label}</td>
+          <td>${chosen.size ? escapeHtml(upper(chosen)) : '<i style="color:var(--muted-2);">(no answer)</i>'}</td>
+          <td>${escapeHtml(upper(groupCorrect(group)))}</td>
+          <td>${marks === inScope.length ? '<span class="ok">\u2714</span>' : '<span class="no">\u2718</span>'} ${marks}/${inScope.length} correct</td>
+        </tr>`;
+        return;
+      }
+      const userAns = state.answers[q] !== undefined ? state.answers[q] : "";
+      const correctAns = answerKey[q] !== undefined ? answerKey[q] : "";
+      const correct = answerMatches(userAns, correctAns, ANSWER_OPTIONS[q]);
+      if (correct) correctCount++;
+      const shownUser = describeAnswer(q, userAns);
+      rows += `<tr>
+        <td>${q}</td>
+        <td>${shownUser ? escapeHtml(shownUser) : '<i style="color:var(--muted-2);">(no answer)</i>'}</td>
+        <td>${escapeHtml(describeAnswer(q, correctAns))}</td>
+        <td>${correct ? '<span class="ok">\u2714 Correct</span>' : '<span class="no">\u2718 Incorrect</span>'}</td>
+      </tr>`;
+    });
+    $("score-correct").textContent = correctCount;
+    $("score-total").textContent = allQuestionNums.length;
+    // A band estimate only means something for a complete 40-question paper.
+    // Partial practice drills show raw correct/total only (band box hidden).
+    if (isFullLength) {
+      $("score-band").textContent = estimateBand(correctCount);
+    } else {
+      hide($("band-box"));
+    }
+    $("review-body").innerHTML = rows;
+
+    hide($("screen-test"));
+    show($("screen-results"));
+    // Land on the score, not wherever the test was scrolled — otherwise the
+    // results look like they "opened halfway down", especially on a phone.
+    $("screen-results").scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
+  // IELTS's published 40-question raw-score-to-band conversion. If a test
+  // isn't 40 questions this is an approximation, since the official table
+  // is defined for the standard 40-question Listening paper.
+  function estimateBand(correct) {
+    const table = [
+      [39, 9.0], [37, 8.5], [35, 8.0], [32, 7.5], [30, 7.0], [26, 6.5],
+      [23, 6.0], [18, 5.5], [16, 5.0], [13, 4.5], [10, 4.0], [7, 3.5], [5, 3.0]
+    ];
+    for (const [minCorrect, band] of table) { if (correct >= minCorrect) return band.toFixed(1); }
+    return "2.5";
+  }
+
+  $("restart-btn").addEventListener("click", () => {
+    state.answers = {};
+    state.notes = [];
+    state.highlights = [];
+    state.tabSwitches = 0;
+    currentPartIndex = 0;
+    clearProgress();
+    restoredAudio = null;
+    // Reset audio so a retake re-gates and replays from the start. Previously
+    // the "already started" flag stayed set and the second attempt ran with no
+    // audio at all.
+    audioStartedOnce = false;
+    audioTrackIndex = 0;
+    state.audioStarted = false;
+    closeAudioGate();
+    stopAudio();
+    // stopAudio() latches the "ended" guard; clear it so the retake can chain
+    // its per-part files again.
+    audioEnded = false;
+    document.body.className = "";
+    hide($("screen-results"));
+    show($("screen-password"));
+    $("pwd-input").value = "";
+    $("id-input").value = "";
+    $("pwd-error").textContent = "";
+    $("id-error").textContent = "";
+  });
+
+  // ---- Session mode: skip the standalone password/ID gates and start now ----
+  if (SESSION) startTest(SESSION.studentName || "");
+
+})();
+</script>
+</body>
+</html>

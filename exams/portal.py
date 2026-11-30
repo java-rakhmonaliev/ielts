@@ -50,6 +50,7 @@ from .models import (
     WritingPrompt,
 )
 from .services import bands
+from .services import cefr_bands
 from .services import telegram as tg
 from .services import writing_ai
 from .services.answer_sheet import build_answer_sheet
@@ -86,7 +87,35 @@ def _connect_page(request):
         return redirect("exams:dashboard")
     return render(request, "portal/connect.html", {
         "configured": bool(getattr(settings, "TELEGRAM_BOT_USERNAME", "")),
+        "debug": bool(settings.DEBUG),
     })
+
+
+def dev_login(request):
+    """Local development bypass: instantly logs in as a local test student.
+
+    Strictly gated to settings.DEBUG — in production (DEBUG=False) this returns 404.
+    """
+    from django.http import Http404
+    if not settings.DEBUG:
+        raise Http404("Development login is only available in local DEBUG mode.")
+    user, _ = User.objects.get_or_create(username="dev_student", defaults={"is_active": True})
+    student, _ = Student.objects.get_or_create(
+        user=user,
+        defaults={
+            "full_name": "Local Test Student",
+            "contact": "+998901234567",
+            "telegram_id": 88888888,
+            "is_pro": True,
+            "full_access": True,
+        }
+    )
+    if not student.full_access or not student.is_pro:
+        student.full_access = True
+        student.is_pro = True
+        student.save(update_fields=["full_access", "is_pro"])
+    login(request, user, backend=_AUTH_BACKEND)
+    return redirect("exams:dashboard")
 
 
 @require_http_methods(["GET"])
@@ -189,22 +218,23 @@ def dashboard(request):
     if student is None:
         return redirect("admin:index")
 
+    exam_type = request.session.get("exam_type", "ielts")
     sessions = {
         s.mock_exam_id: s
-        for s in ExamSession.objects.filter(student=student).select_related("mock_exam")
+        for s in ExamSession.objects.filter(student=student, mock_exam__exam_type=exam_type).select_related("mock_exam")
     }
-    has_any_session = bool(sessions)
+    has_any_session = ExamSession.objects.filter(student=student).exists()
     enrolled_ids = set(
-        Enrollment.objects.filter(student=student).values_list("mock_exam_id", flat=True)
+        Enrollment.objects.filter(student=student, mock_exam__exam_type=exam_type).values_list("mock_exam_id", flat=True)
     )
 
     mock_ids = set(
-        MockExam.objects.filter(is_active=True, published=True).values_list("id", flat=True)
+        MockExam.objects.filter(is_active=True, published=True, exam_type=exam_type).values_list("id", flat=True)
     )
     mock_ids |= enrolled_ids | set(sessions.keys())
 
     in_progress, done, to_sit, locked = [], [], [], []
-    for mock in MockExam.objects.filter(id__in=mock_ids, is_active=True).order_by("created_at"):
+    for mock in MockExam.objects.filter(id__in=mock_ids, is_active=True, exam_type=exam_type).order_by("created_at"):
         session = sessions.get(mock.id)
         if session is not None:
             (done if session.status == ExamSession.Status.COMPLETED else in_progress).append(session)
@@ -215,6 +245,8 @@ def dashboard(request):
 
     return _no_store(render(request, "portal/dashboard.html", {
         "student": student,
+        "exam_type": exam_type,
+        "is_cefr": exam_type == "cefr",
         "to_sit": to_sit,
         "in_progress": in_progress,
         "done": done,
@@ -472,19 +504,19 @@ def speaking(request):
     })
 
 
-def _skill_unlocked(student, skill):
+def _skill_unlocked(student, skill, exam_type="ielts"):
     """The first attempt in a skill is free; after that it needs Pro (or full
     access from a school voucher)."""
     if student.is_pro or student.full_access:
         return True
-    return not student.skill_attempts.filter(skill=skill, completed=True).exists()
+    return not student.skill_attempts.filter(skill=skill, exam_type=exam_type, completed=True).exists()
 
 
-def _catalog_items(student, skill, tests):
-    unlocked = _skill_unlocked(student, skill)
+def _catalog_items(student, skill, tests, exam_type="ielts"):
+    unlocked = _skill_unlocked(student, skill, exam_type)
     mine = {
         (a.listening_test_id or a.reading_test_id or a.writing_prompt_id): a
-        for a in student.skill_attempts.filter(skill=skill).order_by("created_at")
+        for a in student.skill_attempts.filter(skill=skill, exam_type=exam_type).order_by("created_at")
     }
     items = []
     for test in tests:
@@ -497,11 +529,24 @@ def _catalog_items(student, skill, tests):
             state = "open"
         else:
             state = "locked"
-        band = (
-            bands.fmt(attempt.band)
-            if attempt and attempt.completed and attempt.band is not None else None
-        )
-        items.append({"test": test, "state": state, "attempt": attempt, "band": band})
+
+        if exam_type == "cefr":
+            band = attempt.cefr_level if (attempt and attempt.completed and attempt.cefr_level) else None
+            level_label = "Level"
+        else:
+            band = (
+                bands.fmt(attempt.band)
+                if attempt and attempt.completed and attempt.band is not None else None
+            )
+            level_label = "Band"
+        items.append({
+            "test": test,
+            "state": state,
+            "attempt": attempt,
+            "band": band,
+            "level_label": level_label,
+            "cefr_score": getattr(attempt, "cefr_score", None) if attempt else None,
+        })
     return items
 
 
@@ -515,16 +560,19 @@ def practice_catalog(request):
     student = _student_for(request)
     if student is None:
         return redirect("admin:index")
+    exam_type = request.session.get("exam_type", "ielts")
     listening = _catalog_items(student, "listening",
-        ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED, published=True).order_by("-created_at"))
+        ListeningTest.objects.filter(status=ListeningTest.Status.GENERATED, published=True, exam_type=exam_type).order_by("-created_at"), exam_type=exam_type)
     reading = _catalog_items(student, "reading",
-        ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True).order_by("-created_at"))
+        ReadingTest.objects.filter(status=ReadingTest.Status.GENERATED, published=True, exam_type=exam_type).order_by("-created_at"), exam_type=exam_type)
     writing = _catalog_items(student, "writing",
-        WritingPrompt.objects.filter(published=True).order_by("-created_at"))
+        WritingPrompt.objects.filter(published=True, exam_type=exam_type).order_by("-created_at"), exam_type=exam_type)
     return _no_store(render(request, "portal/practice_catalog.html", {
         "student": student,
         "is_pro": student.is_pro or student.full_access,
         "full_access": student.full_access,
+        "exam_type": exam_type,
+        "is_cefr": exam_type == "cefr",
         "listening": listening,
         "reading": reading,
         "writing": writing,
@@ -556,9 +604,12 @@ def practice_start(request, skill, test_id):
     if attempt and attempt.completed:
         return redirect("exams:practice_result", attempt_id=attempt.id)
     if attempt is None:
-        if not _skill_unlocked(student, skill):
+        test_type = getattr(test, "exam_type", "ielts")
+        if not _skill_unlocked(student, skill, test_type):
             return redirect("exams:practice_catalog")
-        attempt = SkillAttempt.objects.create(student=student, skill=skill, **{f"{skill}_test": test})
+        attempt = SkillAttempt.objects.create(
+            student=student, skill=skill, exam_type=test_type, **{f"{skill}_test": test}
+        )
     request.session[SKILL_KEY] = attempt.id
     return redirect("exams:skill_take", attempt_id=attempt.id)
 
@@ -599,11 +650,19 @@ def practice_skill_submit(request):
     answers = payload.get("answers") or {}
     test = attempt.listening_test if attempt.skill == "listening" else attempt.reading_test
     score, total = score_answers(test.extracted_data, answers)
-    scale = bands.LISTENING if attempt.skill == "listening" else bands.READING
+    is_cefr = getattr(test, "exam_type", "ielts") == "cefr" or attempt.exam_type == "cefr"
     attempt.answers = answers
     attempt.score = score
     attempt.total = total
-    attempt.band = bands.raw_to_band(score, scale)
+    if is_cefr:
+        from .services import cefr_bands
+        attempt.exam_type = "cefr"
+        attempt.cefr_score = cefr_bands.raw_to_cefr_score(score, total or 35)
+        attempt.cefr_level = cefr_bands.score_to_cefr_level(attempt.cefr_score)
+        attempt.band = None
+    else:
+        scale = bands.LISTENING if attempt.skill == "listening" else bands.READING
+        attempt.band = bands.raw_to_band(score, scale)
     attempt.completed = True
     attempt.save()
     request.session.pop(SKILL_KEY, None)
@@ -621,9 +680,12 @@ def practice_writing_start(request, prompt_id):
     if attempt and attempt.completed:
         return redirect("exams:practice_result", attempt_id=attempt.id)
     if attempt is None:
-        if not _skill_unlocked(student, "writing"):
+        p_type = getattr(prompt, "exam_type", "ielts")
+        if not _skill_unlocked(student, "writing", p_type):
             return redirect("exams:practice_catalog")
-        attempt = SkillAttempt.objects.create(student=student, skill="writing", writing_prompt=prompt)
+        attempt = SkillAttempt.objects.create(
+            student=student, skill="writing", writing_prompt=prompt, exam_type=p_type
+        )
     request.session[SKILL_KEY] = attempt.id
     return redirect("exams:practice_writing_take", attempt_id=attempt.id)
 
@@ -636,7 +698,9 @@ def practice_writing_take(request, attempt_id):
         return redirect("exams:practice_result", attempt_id=attempt.id)
     request.session[SKILL_KEY] = attempt.id
     prompt = attempt.writing_prompt
-    return _no_store(render(request, "portal/practice_writing.html", {
+    is_cefr = getattr(prompt, "exam_type", "ielts") == "cefr" or attempt.exam_type == "cefr"
+    tpl = "portal/practice_cefr_writing.html" if is_cefr else "portal/practice_writing.html"
+    return _no_store(render(request, tpl, {
         "attempt": attempt,
         "prompt": prompt,
         "submit_url": reverse("exams:practice_writing_submit"),
@@ -721,7 +785,13 @@ def _mark_writing_attempt(attempt):
         attempt.band = bands.round_half_band(b1)
     attempt.ai_feedback = (detail.get("task2", {}).get("examiner_note")
                            or detail.get("task1", {}).get("examiner_note") or "")
-    attempt.save(update_fields=["ai_detail", "band", "ai_feedback"])
+    if attempt.exam_type == "cefr":
+        from .services import cefr_bands
+        attempt.cefr_score = cefr_bands.band_to_cefr_score(attempt.band)
+        attempt.cefr_level = cefr_bands.score_to_cefr_level(attempt.cefr_score)
+        attempt.save(update_fields=["ai_detail", "band", "ai_feedback", "cefr_score", "cefr_level"])
+    else:
+        attempt.save(update_fields=["ai_detail", "band", "ai_feedback"])
 
 
 def mark_writing_attempt_async(attempt_id):
@@ -757,7 +827,16 @@ def _below_band7(mark):
 def practice_result(request, attempt_id):
     student = _student_for(request)
     attempt = get_object_or_404(SkillAttempt, pk=attempt_id, student=student)
-    ctx = {"attempt": attempt, "band": bands.fmt(attempt.band) if attempt.band is not None else "—"}
+    is_cefr = getattr(attempt, "exam_type", "ielts") == "cefr"
+    if is_cefr:
+        score_display = attempt.cefr_level or "—"
+    else:
+        score_display = bands.fmt(attempt.band) if attempt.band is not None else "—"
+    ctx = {
+        "attempt": attempt,
+        "band": score_display,
+        "is_cefr": is_cefr,
+    }
     if attempt.skill in ("listening", "reading"):
         test = attempt.listening_test if attempt.skill == "listening" else attempt.reading_test
         ctx["rows"] = build_answer_sheet(test.extracted_data, attempt.answers)
@@ -872,44 +951,63 @@ def result(request, session_id):
 
     is_self_serve = session.sitting_id is None
     has_writing = session.mock_exam.has_writing
+    is_cefr = session.is_cefr
     writing_pending = bool(wr) and session.writing_band is None \
         and wr.ai_assessed_at is None and bool(wr.task1_word_count or wr.task2_word_count)
-
-    skills = [
-        {
-            "key": "listening", "name": "Listening", "band": fmt(session.listening_band),
-            "kind": "sheet", "score": f"{lr.score}/40" if lr else None,
-            "rows": build_answer_sheet(session.mock_exam.listening_test.extracted_data, lr.answers) if lr else [],
-        },
-        {
-            "key": "reading", "name": "Reading", "band": fmt(session.reading_band),
-            "kind": "sheet", "score": f"{rr.score}/40" if rr else None,
-            "rows": build_answer_sheet(session.mock_exam.reading_test.extracted_data, rr.answers) if rr else [],
-        },
-    ]
-    if has_writing:
-        skills.append({
-            "key": "writing", "name": "Writing", "band": fmt(session.writing_band),
-            "kind": "writing",
-            "pending": writing_pending,
-            "feedback": (wr.ai_feedback if wr else "") or "",
-            "task1_band": fmt(wr.task1_band) if wr else "—",
-            "task2_band": fmt(wr.task2_band) if wr else "—",
-            "task1_text": wr.task1_text if wr else "",
-            "task2_text": wr.task2_text if wr else "",
-        })
-    if not is_self_serve:
-        skills.append({
-            "key": "speaking", "name": "Speaking",
-            "band": fmt(float(session.speaking_band)) if session.speaking_band is not None else "—",
-            "kind": "band",
-        })
 
     present = [session.listening_band, session.reading_band]
     if has_writing:
         present.append(session.writing_band)
     if not is_self_serve:
         present.append(session.speaking_band)
+
+    if is_cefr:
+        l_band = f"{session.cefr_listening_score} pts" if session.cefr_listening_score is not None else "—"
+        l_score = f"{lr.score}/35" if lr else None
+        r_band = f"{session.cefr_reading_score} pts" if session.cefr_reading_score is not None else "—"
+        r_score = f"{rr.score}/35" if rr else None
+        w_band = f"{session.cefr_writing_score} pts" if session.cefr_writing_score is not None else "—"
+        overall_val = f"{session.cefr_overall_score} pts" if session.cefr_overall_score is not None else "—"
+        overall_level = session.cefr_overall_level
+    else:
+        l_band = fmt(session.listening_band)
+        l_score = f"{lr.score}/40" if lr else None
+        r_band = fmt(session.reading_band)
+        r_score = f"{rr.score}/40" if rr else None
+        w_band = fmt(session.writing_band)
+        overall_val = fmt(bands.overall_present(present)) if present else "—"
+        overall_level = None
+
+    skills = [
+        {
+            "key": "listening", "name": "Listening", "band": l_band,
+            "kind": "sheet", "score": l_score,
+            "rows": build_answer_sheet(session.mock_exam.listening_test.extracted_data, lr.answers) if lr else [],
+        },
+        {
+            "key": "reading", "name": "Reading", "band": r_band,
+            "kind": "sheet", "score": r_score,
+            "rows": build_answer_sheet(session.mock_exam.reading_test.extracted_data, rr.answers) if rr else [],
+        },
+    ]
+    if has_writing:
+        skills.append({
+            "key": "writing", "name": "Writing", "band": w_band,
+            "kind": "writing",
+            "pending": writing_pending,
+            "feedback": (wr.ai_feedback if wr else "") or "",
+            "task1_band": (f"{wr.cefr_score} pts" if is_cefr and wr and wr.cefr_score else fmt(wr.task1_band) if wr else "—"),
+            "task2_band": fmt(wr.task2_band) if wr and not is_cefr else "—",
+            "task1_text": wr.task1_text if wr else "",
+            "task2_text": wr.task2_text if wr else "",
+        })
+    if not is_self_serve:
+        sp_band = f"{session.cefr_speaking_score} pts" if is_cefr else (fmt(float(session.speaking_band)) if session.speaking_band is not None else "—")
+        skills.append({
+            "key": "speaking", "name": "Speaking",
+            "band": sp_band,
+            "kind": "band",
+        })
 
     wf = None
     if wr and has_writing:
@@ -930,7 +1028,9 @@ def result(request, session_id):
         "session": session,
         "skills": skills,
         "wf": wf,
-        "overall": fmt(bands.overall_present(present)),
+        "overall": overall_val,
+        "overall_level": overall_level,
+        "is_cefr": is_cefr,
         "writing_pending": writing_pending,
     })
 

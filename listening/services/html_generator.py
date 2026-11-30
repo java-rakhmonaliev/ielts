@@ -123,18 +123,23 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
+    is_cefr = getattr(test, "exam_type", "ielts") == "cefr"
+    total_q = 35 if is_cefr else getattr(settings, "LISTENING_TOTAL_QUESTIONS", 40)
     context = {
         "test": test,
+        "is_cefr": is_cefr,
         "config_json": _embeddable_json({
             "password": test.password,
             "slug": test.slug,
-            "totalQuestions": settings.LISTENING_TOTAL_QUESTIONS,
+            "totalQuestions": total_q,
+            "examType": "cefr" if is_cefr else "ielts",
             "testData": data,
             "audio": _absolute_audio_payload(test, request),
             "session": session or None,
         }),
     }
-    return render_to_string("listening/test_template.html", context)
+    template = "listening/cefr_test_template.html" if is_cefr else "listening/test_template.html"
+    return render_to_string(template, context)
 
 
 def _embeddable_json(data: dict) -> str:

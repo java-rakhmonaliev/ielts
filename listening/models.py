@@ -37,12 +37,27 @@ class ListeningTest(models.Model):
         EXTRACTION_FAILED = "extraction_failed", "Extraction failed"
         GENERATED = "generated", "HTML generated"
 
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     class AudioMode(models.TextChoices):
         SINGLE = "single", "One file for the whole test"
         PER_PART = "per_part", "Separate file for each part"
 
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
+    exam_type = models.CharField(
+        max_length=10,
+        choices=ExamType.choices,
+        default=ExamType.IELTS,
+        blank=True,
+        help_text="IELTS (4 parts, 40 Qs, audio plays once) or CEFR Multi-level (6 parts, 35 Qs, audio plays twice).",
+    )
+    audio_plays_twice = models.BooleanField(
+        default=False,
+        help_text="Play audio twice (mandatory in CEFR Multi-level). Automatically enabled for CEFR.",
+    )
     password = models.CharField(
         max_length=100,
         help_text="Gate password the test taker types in before starting.",
@@ -81,6 +96,12 @@ class ListeningTest(models.Model):
     )
     audio_file_part4 = models.FileField(
         upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 4"
+    )
+    audio_file_part5 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 5"
+    )
+    audio_file_part6 = models.FileField(
+        upload_to="listening_audio/%Y/%m/", blank=True, null=True, verbose_name="Audio — Part 6"
     )
 
     status = models.CharField(
@@ -151,10 +172,11 @@ class ListeningTest(models.Model):
                     {"audio_file": "Required when Audio mode is 'One file for the whole test'."}
                 )
         elif self.audio_mode == self.AudioMode.PER_PART:
+            num_parts = 6 if self.exam_type == self.ExamType.CEFR else 4
             missing = [
-                field
-                for field in ("audio_file_part1", "audio_file_part2", "audio_file_part3", "audio_file_part4")
-                if not getattr(self, field)
+                f"audio_file_part{n}"
+                for n in range(1, num_parts + 1)
+                if not getattr(self, f"audio_file_part{n}")
             ]
             if missing:
                 raise ValidationError(
@@ -193,16 +215,20 @@ class ListeningTest(models.Model):
     def audio_payload(self):
         """What the generator embeds for the player: either one URL for the
         whole test, or one URL per part number."""
+        num_parts = 6 if self.exam_type == self.ExamType.CEFR else 4
+        plays_twice = self.audio_plays_twice or (self.exam_type == self.ExamType.CEFR)
         if self.audio_mode == self.AudioMode.PER_PART:
             return {
                 "mode": "per_part",
+                "plays_twice": plays_twice,
                 "part_urls": {
                     n: (getattr(self, f"audio_file_part{n}").url if getattr(self, f"audio_file_part{n}") else None)
-                    for n in (1, 2, 3, 4)
+                    for n in range(1, num_parts + 1)
                 },
             }
         return {
             "mode": "single",
+            "plays_twice": plays_twice,
             "url": self.audio_file.url if self.audio_file else None,
         }
 

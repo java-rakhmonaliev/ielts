@@ -73,12 +73,14 @@ class ListeningTestAdmin(admin.ModelAdmin):
     inlines = [ListeningMapImageInline]
     list_display = (
         "title",
+        "exam_type",
         "status_badge",
         "question_progress",
         "audio_mode",
         "published",
         "created_at",
     )
+    list_filter = ("exam_type", "status", "published")
     list_editable = ("published",)
     search_fields = ("title", "slug")
     readonly_fields = (
@@ -92,22 +94,24 @@ class ListeningTestAdmin(admin.ModelAdmin):
         "updated_at",
     )
     fieldsets = (
-        (None, {"fields": ("title", "slug", "password", "raw_pdf", "answer_key_file")}),
+        (None, {"fields": ("title", "slug", "exam_type", "password", "raw_pdf", "answer_key_file")}),
         (
             "Audio",
             {
                 "fields": (
                     "audio_mode",
+                    "audio_plays_twice",
                     "audio_file",
                     "audio_file_part1",
                     "audio_file_part2",
                     "audio_file_part3",
                     "audio_file_part4",
+                    "audio_file_part5",
+                    "audio_file_part6",
                 ),
                 "description": (
-                    "Real tests come either as one continuous recording or as four separate "
-                    "section files — pick the mode that matches what you have and only fill in "
-                    "the matching field(s)."
+                    "Real tests come either as one continuous recording or as separate part "
+                    "files (parts 1-4 for IELTS, 1-6 for CEFR). For CEFR, audio typically plays twice."
                 ),
             },
         ),

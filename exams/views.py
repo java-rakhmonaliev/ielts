@@ -175,7 +175,8 @@ def writing(request, session_id):
     if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
     prompt = session.mock_exam.writing_prompt
-    return _no_store(render(request, "exam/writing.html", {
+    tpl = "exam/cefr_writing.html" if session.is_cefr else "exam/writing.html"
+    return _no_store(render(request, tpl, {
         "session": session,
         "prompt": prompt,
         "submit_url": reverse("exams:submit", args=["writing"]),

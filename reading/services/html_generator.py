@@ -104,18 +104,24 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
     data = _inject_map_images(data, test, request)
     data = _strip_answer_key(data, session)
 
+    is_cefr = getattr(test, "exam_type", "ielts") == "cefr"
+    total_q = 35 if is_cefr else getattr(settings, "READING_TOTAL_QUESTIONS", 40)
+    key = "parts" if (isinstance(data, dict) and "parts" in data) else "sections"
     context = {
         "test": test,
+        "is_cefr": is_cefr,
         "config_json": _embeddable_json({
             "password": test.password,
             "slug": test.slug,
-            "totalQuestions": settings.READING_TOTAL_QUESTIONS,
-            "durationMinutes": _scaled_duration(test, data, "sections"),
+            "totalQuestions": total_q,
+            "examType": "cefr" if is_cefr else "ielts",
+            "durationMinutes": _scaled_duration(test, data, key),
             "testData": data,
             "session": session or None,
         }),
     }
-    return render_to_string("reading/test_template.html", context)
+    template = "reading/cefr_test_template.html" if is_cefr else "reading/test_template.html"
+    return render_to_string(template, context)
 
 
 def _scaled_duration(test, data, key):

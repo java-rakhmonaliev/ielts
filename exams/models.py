@@ -71,9 +71,20 @@ class Student(models.Model):
 
 
 class WritingPrompt(models.Model):
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     title = models.CharField(max_length=200)
+    exam_type = models.CharField(
+        max_length=10,
+        choices=ExamType.choices,
+        default=ExamType.IELTS,
+        blank=True,
+        help_text="IELTS (Task 1 Report + Task 2 Essay) or CEFR Multi-level (Task 1 Letter/Email + Task 2 Essay).",
+    )
     task1_question = models.TextField(
-        help_text="Task 1 prompt (e.g. describe the chart/process/map)."
+        help_text="Task 1 prompt (e.g. describe the chart/process/map for IELTS, or letter/email for CEFR)."
     )
     task1_image = models.FileField(
         upload_to="writing_task1/%Y/%m/",
@@ -99,8 +110,19 @@ class MockExam(models.Model):
     """A strict, full mock exam. All three skills required; results hidden from
     the student and reviewed in admin."""
 
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
+    exam_type = models.CharField(
+        max_length=10,
+        choices=ExamType.choices,
+        default=ExamType.IELTS,
+        blank=True,
+        help_text="IELTS or CEFR Multi-level.",
+    )
     password = models.CharField(
         max_length=100,
         blank=True,
@@ -458,7 +480,14 @@ class SkillAttempt(models.Model):
         READING = "reading", "Reading"
         WRITING = "writing", "Writing"
 
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="skill_attempts")
+    exam_type = models.CharField(
+        max_length=10, choices=ExamType.choices, default=ExamType.IELTS, blank=True
+    )
     skill = models.CharField(max_length=10, choices=Skill.choices)
     listening_test = models.ForeignKey(
         "listening.ListeningTest", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
@@ -473,6 +502,8 @@ class SkillAttempt(models.Model):
     score = models.IntegerField(null=True, blank=True)
     total = models.IntegerField(null=True, blank=True)
     band = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    cefr_score = models.IntegerField(null=True, blank=True, help_text="Points out of 75 for CEFR.")
+    cefr_level = models.CharField(max_length=10, blank=True, help_text="B1, B2, C1 for CEFR.")
     ai_feedback = models.TextField(blank=True)
     ai_detail = models.JSONField(default=dict, blank=True)
     completed = models.BooleanField(default=False)
@@ -594,6 +625,62 @@ class ExamSession(models.Model):
             return None
         return sum(got) / len(got)
 
+    @property
+    def is_cefr(self):
+        return getattr(self.mock_exam, "exam_type", "ielts") == "cefr"
+
+    @property
+    def cefr_listening_score(self):
+        from .services import cefr_bands
+        result = getattr(self, "listening_result", None)
+        return cefr_bands.raw_to_cefr_score(result.score, 35) if result else None
+
+    @property
+    def cefr_reading_score(self):
+        from .services import cefr_bands
+        result = getattr(self, "reading_result", None)
+        return cefr_bands.raw_to_cefr_score(result.score, 35) if result else None
+
+    @property
+    def cefr_writing_score(self):
+        result = getattr(self, "writing_result", None)
+        if not result:
+            return None
+        if result.cefr_score is not None:
+            return result.cefr_score
+        if result.band is not None:
+            from .services import cefr_bands
+            return cefr_bands.band_to_cefr_score(result.band)
+        return None
+
+    @property
+    def cefr_speaking_score(self):
+        if self.speaking_band is None:
+            return None
+        from .services import cefr_bands
+        return cefr_bands.band_to_cefr_score(float(self.speaking_band))
+
+    @property
+    def cefr_overall_score(self):
+        scores = [
+            s for s in (
+                self.cefr_listening_score,
+                self.cefr_reading_score,
+                self.cefr_writing_score,
+                self.cefr_speaking_score,
+            ) if s is not None
+        ]
+        if not scores:
+            return None
+        return round(sum(scores) / len(scores))
+
+    @property
+    def cefr_overall_level(self):
+        if self.cefr_overall_score is None:
+            return "—"
+        from .services import cefr_bands
+        return cefr_bands.score_to_cefr_level(self.cefr_overall_score)
+
 
 class ListeningResult(models.Model):
     session = models.OneToOneField(
@@ -660,6 +747,13 @@ class WritingResult(models.Model):
                   "Enter a value to set the overall writing band by hand.",
     )
 
+    cefr_score = models.IntegerField(
+        null=True, blank=True, verbose_name="CEFR score", help_text="Overall writing score out of 75."
+    )
+    cefr_level = models.CharField(
+        max_length=10, blank=True, verbose_name="CEFR level", help_text="B1, B2, C1."
+    )
+
     ai_task1_band = models.DecimalField(
         max_digits=3, decimal_places=1, null=True, blank=True,
         verbose_name="AI Task 1 band",
@@ -694,8 +788,15 @@ class PracticeDrill(models.Model):
         LISTENING = "listening", "Listening"
         READING = "reading", "Reading"
 
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
+    exam_type = models.CharField(
+        max_length=10, choices=ExamType.choices, default=ExamType.IELTS, blank=True
+    )
     password = models.CharField(
         max_length=100,
         blank=True,

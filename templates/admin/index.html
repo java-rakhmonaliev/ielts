@@ -1,7 +1,516 @@
-{% extends "admin/index.html" %}
+{% extends "admin/base_site.html" %}
+{% load i18n static admin_studio %}
 
-{% comment %}Lean dashboard: no guide cards or explanations, no Recent actions.{% endcomment %}
+{% block title %}Studio Hub · Wunderkind LC Exam Studio{% endblock %}
 
-{% block content %}{{ block.super }}{% endblock %}
+{% block content %}
+{% get_studio_summary as stats %}
+<div class="wk-studio-hub">
+  <header class="wk-studio-hero">
+    <div class="wk-hero-main">
+      <div class="wk-hero-badge">Dual-Track Examination System</div>
+      <h1 class="wk-hero-title">Exam Studio Hub</h1>
+      <p class="wk-hero-desc">Unified control center for IELTS Academic and Uzbekistan CEFR Multi-level test creation, class invigilation, and candidate assessment.</p>
+    </div>
+    <div class="wk-hero-metrics">
+      <div class="wk-metric-tile">
+        <span class="wk-metric-num">{{ stats.ielts.total }}</span>
+        <span class="wk-metric-label">IELTS Tests</span>
+      </div>
+      <div class="wk-metric-tile wk-metric-cefr">
+        <span class="wk-metric-num">{{ stats.cefr.total }}</span>
+        <span class="wk-metric-label">CEFR Tests</span>
+      </div>
+      <div class="wk-metric-tile">
+        <span class="wk-metric-num">{{ stats.ops.students }}</span>
+        <span class="wk-metric-label">Candidates</span>
+      </div>
+      <div class="wk-metric-tile">
+        <span class="wk-metric-num">{{ stats.ops.skill_attempts }}</span>
+        <span class="wk-metric-label">Drills Sat</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="wk-studio-grid">
+    <!-- Card 1: IELTS Studio -->
+    <section class="wk-card wk-card-ielts">
+      <div class="wk-card-header">
+        <div class="wk-card-badge wk-badge-ielts">IELTS Academic</div>
+        <h2>IELTS Studio</h2>
+        <p class="wk-card-sub">Cambridge standard 40-question listening and reading papers, 9-band academic writing prompts, and full mock tests.</p>
+      </div>
+
+      <ul class="wk-tool-list">
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:listening_listeningtest_changelist' %}?exam_type__exact=ielts">
+            <span class="wk-tool-icon">🎧</span>
+            <span class="wk-tool-name">Listening Tests</span>
+            <span class="wk-tool-meta">{{ stats.ielts.listening }} tests</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:listening_listeningtest_add' %}" title="Create new IELTS Listening test">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:reading_readingtest_changelist' %}?exam_type__exact=ielts">
+            <span class="wk-tool-icon">📖</span>
+            <span class="wk-tool-name">Reading Tests</span>
+            <span class="wk-tool-meta">{{ stats.ielts.reading }} tests</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:reading_readingtest_add' %}" title="Create new IELTS Reading test">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_writingprompt_changelist' %}?exam_type__exact=ielts">
+            <span class="wk-tool-icon">✍️</span>
+            <span class="wk-tool-name">Writing Prompts</span>
+            <span class="wk-tool-meta">{{ stats.ielts.writing }} prompts</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_writingprompt_add' %}" title="Create new IELTS Writing prompt">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item wk-tool-highlight">
+          <a class="wk-tool-link" href="{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=ielts">
+            <span class="wk-tool-icon">🎯</span>
+            <span class="wk-tool-name">Mock Exams</span>
+            <span class="wk-tool-meta">{{ stats.ielts.mocks }} mocks</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_mockexam_add' %}" title="Assemble new IELTS Mock exam">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_sitting_changelist' %}">
+            <span class="wk-tool-icon">🏫</span>
+            <span class="wk-tool-name">Supervised Sittings</span>
+            <span class="wk-tool-meta">{{ stats.ielts.sittings }} class codes</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_sitting_add' %}" title="Create new Sitting code">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_practicedrill_changelist' %}?exam_type__exact=ielts">
+            <span class="wk-tool-icon">⚡</span>
+            <span class="wk-tool-name">Practice Drills</span>
+            <span class="wk-tool-meta">{{ stats.ielts.drills }} drills</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_practicedrill_add' %}" title="Create new Practice drill">+ Add</a>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Card 2: CEFR Multi-level Studio -->
+    <section class="wk-card wk-card-cefr">
+      <div class="wk-card-header">
+        <div class="wk-card-badge wk-badge-cefr">Uzbekistan CEFR Multi-level</div>
+        <h2>CEFR Studio</h2>
+        <p class="wk-card-sub">State Testing Centre format: 35 questions, 6 listening parts with double audio playback, 5 reading parts, and letter/essay writing scored out of 75 points.</p>
+      </div>
+
+      <ul class="wk-tool-list">
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:listening_listeningtest_changelist' %}?exam_type__exact=cefr">
+            <span class="wk-tool-icon">📻</span>
+            <span class="wk-tool-name">CEFR Listening (Plays Twice)</span>
+            <span class="wk-tool-meta">{{ stats.cefr.listening }} tests</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:listening_listeningtest_add' %}" title="Create new CEFR Listening test">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:reading_readingtest_changelist' %}?exam_type__exact=cefr">
+            <span class="wk-tool-icon">📚</span>
+            <span class="wk-tool-name">CEFR Reading (5 Parts, 35 Qs)</span>
+            <span class="wk-tool-meta">{{ stats.cefr.reading }} tests</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:reading_readingtest_add' %}" title="Create new CEFR Reading test">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_writingprompt_changelist' %}?exam_type__exact=cefr">
+            <span class="wk-tool-icon">📝</span>
+            <span class="wk-tool-name">CEFR Writing (Letter &amp; Essay)</span>
+            <span class="wk-tool-meta">{{ stats.cefr.writing }} prompts</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_writingprompt_add' %}" title="Create new CEFR Writing prompt">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item wk-tool-highlight">
+          <a class="wk-tool-link" href="{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=cefr">
+            <span class="wk-tool-icon">🏆</span>
+            <span class="wk-tool-name">CEFR Mock Exams</span>
+            <span class="wk-tool-meta">{{ stats.cefr.mocks }} mocks</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_mockexam_add' %}" title="Assemble new CEFR Mock exam">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_practicedrill_changelist' %}?exam_type__exact=cefr">
+            <span class="wk-tool-icon">⚡</span>
+            <span class="wk-tool-name">CEFR Practice Drills</span>
+            <span class="wk-tool-meta">{{ stats.cefr.drills }} drills</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_practicedrill_add' %}" title="Create new CEFR Practice drill">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_examsession_changelist' %}?mock_exam__exam_type__exact=cefr">
+            <span class="wk-tool-icon">📊</span>
+            <span class="wk-tool-name">CEFR Results &amp; Certificates</span>
+            <span class="wk-tool-meta">0–75 pts / A2–C1</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Card 3: Student Operations & Sessions -->
+    <section class="wk-card wk-card-ops">
+      <div class="wk-card-header">
+        <div class="wk-card-badge wk-badge-ops">Operations &amp; Delivery</div>
+        <h2>Student Operations</h2>
+        <p class="wk-card-sub">Supervise live exam sessions, inspect answer sheets, review invigilation tab-switch alerts, and manage candidate accounts.</p>
+      </div>
+
+      <ul class="wk-tool-list">
+        <li class="wk-tool-item wk-tool-highlight">
+          <a class="wk-tool-link" href="{% url 'admin:exams_examsession_changelist' %}">
+            <span class="wk-tool-icon">📋</span>
+            <span class="wk-tool-name">Exam Sessions (All Results)</span>
+            <span class="wk-tool-meta">{{ stats.ops.completed_sessions }} completed</span>
+          </a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_skillattempt_changelist' %}">
+            <span class="wk-tool-icon">🎯</span>
+            <span class="wk-tool-name">Student Practice Attempts</span>
+            <span class="wk-tool-meta">{{ stats.ops.skill_attempts }} records</span>
+          </a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_student_changelist' %}">
+            <span class="wk-tool-icon">👤</span>
+            <span class="wk-tool-name">Candidates &amp; Pro Accounts</span>
+            <span class="wk-tool-meta">{{ stats.ops.students }} candidates</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_student_add' %}">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_speakingbooking_changelist' %}">
+            <span class="wk-tool-icon">🎙️</span>
+            <span class="wk-tool-name">Speaking Examiner Bookings</span>
+            <span class="wk-tool-meta">{{ stats.ops.speaking_bookings }} booked</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_speakingslot_changelist' %}">Slots</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_offlineexam_changelist' %}">
+            <span class="wk-tool-icon">🏢</span>
+            <span class="wk-tool-name">CD Offline In-Centre Exams</span>
+            <span class="wk-tool-meta">{{ stats.ops.offline_bookings }} booked</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_offlineexam_add' %}">+ Add</a>
+        </li>
+
+        <li class="wk-tool-item">
+          <a class="wk-tool-link" href="{% url 'admin:exams_paymentrequest_changelist' %}">
+            <span class="wk-tool-icon">💳</span>
+            <span class="wk-tool-name">Payments &amp; Vouchers</span>
+            <span class="wk-tool-meta">Payme / Click</span>
+          </a>
+          <a class="wk-tool-add" href="{% url 'admin:exams_voucher_add' %}">+ Voucher</a>
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- Collapsible raw tables -->
+  <details class="wk-raw-tables">
+    <summary>Show Standard Database Tables &amp; User Groups</summary>
+    <div class="wk-raw-tables-inner">
+      {{ block.super }}
+    </div>
+  </details>
+</div>
+
+<style>
+  .wk-studio-hub {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 10px 0 40px;
+  }
+  .wk-studio-hero {
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 14px;
+    padding: 26px 30px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 30px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 8px var(--wk-shadow);
+  }
+  .wk-hero-main {
+    flex: 1 1 450px;
+  }
+  .wk-hero-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--wk-accent-sub);
+    color: var(--wk-accent-d);
+    margin-bottom: 8px;
+  }
+  .wk-hero-title {
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: var(--wk-ink-loud);
+    margin: 0 0 6px 0;
+  }
+  .wk-hero-desc {
+    font-size: 14px;
+    color: var(--wk-sub);
+    line-height: 1.5;
+    margin: 0;
+    max-width: 650px;
+  }
+  .wk-hero-metrics {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .wk-metric-tile {
+    background: var(--wk-raised);
+    border: 1px solid var(--wk-border);
+    border-radius: 10px;
+    padding: 12px 18px;
+    min-width: 105px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .wk-metric-tile.wk-metric-cefr {
+    background: rgba(2, 132, 199, .08);
+    border-color: rgba(2, 132, 199, .3);
+  }
+  .wk-metric-tile.wk-metric-cefr .wk-metric-num {
+    color: #0284c7;
+  }
+  .wk-metric-num {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--wk-ink-loud);
+    line-height: 1.1;
+  }
+  .wk-metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--wk-sub);
+    margin-top: 4px;
+  }
+
+  .wk-studio-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 24px;
+    margin-bottom: 30px;
+  }
+  .wk-card {
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 14px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 2px 8px var(--wk-shadow);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .wk-card:hover {
+    box-shadow: 0 6px 16px var(--wk-shadow);
+  }
+  .wk-card-ielts {
+    border-top: 4px solid #b08800;
+  }
+  .wk-card-cefr {
+    border-top: 4px solid #0284c7;
+  }
+  .wk-card-ops {
+    border-top: 4px solid #10b981;
+  }
+
+  .wk-card-header {
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--wk-hairline);
+  }
+  .wk-card-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+  .wk-badge-ielts {
+    background: #fbf3d2;
+    color: #8c6d00;
+  }
+  .wk-badge-cefr {
+    background: rgba(2, 132, 199, .12);
+    color: #0284c7;
+  }
+  .wk-badge-ops {
+    background: rgba(16, 185, 129, .12);
+    color: #047857;
+  }
+
+  .wk-card-header h2 {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--wk-ink-loud);
+    margin: 0 0 4px 0;
+  }
+  .wk-card-sub {
+    font-size: 12.5px;
+    color: var(--wk-sub);
+    line-height: 1.45;
+    margin: 0;
+  }
+
+  .wk-tool-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .wk-tool-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--wk-raised);
+    border: 1px solid var(--wk-hairline);
+    border-radius: 8px;
+    padding: 10px 12px;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .wk-tool-item:hover {
+    background: var(--wk-surface);
+    border-color: var(--wk-border);
+  }
+  .wk-tool-item.wk-tool-highlight {
+    background: rgba(176, 136, 0, .05);
+    border-color: rgba(176, 136, 0, .25);
+  }
+  .wk-card-cefr .wk-tool-item.wk-tool-highlight {
+    background: rgba(2, 132, 199, .06);
+    border-color: rgba(2, 132, 199, .3);
+  }
+  .wk-card-ops .wk-tool-item.wk-tool-highlight {
+    background: rgba(16, 185, 129, .06);
+    border-color: rgba(16, 185, 129, .3);
+  }
+
+  .wk-tool-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--wk-ink);
+    flex: 1;
+    min-width: 0;
+  }
+  .wk-tool-link:hover .wk-tool-name {
+    color: var(--wk-accent-d);
+    text-decoration: underline;
+  }
+  .wk-card-cefr .wk-tool-link:hover .wk-tool-name {
+    color: #0284c7;
+  }
+  .wk-card-ops .wk-tool-link:hover .wk-tool-name {
+    color: #047857;
+  }
+
+  .wk-tool-icon {
+    font-size: 16px;
+    flex: none;
+  }
+  .wk-tool-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--wk-ink-loud);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wk-tool-meta {
+    font-size: 11.5px;
+    color: var(--wk-sub);
+    margin-left: auto;
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+
+  .wk-tool-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: none;
+    background: var(--wk-chrome);
+    color: var(--wk-chrome-fg);
+    border: 1px solid var(--wk-border);
+    transition: background .12s ease;
+    flex: none;
+  }
+  .wk-tool-add:hover {
+    background: var(--wk-chrome-hover);
+    color: #fff;
+  }
+
+  .wk-raw-tables {
+    background: var(--wk-surface);
+    border: 1px solid var(--wk-border);
+    border-radius: 12px;
+    padding: 14px 20px;
+  }
+  .wk-raw-tables summary {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--wk-sub);
+    cursor: pointer;
+    user-select: none;
+  }
+  .wk-raw-tables summary:hover {
+    color: var(--wk-ink);
+  }
+  .wk-raw-tables-inner {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--wk-hairline);
+  }
+</style>
+{% endblock %}
 
 {% block sidebar %}{% endblock %}

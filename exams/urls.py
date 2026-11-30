@@ -13,6 +13,7 @@ urlpatterns = [
     path("account/register/", portal.register, name="register"),
     path("account/login/", portal.login_view, name="login"),
     path("account/logout/", portal.logout_view, name="logout"),
+    path("account/dev-login/", portal.dev_login, name="dev_login"),
     # Passwordless phone verification via the Telegram bot.
     path("account/telegram/begin/", portal.tg_begin, name="tg_begin"),
     path("account/telegram/poll/", portal.tg_poll, name="tg_poll"),

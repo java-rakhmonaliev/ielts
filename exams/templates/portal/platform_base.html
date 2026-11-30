@@ -18,10 +18,20 @@
 <div class="pf-bg" aria-hidden="true"></div>
 
 <nav class="pf-nav">
-  <a class="pf-brand" href="{% url 'exams:landing' %}">
-    <img class="pf-brand-mark" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">
-    <span class="pf-brand-text">WUNDERKIND<span>IELTS PLATFORM</span></span>
-  </a>
+  <div class="pf-nav-left">
+    <a class="pf-brand" href="{% url 'exams:landing' %}">
+      <img class="pf-brand-mark" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">
+      <span class="pf-brand-text">WUNDERKIND<span>{% if is_cefr_mode %}CEFR MULTI-LEVEL{% else %}IELTS PLATFORM{% endif %}</span></span>
+    </a>
+    <div class="pf-exam-switcher" role="group" aria-label="Select exam type">
+      <a href="?exam=ielts" class="pf-switcher-pill{% if not is_cefr_mode %} is-active{% endif %}" title="Switch to IELTS platform">
+        <span>IELTS</span>
+      </a>
+      <a href="?exam=cefr" class="pf-switcher-pill{% if is_cefr_mode %} is-active{% endif %}" title="Switch to CEFR Multi-level platform">
+        <span>CEFR</span>
+      </a>
+    </div>
+  </div>
   <div class="pf-nav-right">
     <button class="pf-theme" id="pf-theme" type="button" aria-label="Toggle light / dark" title="Toggle light / dark">
       <svg class="pf-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>

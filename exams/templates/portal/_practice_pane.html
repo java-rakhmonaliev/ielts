@@ -10,10 +10,10 @@ every pane and point Start at the writing endpoint (404 / wrong task).{% endcomm
       <div class="pr-card-top">
         <div>
           <div class="pr-card-title">{{ it.test.title }}</div>
-          <div class="pr-card-meta">{{ name }}{% if it.state == 'resume' %} · in progress{% endif %}</div>
+          <div class="pr-card-meta">{{ name }}{% if it.state == 'resume' %} · in progress{% elif it.cefr_score is not None %} · {{ it.cefr_score }}/75 pts{% endif %}</div>
         </div>
         {% if it.state == 'done' and it.band %}
-          <div class="pr-band"><div class="v">{{ it.band }}</div><div class="l">Band</div></div>
+          <div class="pr-band"><div class="v">{{ it.band }}</div><div class="l">{% if it.level_label %}{{ it.level_label }}{% else %}Band{% endif %}</div></div>
         {% elif it.state == 'locked' %}
           <span class="pr-lock"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
         {% endif %}

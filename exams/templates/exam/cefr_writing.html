@@ -1,0 +1,719 @@
+{% extends "exam/base.html" %}
+{% load static %}
+
+{% block title %}CEFR Multi-level Exam · Writing{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root {
+    --color-bg: #f4f6f8;
+    --color-surface: #ffffff;
+    --color-border: #d0d7de;
+    --color-text: #1f2328;
+    --color-text-sub: #656d76;
+    --color-accent: #0284c7;
+    --color-accent-light: rgba(2, 132, 199, .08);
+    --color-success: #1a7f37;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    --font-body: "Times New Roman", Times, Georgia, serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --border: 1px solid var(--color-border);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --shadow-subtle: 0 1px 3px rgba(31, 35, 40, .08);
+    --shadow-floating: 0 8px 24px rgba(31, 35, 40, .14);
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .cd-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--color-surface);
+    border-bottom: var(--border);
+    box-shadow: var(--shadow-subtle);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .cd-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .cd-brand-tag {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: #0284c7;
+    background: rgba(2, 132, 199, .10);
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(2, 132, 199, .25);
+    text-transform: uppercase;
+  }
+  .cd-topbar-candidate {
+    font-size: 13px;
+    color: var(--color-text-sub);
+  }
+  .cd-topbar-candidate strong {
+    color: var(--color-text);
+  }
+  .cd-topbar-center {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .cd-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: #0f172a;
+    color: #ffffff;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .cd-timer.is-warning {
+    background: #b91c1c;
+    animation: cdPulse 1s infinite alternate;
+  }
+  @keyframes cdPulse {
+    from { opacity: 1; }
+    to { opacity: .75; }
+  }
+  .cd-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .cd-words-summary {
+    font-size: 12.5px;
+    color: var(--color-text-sub);
+    font-family: var(--font-mono);
+  }
+  .cd-words-summary b {
+    color: var(--color-text);
+  }
+  .cd-submit-btn {
+    background: #0284c7;
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+  .cd-submit-btn:hover:not(:disabled) {
+    background: #0369a1;
+  }
+  .cd-submit-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+
+  .cd-body {
+    max-width: 1440px;
+    margin: 18px auto 40px;
+    padding: 0 20px;
+  }
+
+  .cd-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: -1px;
+    position: relative;
+    z-index: 2;
+  }
+  .cd-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e2e8f0;
+    border: var(--border);
+    border-bottom: none;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--color-text-sub);
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .cd-tab-btn:hover {
+    background: #cbd5e1;
+    color: var(--color-text);
+  }
+  .cd-tab-btn.is-active {
+    background: var(--color-surface);
+    color: var(--color-text);
+    border-top: 3px solid #0284c7;
+    box-shadow: 0 -2px 8px rgba(0,0,0,.04);
+  }
+
+  .cd-workspace {
+    position: relative;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+    box-shadow: var(--shadow-subtle);
+    min-height: 600px;
+    overflow: hidden;
+  }
+
+  .cd-panel {
+    display: none;
+    min-height: 600px;
+    flex-direction: row;
+  }
+  .cd-panel.is-active {
+    display: flex;
+  }
+
+  .cd-pane-prompt {
+    flex: 0 0 50%;
+    min-width: 320px;
+    padding: 24px 28px;
+    overflow-y: auto;
+    background: #f8fafc;
+    box-sizing: border-box;
+  }
+  .cd-task-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    color: var(--color-text);
+  }
+  .cd-time-guide {
+    font-size: 13px;
+    color: var(--color-text-sub);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: var(--border);
+  }
+  .cd-prompt-box {
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--color-text);
+    white-space: pre-wrap;
+    margin-bottom: 20px;
+  }
+  .cd-requirement {
+    font-size: 13px;
+    color: var(--color-text-sub);
+    background: var(--color-accent-light);
+    border-left: 3px solid #0284c7;
+    padding: 8px 12px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  .cd-splitter {
+    flex: 0 0 8px;
+    background: #e2e8f0;
+    border-left: var(--border);
+    border-right: var(--border);
+    cursor: col-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  .cd-splitter:hover, .cd-splitter.is-dragging {
+    background: #0284c7;
+  }
+  .cd-handle-badge {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cd-handle-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #94a3b8;
+  }
+  .cd-splitter:hover .cd-handle-dot, .cd-splitter.is-dragging .cd-handle-dot {
+    background: #ffffff;
+  }
+
+  .cd-pane-answer {
+    flex: 1 1 auto;
+    min-width: 340px;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    box-sizing: border-box;
+  }
+  .cd-answer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .cd-answer-title {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--color-text-sub);
+    margin: 0;
+  }
+  .cd-answer-counter {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #0284c7;
+    background: var(--color-accent-light);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(2, 132, 199, .2);
+  }
+  .cd-answer-counter.is-complete {
+    color: var(--color-success);
+    border-color: rgba(26, 127, 55, .3);
+    background: rgba(26, 127, 55, .08);
+  }
+
+  .cd-textarea {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 440px;
+    resize: none;
+    padding: 16px 18px;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    border: var(--border);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.75;
+    box-sizing: border-box;
+    outline: none;
+    -webkit-touch-callout: none;
+    transition: border-color .18s ease, box-shadow .18s ease;
+  }
+  .cd-textarea:focus {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, .18);
+  }
+
+  .cd-answer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--color-text-sub);
+    font-family: var(--font-mono);
+  }
+  .cd-progress-track {
+    flex: 1 1 auto;
+    height: 4px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-right: 12px;
+  }
+  .cd-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #0284c7;
+    transition: width .2s ease;
+  }
+  .cd-progress-bar.is-complete {
+    background: var(--color-success);
+  }
+
+  .cd-bottom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+  }
+  .cd-switch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .cd-switch-btn:hover {
+    background: #f1f5f9;
+  }
+
+  @media (max-width: 900px) {
+    .cd-panel.is-active { flex-direction: column; }
+    .cd-pane-prompt, .cd-pane-answer { flex: 1 1 auto; min-width: 100%; }
+    .cd-splitter { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cd-topbar">
+  <div class="cd-topbar-left">
+    <span class="cd-brand-tag">CEFR Multi-level</span>
+    <div class="cd-topbar-candidate">
+      Candidate: <strong>{{ session.student.full_name }}</strong>
+    </div>
+  </div>
+
+  <div class="cd-topbar-center">
+    <div class="cd-timer" id="timer" aria-label="Time remaining">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span id="timer-text">60:00</span>
+    </div>
+  </div>
+
+  <div class="cd-topbar-right">
+    <div class="cd-words-summary">
+      <span>T1: <b id="bar-c1">0</b>w</span> · <span>T2: <b id="bar-c2">0</b>w</span>
+    </div>
+    <button type="button" class="cd-submit-btn" id="submit-btn" disabled>Submit Exam</button>
+  </div>
+</div>
+
+<div class="cd-body">
+  <div class="cd-tabs" role="tablist">
+    <button type="button" class="cd-tab-btn is-active" id="tab-1" role="tab" aria-selected="true">
+      <span>Task 1: Letter / Email</span>
+      <span style="font-size:12px;opacity:.7;">(<span id="tab-c1">0</span>w)</span>
+    </button>
+    <button type="button" class="cd-tab-btn" id="tab-2" role="tab" aria-selected="false">
+      <span>Task 2: Discursive Essay</span>
+      <span style="font-size:12px;opacity:.7;">(<span id="tab-c2">0</span>w)</span>
+    </button>
+  </div>
+
+  <div class="cd-workspace">
+    <!-- Task 1: Letter / Email -->
+    <div class="cd-panel is-active" id="panel-1" role="tabpanel">
+      <div class="cd-pane-prompt" id="prompt-pane-1">
+        <h2 class="cd-task-title">Writing Task 1 — Letter / Email</h2>
+        <div class="cd-time-guide">You should spend about <strong>20 minutes</strong> on this task.</div>
+        <div class="cd-prompt-box">{{ prompt.task1_question }}</div>
+        <div class="cd-requirement">You should write <strong>at least 150 words</strong>.</div>
+      </div>
+
+      <div class="cd-splitter" id="splitter-1" title="Drag to resize">
+        <div class="cd-handle-badge">
+          <span class="cd-handle-dot"></span><span class="cd-handle-dot"></span><span class="cd-handle-dot"></span>
+        </div>
+      </div>
+
+      <div class="cd-pane-answer" id="answer-pane-1">
+        <div class="cd-answer-head">
+          <h3 class="cd-answer-title">Your Letter / Email</h3>
+          <span class="cd-answer-counter" id="badge-c1">0 words</span>
+        </div>
+        <textarea
+          class="cd-textarea"
+          id="task1"
+          placeholder="Type your letter or email here.."
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          oncopy="return false;"
+          oncut="return false;"
+          onpaste="return false;"
+          ondrop="return false;"
+          aria-label="Task 1 Answer"
+        ></textarea>
+        <div class="cd-answer-foot">
+          <div class="cd-progress-track">
+            <div class="cd-progress-bar" id="pbar-1"></div>
+          </div>
+          <span id="foot-c1">0 of 150 words</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 2: Discursive Essay -->
+    <div class="cd-panel" id="panel-2" role="tabpanel">
+      <div class="cd-pane-prompt" id="prompt-pane-2">
+        <h2 class="cd-task-title">Writing Task 2 — Discursive Essay</h2>
+        <div class="cd-time-guide">You should spend about <strong>40 minutes</strong> on this task.</div>
+        <div class="cd-prompt-box">{{ prompt.task2_question }}</div>
+        <div class="cd-requirement">You should write <strong>at least 250 words</strong>.</div>
+      </div>
+
+      <div class="cd-splitter" id="splitter-2" title="Drag to resize">
+        <div class="cd-handle-badge">
+          <span class="cd-handle-dot"></span><span class="cd-handle-dot"></span><span class="cd-handle-dot"></span>
+        </div>
+      </div>
+
+      <div class="cd-pane-answer" id="answer-pane-2">
+        <div class="cd-answer-head">
+          <h3 class="cd-answer-title">Your Essay</h3>
+          <span class="cd-answer-counter" id="badge-c2">0 words</span>
+        </div>
+        <textarea
+          class="cd-textarea"
+          id="task2"
+          placeholder="Type your essay here.."
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          oncopy="return false;"
+          oncut="return false;"
+          onpaste="return false;"
+          ondrop="return false;"
+          aria-label="Task 2 Answer"
+        ></textarea>
+        <div class="cd-answer-foot">
+          <div class="cd-progress-track">
+            <div class="cd-progress-bar" id="pbar-2"></div>
+          </div>
+          <span id="foot-c2">0 of 250 words</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cd-bottom-controls">
+    <button type="button" class="cd-switch-btn" id="task-switch-btn">
+      <span>Go to Task 2</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </button>
+    <div style="font-size:12.5px;color:var(--color-text-sub);" id="submit-hint">
+      Write both tasks to enable submission.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const SESSION_ID = {{ session.id }};
+  const SUBMIT_URL = "{{ submit_url }}";
+  const CSRF = "{{ csrf_token }}";
+  const DURATION_SECONDS = {{ duration_minutes }} * 60;
+
+  const t1 = document.getElementById("task1");
+  const t2 = document.getElementById("task2");
+  const tab1 = document.getElementById("tab-1");
+  const tab2 = document.getElementById("tab-2");
+  const panel1 = document.getElementById("panel-1");
+  const panel2 = document.getElementById("panel-2");
+  const switchBtn = document.getElementById("task-switch-btn");
+  const submitBtn = document.getElementById("submit-btn");
+  const submitHint = document.getElementById("submit-hint");
+
+  let activeTask = 1;
+  let tabSwitches = 0;
+
+  function wordCount(text) {
+    const trimmed = (text || "").trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
+  }
+
+  function updateCounts() {
+    const c1 = wordCount(t1.value);
+    const c2 = wordCount(t2.value);
+
+    document.getElementById("bar-c1").textContent = c1;
+    document.getElementById("bar-c2").textContent = c2;
+    document.getElementById("tab-c1").textContent = c1;
+    document.getElementById("tab-c2").textContent = c2;
+
+    document.getElementById("badge-c1").textContent = `${c1} words`;
+    document.getElementById("badge-c1").classList.toggle("is-complete", c1 >= 150);
+    document.getElementById("foot-c1").textContent = `${c1} of 150 words`;
+    const pct1 = Math.min(100, Math.round((c1 / 150) * 100));
+    const pbar1 = document.getElementById("pbar-1");
+    pbar1.style.width = `${pct1}%`;
+    pbar1.classList.toggle("is-complete", c1 >= 150);
+
+    document.getElementById("badge-c2").textContent = `${c2} words`;
+    document.getElementById("badge-c2").classList.toggle("is-complete", c2 >= 250);
+    document.getElementById("foot-c2").textContent = `${c2} of 250 words`;
+    const pct2 = Math.min(100, Math.round((c2 / 250) * 100));
+    const pbar2 = document.getElementById("pbar-2");
+    pbar2.style.width = `${pct2}%`;
+    pbar2.classList.toggle("is-complete", c2 >= 250);
+
+    const ready = c1 >= 1 && c2 >= 1;
+    submitBtn.disabled = !ready;
+    submitHint.style.visibility = ready ? "hidden" : "visible";
+  }
+
+  t1.addEventListener("input", updateCounts);
+  t2.addEventListener("input", updateCounts);
+  updateCounts();
+
+  function setTask(n) {
+    activeTask = n;
+    if (n === 1) {
+      tab1.classList.add("is-active");
+      tab1.setAttribute("aria-selected", "true");
+      tab2.classList.remove("is-active");
+      tab2.setAttribute("aria-selected", "false");
+      panel1.classList.add("is-active");
+      panel2.classList.remove("is-active");
+      switchBtn.innerHTML = `<span>Go to Task 2</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`;
+      t1.focus();
+    } else {
+      tab2.classList.add("is-active");
+      tab2.setAttribute("aria-selected", "true");
+      tab1.classList.remove("is-active");
+      tab1.setAttribute("aria-selected", "false");
+      panel2.classList.add("is-active");
+      panel1.classList.remove("is-active");
+      switchBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Back to Task 1</span>`;
+      t2.focus();
+    }
+  }
+
+  tab1.addEventListener("click", () => setTask(1));
+  tab2.addEventListener("click", () => setTask(2));
+  switchBtn.addEventListener("click", () => setTask(activeTask === 1 ? 2 : 1));
+
+  // Splitters
+  let splitPercent = 50;
+  function applySplit(pct) {
+    splitPercent = Math.max(28, Math.min(72, pct));
+    const p1 = document.getElementById("prompt-pane-1");
+    const p2 = document.getElementById("prompt-pane-2");
+    if (p1) p1.style.flex = `0 0 ${splitPercent}%`;
+    if (p2) p2.style.flex = `0 0 ${splitPercent}%`;
+  }
+
+  function initSplitter(splitterEl, getContainer) {
+    let dragging = false;
+    function onDown(e) {
+      if (window.innerWidth < 900) return;
+      dragging = true;
+      splitterEl.classList.add("is-dragging");
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+      e.preventDefault();
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+      if (!clientX) return;
+      const box = getContainer().getBoundingClientRect();
+      const pct = ((clientX - box.left) / box.width) * 100;
+      applySplit(pct);
+    }
+    function onUp() {
+      if (!dragging) return;
+      dragging = false;
+      splitterEl.classList.remove("is-dragging");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    }
+    splitterEl.addEventListener("mousedown", onDown);
+    splitterEl.addEventListener("touchstart", onDown, { passive: false });
+    splitterEl.addEventListener("dblclick", () => applySplit(50));
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchend", onUp);
+  }
+
+  initSplitter(document.getElementById("splitter-1"), () => panel1);
+  initSplitter(document.getElementById("splitter-2"), () => panel2);
+
+  // ---- Wall-clock countdown ----
+  let submitted = false;
+  const deadline = Date.now() + DURATION_SECONDS * 1000;
+  function tick() {
+    const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    const m = Math.floor(left / 60), s = left % 60;
+    document.getElementById("timer-text").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    document.getElementById("timer").classList.toggle("is-warning", left <= 300);
+    if (left <= 0) { clearInterval(timer); submit(true); }
+  }
+  const timer = setInterval(tick, 1000);
+  tick();
+
+  // ---- Copy / paste / drop / context-menu lockout ----
+  ["copy", "cut", "paste", "drop", "dragstart"].forEach((evt) => {
+    document.addEventListener(evt, (e) => { e.preventDefault(); }, true);
+  });
+  document.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      if (["c", "x", "v", "u", "s", "p"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+      if (e.key === "Insert") {
+        e.preventDefault();
+      }
+    }
+    if (e.shiftKey && (e.key === "Insert" || e.key === "Delete")) {
+      e.preventDefault();
+    }
+  });
+
+  // ---- Tab-switch warning ----
+  let leftWhileActive = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (!submitted) { tabSwitches++; leftWhileActive = true; } }
+    else if (leftWhileActive) { leftWhileActive = false; alert("Leaving the test is recorded."); }
+  });
+
+  function submit(auto) {
+    if (submitted) return;
+    const c1 = wordCount(t1.value), c2 = wordCount(t2.value);
+    if (!auto && (c1 < 1 || c2 < 1)) return;
+    if (!auto && !confirm("Submit your CEFR Writing? Once submitted, your exam cannot be changed.")) return;
+
+    submitted = true;
+    clearInterval(timer);
+    fetch(SUBMIT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({
+        session_id: SESSION_ID,
+        task1_text: t1.value,
+        task2_text: t2.value,
+        task1_word_count: c1,
+        task2_word_count: c2,
+        tab_switches: tabSwitches
+      })
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.next) window.location.href = data.next;
+        else submitted = false;
+      })
+      .catch(() => {
+        submitted = false;
+        alert("Could not submit. Check your connection and try again.");
+      });
+  }
+
+  submitBtn.addEventListener("click", () => submit(false));
+})();
+</script>
+{% endblock %}
+

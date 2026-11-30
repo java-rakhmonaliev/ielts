@@ -51,10 +51,16 @@
   <a class="pf-backlink" href="{% url 'exams:dashboard' %}">← Back to your tests</a>
 
   <div class="rz-head">
-    <div class="rz-eyebrow">Test Report Form</div>
+    <div class="rz-eyebrow">{% if is_cefr %}Uzbekistan Multi-level CEFR Test Report{% else %}Test Report Form{% endif %}</div>
     <div class="rz-title">{{ session.mock_exam.title }}</div>
     <div class="rz-sub">{{ session.student.full_name }} · sat {{ session.completed_at|date:"j M Y"|default:session.started_at|date:"j M Y" }}</div>
-    <div class="rz-overall"{% if overall and overall != "—" %} data-celebrate{% endif %}><span class="lab">Overall Band Score</span><span class="val" data-countup="{{ overall }}">{{ overall }}</span></div>
+    <div class="rz-overall"{% if overall and overall != "—" %} data-celebrate{% endif %}>
+      <span class="lab">{% if is_cefr %}Overall CEFR Score{% else %}Overall Band Score{% endif %}</span>
+      <span class="val" data-countup="{{ overall }}">{{ overall }}</span>
+      {% if is_cefr and overall_level and overall_level != "—" %}
+      <span class="lab" style="color:var(--yellow);font-size:22px;margin-left:8px;padding:4px 12px;background:rgba(245,200,0,.15);border-radius:999px;">{{ overall_level }}</span>
+      {% endif %}
+    </div>
   </div>
 
   <div class="rz-tabs">
@@ -71,7 +77,7 @@
   <section class="rz-panel" id="panel-{{ s.key }}">
     <div class="rz-panel-head">
       <h2>{{ s.name }}</h2>
-      <span class="s">Band {{ s.band }}{% if s.score %} · {{ s.score }}{% endif %}</span>
+      <span class="s">{% if is_cefr %}Score {{ s.band }}{% else %}Band {{ s.band }}{% endif %}{% if s.score %} · {{ s.score }}{% endif %}</span>
     </div>
 
     {% if s.kind == "sheet" %}

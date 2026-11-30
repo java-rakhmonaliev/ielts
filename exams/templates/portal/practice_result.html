@@ -34,7 +34,12 @@
     <div class="pr-score" style="margin-top:12px;">
       <span class="band">{{ band }}</span>
       <span class="sub">
-        {% if attempt.skill == 'writing' %}estimated band{% else %}band · {{ attempt.score }}/{{ attempt.total }} correct ({{ pct }}%){% endif %}
+        {% if is_cefr %}
+          CEFR Level · {% if attempt.cefr_score is not None %}<strong>{{ attempt.cefr_score }}/75 pts</strong>{% endif %}
+          {% if attempt.skill != 'writing' %} · {{ attempt.score }}/{{ attempt.total }} correct ({{ pct }}%){% endif %}
+        {% else %}
+          {% if attempt.skill == 'writing' %}estimated band{% else %}band · {{ attempt.score }}/{{ attempt.total }} correct ({{ pct }}%){% endif %}
+        {% endif %}
       </span>
     </div>
   </div>

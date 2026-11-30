@@ -69,12 +69,14 @@ class ReadingTestAdmin(admin.ModelAdmin):
     inlines = [ReadingMapImageInline]
     list_display = (
         "title",
+        "exam_type",
         "status_badge",
         "question_progress",
         "duration_minutes",
         "published",
         "created_at",
     )
+    list_filter = ("exam_type", "status", "published")
     list_editable = ("published",)
     search_fields = ("title", "slug")
     readonly_fields = (
@@ -88,7 +90,7 @@ class ReadingTestAdmin(admin.ModelAdmin):
         "updated_at",
     )
     fieldsets = (
-        (None, {"fields": ("title", "slug", "password", "raw_pdf", "answer_key_file", "duration_minutes")}),
+        (None, {"fields": ("title", "slug", "exam_type", "password", "raw_pdf", "answer_key_file", "duration_minutes")}),
         (
             "Badge (optional)",
             {

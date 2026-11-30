@@ -36,8 +36,19 @@ class ReadingTest(models.Model):
         EXTRACTION_FAILED = "extraction_failed", "Extraction failed"
         GENERATED = "generated", "HTML generated"
 
+    class ExamType(models.TextChoices):
+        IELTS = "ielts", "IELTS"
+        CEFR = "cefr", "CEFR Multi-level"
+
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
+    exam_type = models.CharField(
+        max_length=10,
+        choices=ExamType.choices,
+        default=ExamType.IELTS,
+        blank=True,
+        help_text="IELTS (3 passages, 40 Qs) or CEFR Multi-level (5 parts, 35 Qs).",
+    )
     password = models.CharField(
         max_length=100,
         help_text="Gate password the test taker types in before starting.",

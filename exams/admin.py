@@ -38,6 +38,7 @@ from .models import (
     SpeakingBooking,
     SpeakingSlot,
     Student,
+    SkillAttempt,
     Voucher,
     VoucherRedemption,
     WritingPrompt,
@@ -55,7 +56,8 @@ class MockExamAdmin(admin.ModelAdmin):
         "<b>For self-serve platform students:</b> tick <b>Published</b> and they can take it from their "
         "dashboard (first mock free, rest Pro). Students never see a score until you Publish results."
     )
-    list_display = ("title", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
+    list_display = ("title", "exam_type", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
+    list_filter = ("exam_type", "published", "is_active")
     list_editable = ("published",)
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
@@ -86,7 +88,8 @@ class WritingPromptAdmin(admin.ModelAdmin):
         "task needs one) and the Task 2 essay question. Tick <b>Published</b> to offer it in the "
         "student Writing practice catalogue, or attach it to a <b>Mock exam</b>."
     )
-    list_display = ("title", "published", "created_at")
+    list_display = ("title", "exam_type", "published", "created_at")
+    list_filter = ("exam_type", "published")
     list_editable = ("published",)
 
 
@@ -136,12 +139,13 @@ class PracticeDrillAdmin(admin.ModelAdmin):
         "to include (e.g. <code>[3]</code> for Reading Section 3 only). Then <b>copy the student "
         "link</b> at the top and share it — that's the page they open to sit the drill."
     )
-    list_display = ("title", "skill", "is_active", "copy_link", "created_at")
+    list_display = ("title", "exam_type", "skill", "is_active", "copy_link", "created_at")
+    list_filter = ("exam_type", "skill", "is_active")
     prepopulated_fields = {"slug": ("title",)}
     readonly_fields = ("student_link",)
     fields = (
         "student_link",
-        "title", "slug", "password", "skill",
+        "title", "slug", "exam_type", "password", "skill",
         "listening_test", "reading_test", "include_parts", "is_active",
     )
 
@@ -270,7 +274,7 @@ class ExamSessionAdmin(admin.ModelAdmin):
     change_list_template = "admin/exams/examsession/change_list.html"
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
-        if lookup in ("sitting__id__exact", "sitting__isnull", "mock_exam__id__exact"):
+        if lookup in ("sitting__id__exact", "sitting__isnull", "mock_exam__id__exact", "mock_exam__exam_type__exact", "mock_exam__exam_type"):
             return True
         return super().lookup_allowed(lookup, value, *args, **kwargs)
 
@@ -478,6 +482,8 @@ class ExamSessionAdmin(admin.ModelAdmin):
         result = getattr(obj, "listening_result", None)
         if not result:
             return "—"
+        if obj.is_cefr:
+            return f"{obj.cefr_listening_score} pts ({result.score}/35)"
         return f"{bands.fmt(obj.listening_band)} ({result.score}/40)"
 
     @admin.display(description="Reading", ordering="reading_result__score")
@@ -485,6 +491,8 @@ class ExamSessionAdmin(admin.ModelAdmin):
         result = getattr(obj, "reading_result", None)
         if not result:
             return "—"
+        if obj.is_cefr:
+            return f"{obj.cefr_reading_score} pts ({result.score}/35)"
         return f"{bands.fmt(obj.reading_band)} ({result.score}/40)"
 
     @admin.display(description="Writing")
@@ -492,12 +500,21 @@ class ExamSessionAdmin(admin.ModelAdmin):
         result = getattr(obj, "writing_result", None)
         if not result:
             return "—"
+        if obj.is_cefr:
+            if result.cefr_score is not None:
+                return f"{result.cefr_score} pts ({result.cefr_level or 'CEFR'})"
+            if result.band is None:
+                return "not marked"
+            return f"{obj.cefr_writing_score} pts"
         if result.band is None:
             return "not marked"
         return f"{bands.fmt(result.band)} (T1 {bands.fmt(result.task1_band)} / T2 {bands.fmt(result.task2_band)})"
 
     @admin.display(description="Overall")
     def overall_display(self, obj):
+        if obj.is_cefr:
+            score = obj.cefr_overall_score
+            return f"{score} pts ({obj.cefr_overall_level})" if score is not None else "—"
         overall = obj.overall_band
         return bands.fmt(overall) if overall is not None else "—"
 
@@ -946,6 +963,28 @@ class WritingResultAdmin(AutoRecordAdmin):
 class PracticeAttemptAdmin(AutoRecordAdmin):
     help_intro = "Auto-saved record of a completed <b>practice drill</b>."
     list_display = ("drill", "student_name", "score", "total", "submitted_at")
+
+
+@admin.register(SkillAttempt)
+class SkillAttemptAdmin(admin.ModelAdmin):
+    help_intro = "Auto-saved record of a student's <b>catalog skill practice attempt</b>."
+    list_display = ("student", "exam_type", "skill", "score_display", "completed", "created_at")
+    list_filter = ("exam_type", "skill", "completed")
+    search_fields = ("student__full_name",)
+    readonly_fields = ("created_at",)
+
+    @admin.display(description="Result")
+    def score_display(self, obj):
+        if not obj.completed:
+            return "in progress"
+        if obj.exam_type == "cefr":
+            score = f"{obj.cefr_score}/75" if obj.cefr_score is not None else "—"
+            level = f" ({obj.cefr_level})" if obj.cefr_level else ""
+            raw = f" [raw {obj.score}/{obj.total}]" if obj.score is not None else ""
+            return f"{score}{level}{raw}"
+        band = bands.fmt(obj.band) if obj.band is not None else "—"
+        raw = f" ({obj.score}/{obj.total})" if obj.score is not None else ""
+        return f"Band {band}{raw}"
 
 
 admin.site.unregister(Group)
