@@ -17,7 +17,7 @@ GUNICORN_TIMEOUT="${GUNICORN_TIMEOUT:-300}"
 GUNICORN_WORKERS="${GUNICORN_WORKERS:-2}"
 GUNICORN_THREADS="${GUNICORN_THREADS:-4}"
 exec gunicorn config.wsgi:application \
-    --bind "0.0.0.0:${PORT:-8000}" \
+    --bind "0.0.0.0:${PORT:-8080}" \
     --worker-class gthread \
     --workers "$GUNICORN_WORKERS" \
     --threads "$GUNICORN_THREADS" \

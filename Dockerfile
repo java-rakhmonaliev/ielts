@@ -20,5 +20,5 @@ COPY . .
 RUN DJANGO_SECRET_KEY=build-only DJANGO_DEBUG=False python manage.py collectstatic --noinput \
     && chmod +x docker/entrypoint.sh
 
-EXPOSE 8000
+EXPOSE 8080
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
