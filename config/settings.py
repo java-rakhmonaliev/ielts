@@ -21,7 +21,14 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 railway_domain = env("RAILWAY_PUBLIC_DOMAIN", default="")
-_allowed_defaults = ["localhost", "127.0.0.1", ".railway.app", ".up.railway.app"]
+_allowed_defaults = [
+    "localhost",
+    "127.0.0.1",
+    ".railway.app",
+    ".up.railway.app",
+    "wunderkindlc.uz",
+    ".wunderkindlc.uz",
+]
 if railway_domain:
     _allowed_defaults.append(railway_domain)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=_allowed_defaults)
@@ -222,7 +229,12 @@ STORAGES["staticfiles"]["BACKEND"] = env(
 # suite (which runs with DEBUG=False) and local dev are unaffected; the server's
 # .env turns them on. Behind a reverse proxy (Caddy) that terminates TLS.
 # ---------------------------------------------------------------------------
-_csrf_defaults = ["https://*.railway.app", "https://*.up.railway.app"]
+_csrf_defaults = [
+    "https://*.railway.app",
+    "https://*.up.railway.app",
+    "https://wunderkindlc.uz",
+    "https://*.wunderkindlc.uz",
+]
 if railway_domain:
     _csrf_defaults.append(f"https://{railway_domain}")
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=_csrf_defaults)
