@@ -20,7 +20,11 @@ environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+railway_domain = env("RAILWAY_PUBLIC_DOMAIN", default="")
+_allowed_defaults = ["localhost", "127.0.0.1", ".railway.app", ".up.railway.app"]
+if railway_domain:
+    _allowed_defaults.append(railway_domain)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=_allowed_defaults)
 
 
 # Application definition
@@ -162,7 +166,10 @@ USE_S3 = env.bool("USE_S3", default=False)
 # server. When a request is available (admin "Generate", the exam flow) the
 # request host is used instead. In production, set this to your public domain —
 # or enable USE_S3 so audio URLs are already absolute (https://bucket/...).
-SITE_URL = env("SITE_URL", default="")
+SITE_URL = env(
+    "SITE_URL",
+    default=f"https://{railway_domain}" if railway_domain else "",
+)
 
 if USE_S3:
     INSTALLED_APPS.append("storages")
@@ -215,7 +222,10 @@ STORAGES["staticfiles"]["BACKEND"] = env(
 # suite (which runs with DEBUG=False) and local dev are unaffected; the server's
 # .env turns them on. Behind a reverse proxy (Caddy) that terminates TLS.
 # ---------------------------------------------------------------------------
-CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+_csrf_defaults = ["https://*.railway.app", "https://*.up.railway.app"]
+if railway_domain:
+    _csrf_defaults.append(f"https://{railway_domain}")
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=_csrf_defaults)
 SESSION_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", default=False)
 CSRF_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", default=False)
 SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=False)
