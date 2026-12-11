@@ -312,9 +312,18 @@ class ReadingTestAdmin(admin.ModelAdmin):
         test = self.get_object(request, pk)
         if test is None or not test.generated_html:
             raise Http404
+        try:
+            fh = test.generated_html.open("rb")
+        except (FileNotFoundError, OSError):
+            self.message_user(
+                request,
+                f"{test}: the generated HTML file is missing from server storage — click 'Generate test' to rebuild it.",
+                level=messages.ERROR,
+            )
+            return redirect("admin:reading_readingtest_change", pk)
         filename = test.generated_html.name.rsplit("/", 1)[-1]
         response = FileResponse(
-            test.generated_html.open("rb"),
+            fh,
             as_attachment=True,
             filename=filename,
         )
@@ -340,37 +349,55 @@ class ReadingTestAdmin(admin.ModelAdmin):
         test.save(update_fields=["status", "extraction_started_at"])
 
         try:
-            pdf_bytes = test.raw_pdf.read()
+            try:
+                with test.raw_pdf.open("rb") as f:
+                    pdf_bytes = f.read()
+            except (FileNotFoundError, OSError) as exc:
+                raise ExtractionError(
+                    "The uploaded PDF file is missing from server storage (if running on Railway without a mounted /app/media Volume, redeploys wipe local uploads). Please re-upload the PDF and try again."
+                ) from exc
             # An uploaded answer key is sent alongside the paper; when the paper
             # already contains the answers this stays empty and the AI reads
             # them from the paper itself.
             key_bytes, key_name = None, ""
             if test.answer_key_file:
-                key_bytes = test.answer_key_file.read()
-                key_name = test.answer_key_file.name
+                try:
+                    with test.answer_key_file.open("rb") as f:
+                        key_bytes = f.read()
+                    key_name = test.answer_key_file.name
+                except (FileNotFoundError, OSError) as exc:
+                    raise ExtractionError(
+                        "The uploaded answer key file is missing from server storage. Please re-upload it (or clear the field) and try again."
+                    ) from exc
             data = extract_with_fallback(
                 pdf_bytes,
                 answer_key_bytes=key_bytes,
                 answer_key_name=key_name,
                 exam_type=test.exam_type or ReadingTest.ExamType.IELTS,
             )
+            # Repair passes before validating, or these questions fail validation
+            # and would score wrong: recover blanks left as printed "**6** ……"
+            # markers into real {{6}} tokens, collapse a split "choose TWO/THREE"
+            # into one multi_mcq block, and convert lettered matching answers to
+            # their option text.
+            total_q = self._total_questions(test)
+            data, _recovered = canonicalize_inline_blanks(data, total_q)
+            data, _merged = canonicalize_multi_select(data)
+            data, relettered = canonicalize_matching_answers(data)
+            errors = validate_extracted_data(data, total_q)
         except ExtractionError as exc:
             test.status = ReadingTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)
             test.save(update_fields=["status", "extraction_error"])
             self.message_user(request, f"{test}: extraction failed — {exc}", level=messages.ERROR)
             return
+        except Exception as exc:  # noqa: BLE001 — never crash admin with unhandled 500
+            test.status = ReadingTest.Status.EXTRACTION_FAILED
+            test.extraction_error = f"{type(exc).__name__}: {exc}"
+            test.save(update_fields=["status", "extraction_error"])
+            self.message_user(request, f"{test}: unexpected extraction error — {type(exc).__name__}: {exc}", level=messages.ERROR)
+            return
 
-        # Repair passes before validating, or these questions fail validation
-        # and would score wrong: recover blanks left as printed "**6** ……"
-        # markers into real {{6}} tokens, collapse a split "choose TWO/THREE"
-        # into one multi_mcq block, and convert lettered matching answers to
-        # their option text.
-        total_q = self._total_questions(test)
-        data, _recovered = canonicalize_inline_blanks(data, total_q)
-        data, _merged = canonicalize_multi_select(data)
-        data, relettered = canonicalize_matching_answers(data)
-        errors = validate_extracted_data(data, total_q)
         test.extracted_data = data
         test.validation_errors = errors
         test.extraction_error = ""

@@ -382,6 +382,18 @@ class AdminCleanlinessTests(TestCase):
             self.assertEqual(resp.status_code, 200, f"Failed for {url}")
             self.assertNotIn(f'href="{url}add/"', resp.content.decode(), f"Unexpected Add link on {url}")
 
+    def test_reextract_with_missing_pdf_shows_error_instead_of_500(self):
+        lt = ListeningTest.objects.create(
+            title="Missing PDF Test",
+            password="",
+            raw_pdf="listening_pdfs/2026/12/does_not_exist.pdf",
+        )
+        resp = self.client.post(reverse("admin:listening_listeningtest_extract", args=[lt.pk]), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        lt.refresh_from_db()
+        self.assertEqual(lt.status, ListeningTest.Status.EXTRACTION_FAILED)
+        self.assertIn("missing from server storage", lt.extraction_error)
+
 
 class SittingLobbyTests(TestCase):
     def setUp(self):
