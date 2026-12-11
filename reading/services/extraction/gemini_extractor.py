@@ -19,7 +19,10 @@ class GeminiExtractor(BaseExtractor):
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=self.api_key)
+        client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(timeout=120_000),
+        )
         total_q = 35 if exam_type == "cefr" else settings.READING_TOTAL_QUESTIONS
         prompt = build_extraction_prompt(total_q, exam_type=exam_type)
 

@@ -79,7 +79,7 @@ class ClaudeExtractor(BaseExtractor):
     def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "", exam_type: str = "ielts") -> dict:
         import anthropic
 
-        client = anthropic.Anthropic(api_key=self.api_key, timeout=180.0, max_retries=1)
+        client = anthropic.Anthropic(api_key=self.api_key, timeout=120.0, max_retries=0)
         total_q = 35 if exam_type == "cefr" else settings.READING_TOTAL_QUESTIONS
         prompt = build_extraction_prompt(total_q, exam_type=exam_type)
         content = (

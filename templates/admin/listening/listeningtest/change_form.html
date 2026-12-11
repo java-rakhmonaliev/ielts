@@ -42,7 +42,7 @@
     <p class="wk-next">
       {% if original.status == 'draft' %}Ready — click <b>Extract &amp; Generate</b> below to build the whole test from the PDF in one step.
       {% elif original.extraction_stalled %}Extraction stopped before it finished — most likely the server restarted mid-run. Nothing was saved; click <b>Extract &amp; Generate</b> to run it again.
-      {% elif original.status == 'extracting' %}Working on it… refresh this page in a moment.
+      {% elif original.status == 'extracting' %}Working on it… this page refreshes automatically every 3 seconds.
       {% elif original.status == 'extraction_failed' %}Extraction failed — see the error below, then try <b>Extract &amp; Generate</b> again.
       {% elif original.validation_errors %}Extracted, but there are validation issues to fix below. Correct them, then click <b>Generate test</b>.
       {% elif original.status == 'extracted' %}Extracted cleanly — click <b>Generate test</b> below to produce the downloadable file.
@@ -50,6 +50,9 @@
       {% endif %}
     </p>
   </div>
+  {% if original.status == 'extracting' and not original.extraction_stalled %}
+  <script>setTimeout(function () { window.location.reload(); }, 3000);</script>
+  {% endif %}
   {% endif %}
   {{ block.super }}
 {% endblock %}

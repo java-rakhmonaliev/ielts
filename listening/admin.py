@@ -1,7 +1,10 @@
 import json
+import sys
+import threading
 
 from django.conf import settings
 from django.contrib import admin, messages
+from django.db import close_old_connections, connection
 from django.utils import timezone
 from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404
@@ -23,6 +26,15 @@ from .services.validation import (
 admin.site.site_header = "Wunderkind LC — Exam Studio"
 admin.site.site_title = "Wunderkind LC Exam Studio"
 admin.site.index_title = "Exam Studio"
+
+
+def _should_extract_async():
+    """Run AI extraction in a background thread on Postgres (production/Railway)
+    so Cloudflare/browser HTTP timeouts never kill a 40-100s extraction call.
+    Keep tests and local SQLite synchronous to avoid SQLite write locks."""
+    if "test" in sys.argv or getattr(settings, "EXTRACTION_SYNC", False):
+        return False
+    return connection.vendor != "sqlite"
 
 
 def _ai_provider_ready():
@@ -364,86 +376,132 @@ class ListeningTestAdmin(admin.ModelAdmin):
     # ------------------------------------------------------------------
     # Shared logic behind both the bulk actions and the per-object views
     # ------------------------------------------------------------------
-    def _process(self, request, test):
-        """One click: extract, and if it validates cleanly, generate the HTML
-        immediately. Stops at extraction if there are validation issues to fix,
-        so the two-step path is only needed when something actually needs a
-        human's eyes."""
-        self._extract(request, test)
-        test.refresh_from_db()
-        if test.extracted_data and not test.validation_errors:
-            self._generate(request, test)
-
-    def _extract(self, request, test):
+    def _read_source_files(self, test):
+        """Read raw_pdf + optional answer_key_file bytes up-front so missing files
+        fail immediately instead of stranding the row in EXTRACTING."""
         if not test.raw_pdf:
-            self.message_user(request, f"{test}: no PDF uploaded.", level=messages.ERROR)
-            return
-
-        test.status = ListeningTest.Status.EXTRACTING
-        test.extraction_started_at = timezone.now()
-        test.save(update_fields=["status", "extraction_started_at"])
-
+            raise ExtractionError("no PDF uploaded.")
         try:
+            with test.raw_pdf.open("rb") as f:
+                pdf_bytes = f.read()
+        except (FileNotFoundError, OSError) as exc:
+            raise ExtractionError(
+                "The uploaded PDF file is missing from server storage (mount a persistent Volume at /app/media on Railway so uploads survive redeploys). Please re-upload the PDF and try again."
+            ) from exc
+        key_bytes, key_name = None, ""
+        if test.answer_key_file:
             try:
-                with test.raw_pdf.open("rb") as f:
-                    pdf_bytes = f.read()
+                with test.answer_key_file.open("rb") as f:
+                    key_bytes = f.read()
+                key_name = test.answer_key_file.name
             except (FileNotFoundError, OSError) as exc:
                 raise ExtractionError(
-                    "The uploaded PDF file is missing from server storage (if running on Railway without a mounted /app/media Volume, redeploys wipe local uploads). Please re-upload the PDF and try again."
+                    "The uploaded answer key file is missing from server storage. Please re-upload it (or clear the field) and try again."
                 ) from exc
-            # An uploaded answer key is sent alongside the paper; when the paper
-            # already contains the answers this stays empty and the AI reads
-            # them from the paper itself.
-            key_bytes, key_name = None, ""
-            if test.answer_key_file:
+        return pdf_bytes, key_bytes, key_name
+
+    def _run_extraction_job(self, test_pk, pdf_bytes, key_bytes, key_name, auto_generate=False):
+        """Core extraction (+ optional HTML generation) safe to run either
+        synchronously or inside a background worker thread."""
+        close_old_connections()
+        try:
+            test = ListeningTest.objects.get(pk=test_pk)
+            try:
+                data = extract_with_fallback(
+                    pdf_bytes,
+                    answer_key_bytes=key_bytes,
+                    answer_key_name=key_name,
+                    exam_type=test.exam_type or ListeningTest.ExamType.IELTS,
+                )
+                total_q = self._total_questions(test)
+                data, _merged = canonicalize_multi_select(data)
+                data, _relettered = canonicalize_matching_answers(data)
+                errors = validate_extracted_data(data, total_q)
+            except ExtractionError as exc:
+                test.status = ListeningTest.Status.EXTRACTION_FAILED
+                test.extraction_error = str(exc)
+                test.save(update_fields=["status", "extraction_error"])
+                return ("error", f"{test}: extraction failed — {exc}")
+            except Exception as exc:  # noqa: BLE001 — never leave row stuck in EXTRACTING
+                test.status = ListeningTest.Status.EXTRACTION_FAILED
+                test.extraction_error = f"{type(exc).__name__}: {exc}"
+                test.save(update_fields=["status", "extraction_error"])
+                return ("error", f"{test}: unexpected extraction error — {type(exc).__name__}: {exc}")
+
+            test.extracted_data = data
+            test.validation_errors = errors
+            test.extraction_error = ""
+            test.status = ListeningTest.Status.EXTRACTED
+            test.save(update_fields=["extracted_data", "validation_errors", "extraction_error", "status"])
+
+            if errors:
+                return (
+                    "warning",
+                    f"{test}: extracted, but {len(errors)} validation issue(s) need fixing before you generate the HTML.",
+                )
+
+            if auto_generate:
                 try:
-                    with test.answer_key_file.open("rb") as f:
-                        key_bytes = f.read()
-                    key_name = test.answer_key_file.name
-                except (FileNotFoundError, OSError) as exc:
-                    raise ExtractionError(
-                        "The uploaded answer key file is missing from server storage. Please re-upload it (or clear the field) and try again."
-                    ) from exc
-            data = extract_with_fallback(
-                pdf_bytes,
-                answer_key_bytes=key_bytes,
-                answer_key_name=key_name,
-                exam_type=test.exam_type or ListeningTest.ExamType.IELTS,
-            )
-            # Collapse a split "choose TWO/THREE" into one multi_mcq block, and
-            # convert lettered matching answers to their option text — both before
-            # validating, or those questions fail validation and would score wrong.
-            total_q = self._total_questions(test)
-            data, _merged = canonicalize_multi_select(data)
-            data, relettered = canonicalize_matching_answers(data)
-            errors = validate_extracted_data(data, total_q)
+                    html = generate_html(test)
+                except GenerationError as exc:
+                    return ("error", f"{test}: extracted cleanly, but HTML generation failed — {exc}")
+                filename = f"{test.slug}.html"
+                test.generated_html.save(filename, ContentFile(html.encode("utf-8")), save=False)
+                test.status = ListeningTest.Status.GENERATED
+                test.save(update_fields=["generated_html", "status"])
+                return ("success", f"{test}: extracted and HTML generated — {total_q} questions ready.")
+
+            return ("success", f"{test}: extracted and validated — {total_q} questions all accounted for.")
+        finally:
+            close_old_connections()
+
+    def _start_extraction(self, request, test, auto_generate=False):
+        try:
+            pdf_bytes, key_bytes, key_name = self._read_source_files(test)
         except ExtractionError as exc:
             test.status = ListeningTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)
             test.save(update_fields=["status", "extraction_error"])
             self.message_user(request, f"{test}: extraction failed — {exc}", level=messages.ERROR)
             return
-        except Exception as exc:  # noqa: BLE001 — never crash admin with unhandled 500
-            test.status = ListeningTest.Status.EXTRACTION_FAILED
-            test.extraction_error = f"{type(exc).__name__}: {exc}"
-            test.save(update_fields=["status", "extraction_error"])
-            self.message_user(request, f"{test}: unexpected extraction error — {type(exc).__name__}: {exc}", level=messages.ERROR)
-            return
 
-        test.extracted_data = data
-        test.validation_errors = errors
+        test.status = ListeningTest.Status.EXTRACTING
+        test.extraction_started_at = timezone.now()
         test.extraction_error = ""
-        test.status = ListeningTest.Status.EXTRACTED
-        test.save(update_fields=["extracted_data", "validation_errors", "extraction_error", "status"])
+        test.save(update_fields=["status", "extraction_started_at", "extraction_error"])
 
-        if errors:
+        if _should_extract_async():
+            t = threading.Thread(
+                target=self._run_extraction_job,
+                args=(test.pk, pdf_bytes, key_bytes, key_name, auto_generate),
+                daemon=True,
+                name=f"listening-extract-{test.pk}",
+            )
+            t.start()
             self.message_user(
                 request,
-                f"{test}: extracted, but {len(errors)} validation issue(s) need fixing before you generate the HTML.",
-                level=messages.WARNING,
+                f"{test}: extraction started in the background — this page will refresh automatically once it finishes.",
+                level=messages.INFO,
             )
-        else:
-            self.message_user(request, f"{test}: extracted and validated — {total_q} questions all accounted for.", level=messages.SUCCESS)
+            return
+
+        level_name, msg = self._run_extraction_job(
+            test.pk, pdf_bytes, key_bytes, key_name, auto_generate=auto_generate
+        )
+        level_map = {
+            "error": messages.ERROR,
+            "warning": messages.WARNING,
+            "success": messages.SUCCESS,
+        }
+        self.message_user(request, msg, level=level_map.get(level_name, messages.INFO))
+
+    def _process(self, request, test):
+        """One click: extract, and if it validates cleanly, generate the HTML
+        immediately."""
+        self._start_extraction(request, test, auto_generate=True)
+
+    def _extract(self, request, test):
+        self._start_extraction(request, test, auto_generate=False)
 
     def _generate(self, request, test):
         if not test.extracted_data:

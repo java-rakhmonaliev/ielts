@@ -92,7 +92,7 @@ class ClaudeExtractor(BaseExtractor):
 
         # A bounded timeout (vs the SDK's 10-minute default) so a stalled call
         # fails fast with a clear message instead of hanging on "Extracting…".
-        client = anthropic.Anthropic(api_key=self.api_key, timeout=180.0, max_retries=1)
+        client = anthropic.Anthropic(api_key=self.api_key, timeout=120.0, max_retries=0)
         total_q = 35 if exam_type == "cefr" else settings.LISTENING_TOTAL_QUESTIONS
         prompt = build_extraction_prompt(total_q, exam_type=exam_type)
         content = (

@@ -116,7 +116,7 @@ class ReadingTest(models.Model):
     # a deploy recreating the container, a restart, a crash — nothing is left to
     # write a final status, so the row sits on "Extracting…" forever and the
     # admin cheerfully says "working on it". Treat a long-running one as dead.
-    STALE_EXTRACTION_MINUTES = 15
+    STALE_EXTRACTION_MINUTES = 4
 
     @property
     def extraction_stalled(self):
