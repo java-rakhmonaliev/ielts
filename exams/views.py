@@ -71,6 +71,31 @@ def _no_store(response):
     return response
 
 
+def _session_lobby_target(session):
+    """Return the lobby controller (Sitting or MockExam) if this session came
+    through the classroom /exam/ code gate, else None (self-serve portal)."""
+    if session.sitting_id and session.sitting.wait_for_teacher:
+        return session.sitting
+    if session.student.user_id is None and session.mock_exam.wait_for_teacher:
+        return session.mock_exam
+    return None
+
+
+def _session_is_waiting(session):
+    target = _session_lobby_target(session)
+    return bool(target and target.is_waiting)
+
+
+def _lobby_joined_count(session):
+    if session.sitting_id:
+        return session.sitting.sessions.count()
+    return session.mock_exam.sessions.filter(
+        sitting__isnull=True,
+        student__user__isnull=True,
+        status=ExamSession.Status.IN_PROGRESS,
+    ).count()
+
+
 def _session_ctx(request, session, part):
     ctx = {
         "sessionId": session.id,
@@ -79,14 +104,17 @@ def _session_ctx(request, session, part):
         "csrfToken": get_token(request),
         "showResults": False,
     }
-    if part == "listening" and session.sitting_id and session.sitting.wait_for_teacher:
-        ctx.update({
-            "teacherControlled": True,
-            "waitForTeacher": bool(session.sitting.is_waiting),
-            "sittingName": session.sitting.name,
-            "waitingStatusUrl": reverse("exams:waiting_status", args=[session.id]),
-            "joinedCount": session.sitting.sessions.count(),
-        })
+    if part == "listening":
+        target = _session_lobby_target(session)
+        if target is not None:
+            label = getattr(target, "name", None) or target.title
+            ctx.update({
+                "teacherControlled": True,
+                "waitForTeacher": bool(target.is_waiting),
+                "sittingName": label,
+                "waitingStatusUrl": reverse("exams:waiting_status", args=[session.id]),
+                "joinedCount": _lobby_joined_count(session),
+            })
     return ctx
 
 
@@ -161,13 +189,11 @@ def waiting(request, session_id):
 
 def waiting_status(request, session_id):
     session = _owned_session(request, session_id)
-    sitting = session.sitting
-    started = not sitting or not sitting.is_waiting
-    joined_count = sitting.sessions.count() if sitting else 1
+    started = not _session_is_waiting(session)
     return _no_store(JsonResponse({
         "started": started,
         "next": reverse("exams:listening", args=[session.id]),
-        "joined_count": joined_count,
+        "joined_count": _lobby_joined_count(session),
     }))
 
 
@@ -185,7 +211,7 @@ def listening(request, session_id):
 
 def reading(request, session_id):
     session = _owned_session(request, session_id)
-    if session.sitting and session.sitting.is_waiting:
+    if _session_is_waiting(session):
         return redirect("exams:listening", session_id=session.id)
     if hasattr(session, "reading_result"):
         nxt = "exams:writing" if session.mock_exam.has_writing else "exams:done"
@@ -200,7 +226,7 @@ def reading(request, session_id):
 
 def writing(request, session_id):
     session = _owned_session(request, session_id)
-    if session.sitting and session.sitting.is_waiting:
+    if _session_is_waiting(session):
         return redirect("exams:listening", session_id=session.id)
     if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)

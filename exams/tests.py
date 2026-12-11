@@ -65,7 +65,8 @@ def _make_exam():
     rt = ReadingTest.objects.create(title="R", password="rp", extracted_data=R_DATA)
     wp = WritingPrompt.objects.create(title="W", task1_question="Describe the chart.", task2_question="Discuss.")
     exam = MockExam.objects.create(
-        title="Full Mock", published=True, listening_test=lt, reading_test=rt, writing_prompt=wp
+        title="Full Mock", published=True, listening_test=lt, reading_test=rt, writing_prompt=wp,
+        started_at=timezone.now(),
     )
     # The supervised entry code lives on a Sitting now, not the mock.
     # Mark fixture sitting as already started so flow tests exercise the papers directly;
@@ -740,10 +741,10 @@ class AdminUiTests(TestCase):
         # The core studio tools are present on the dashboard.
         self.assertIn("/admin/exams/mockexam/", body)
         self.assertIn("/admin/exams/examsession/", body)
-        self.assertIn("/admin/exams/sitting/", body)
         # Hidden / removed models stay off the dashboard.
         self.assertNotIn("/admin/exams/enrollment/", body)
         self.assertNotIn("/admin/exams/offlineexam/", body)
+        self.assertNotIn("/admin/exams/sitting/", body)
 
     def test_hidden_records_are_still_reachable_directly(self):
         """Hidden from the index, not removed — links and inlines still work."""

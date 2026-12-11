@@ -1,6 +1,7 @@
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.db import models
 from django.db.models import Count
 from django.utils import timezone
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -52,17 +53,45 @@ from .models import (
 @admin.register(MockExam)
 class MockExamAdmin(admin.ModelAdmin):
     help_intro = (
-        "<b>Mock exams</b> are the full test a student sits — Listening → Reading → Writing, "
-        "timed, in one sitting. They are reusable <b>content</b>.<br>"
-        "<b>For a class:</b> create a <b>Sitting</b> of this mock (its own code) — students type that "
-        "code on /exam and their results rank within that sitting.<br>"
-        "<b>For self-serve platform students:</b> tick <b>Published</b> and they can take it from their "
-        "dashboard (first mock free, rest Pro). Students never see a score until you Publish results."
+        "<b>Mock exams</b> combine Listening, Reading, and optional Writing into one timed exam.<br>"
+        "Set an <b>Exam code</b> and students type it on /exam/ to check in — they wait on the "
+        "<b>Wait for GOAT teacher to start</b> screen until you click <b>Start Mock</b> in the Control Room."
     )
-    list_display = ("title", "exam_type", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active")
+    list_display = ("title", "exam_type", "password", "lobby_status", "live_control", "published", "is_active")
     list_editable = ("published",)
-    search_fields = ("title",)
+    search_fields = ("title", "password")
     prepopulated_fields = {"slug": ("title",)}
+    readonly_fields = ("started_at",)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            checked_in_count=Count("sessions", filter=models.Q(sessions__sitting__isnull=True, sessions__student__user__isnull=True, sessions__status=ExamSession.Status.IN_PROGRESS))
+        )
+
+    def get_urls(self):
+        custom = [
+            path(
+                "<int:mock_id>/control/",
+                self.admin_site.admin_view(self.control_view),
+                name="exams_mockexam_control",
+            ),
+            path(
+                "<int:mock_id>/status/",
+                self.admin_site.admin_view(self.status_json_view),
+                name="exams_mockexam_status",
+            ),
+            path(
+                "<int:mock_id>/start-now/",
+                self.admin_site.admin_view(self.start_now_view),
+                name="exams_mockexam_start_now",
+            ),
+            path(
+                "<int:mock_id>/reset-lobby/",
+                self.admin_site.admin_view(self.reset_lobby_view),
+                name="exams_mockexam_reset_lobby",
+            ),
+        ]
+        return custom + super().get_urls()
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
         if lookup in ("exam_type", "exam_type__exact"):
@@ -72,6 +101,125 @@ class MockExamAdmin(admin.ModelAdmin):
     @admin.display(description="Format")
     def format_label(self, obj):
         return obj.format_label
+
+    @admin.display(description="Lobby")
+    def lobby_status(self, obj):
+        if not obj.password:
+            return format_html('<span class="wk-pill"><span class="wk-pill-dot"></span>{}</span>', "No code")
+        count = getattr(obj, "checked_in_count", None)
+        if count is None:
+            count = obj.sessions.filter(
+                sitting__isnull=True,
+                student__user__isnull=True,
+                status=ExamSession.Status.IN_PROGRESS,
+            ).count()
+        if obj.is_waiting:
+            return format_html(
+                '<span class="wk-pill wk-pill--warn"><span class="wk-pill-dot"></span>{}</span>',
+                f"Waiting · {count} ready",
+            )
+        return format_html(
+            '<span class="wk-pill wk-pill--success"><span class="wk-pill-dot"></span>{}</span>',
+            f"Live · {count} active",
+        )
+
+    @admin.display(description="Control")
+    def live_control(self, obj):
+        ctrl_url = reverse("admin:exams_mockexam_control", args=[obj.pk])
+        if obj.password and obj.is_waiting:
+            return format_html(
+                '<a class="wk-mini-btn wk-mini-btn--start" href="{}">▶ Start Mock</a>',
+                ctrl_url,
+            )
+        return format_html('<a class="wk-mini-btn" href="{}">Control Room →</a>', ctrl_url)
+
+    def _roster_payload(self, mock):
+        sessions = (
+            mock.sessions.filter(sitting__isnull=True, student__user__isnull=True)
+            .select_related("student", "listening_result", "reading_result", "writing_result")
+            .order_by("-started_at")[:80]
+        )
+        rows = []
+        for s in reversed(list(sessions)):
+            if s.status == ExamSession.Status.COMPLETED:
+                stage, tone = "Completed", "success"
+            elif hasattr(s, "reading_result"):
+                stage, tone = "Writing", "info"
+            elif hasattr(s, "listening_result"):
+                stage, tone = "Reading", "info"
+            elif mock.is_waiting:
+                stage, tone = "Waiting in lobby", "warn"
+            else:
+                stage, tone = "Listening", "info"
+            rows.append({
+                "id": s.pk,
+                "name": s.student.full_name,
+                "joined_at": timezone.localtime(s.started_at).strftime("%H:%M:%S"),
+                "stage": stage,
+                "tone": tone,
+                "url": reverse("admin:exams_examsession_change", args=[s.pk]),
+            })
+        return rows
+
+    def control_view(self, request, mock_id):
+        mock = get_object_or_404(MockExam, pk=mock_id)
+        roster = self._roster_payload(mock)
+        exam_entry_url = request.build_absolute_uri(reverse("exams:home"))
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"{mock.title} — Live Control",
+            "mock": mock,
+            "roster": roster,
+            "exam_entry_url": exam_entry_url,
+            "status_url": reverse("admin:exams_mockexam_status", args=[mock.pk]),
+            "start_url": reverse("admin:exams_mockexam_start_now", args=[mock.pk]),
+            "reset_url": reverse("admin:exams_mockexam_reset_lobby", args=[mock.pk]),
+            "results_url": reverse("admin:exams_examsession_changelist") + f"?sitting__isnull=1&mock_exam__id__exact={mock.pk}",
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(request, "admin/exams/mockexam/control.html", context)
+
+    def status_json_view(self, request, mock_id):
+        mock = get_object_or_404(MockExam, pk=mock_id)
+        roster = self._roster_payload(mock)
+        return JsonResponse({
+            "is_waiting": mock.is_waiting,
+            "started_at": timezone.localtime(mock.started_at).strftime("%H:%M") if mock.started_at else None,
+            "count": len(roster),
+            "roster": roster,
+        })
+
+    def start_now_view(self, request, mock_id):
+        mock = get_object_or_404(MockExam, pk=mock_id)
+        if request.method == "POST":
+            if mock.started_at is None:
+                mock.started_at = timezone.now()
+                mock.save(update_fields=["started_at"])
+            n = mock.sessions.filter(
+                sitting__isnull=True,
+                student__user__isnull=True,
+                status=ExamSession.Status.IN_PROGRESS,
+            ).count()
+            self.message_user(
+                request,
+                f"Mock started for '{mock.title}' — {n} checked-in student(s) launched automatically!",
+                level=messages.SUCCESS,
+            )
+        next_url = request.POST.get("next") or reverse("admin:exams_mockexam_control", args=[mock.pk])
+        return redirect(next_url)
+
+    def reset_lobby_view(self, request, mock_id):
+        mock = get_object_or_404(MockExam, pk=mock_id)
+        if request.method == "POST":
+            mock.started_at = None
+            mock.wait_for_teacher = True
+            mock.save(update_fields=["started_at", "wait_for_teacher"])
+            self.message_user(
+                request,
+                f"'{mock.title}' reset to waiting room — students will wait for GOAT teacher until you press Start Mock.",
+                level=messages.INFO,
+            )
+        return redirect(reverse("admin:exams_mockexam_control", args=[mock.pk]))
 
 
 @admin.register(Sitting)
@@ -1170,6 +1318,7 @@ _SIDEBAR_HIDDEN_MODELS = {
     ("exams", "offlineexam"),
     ("exams", "offlinebooking"),
     ("exams", "paymentrequest"),
+    ("exams", "sitting"),
     ("exams", "speakingbooking"),
     ("exams", "speakingslot"),
     ("exams", "student"),
@@ -1189,9 +1338,8 @@ _SIDEBAR_SECTIONS = (
     ),
     (
         "classroom",
-        "Classroom & Results",
+        "Results & Vouchers",
         [
-            ("exams", "sitting"),
             ("exams", "examsession"),
             ("exams", "skillattempt"),
             ("exams", "voucher"),

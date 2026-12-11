@@ -353,7 +353,7 @@ class AdminCleanlinessTests(TestCase):
         self.assertIn("Listening tests", nav)
         self.assertIn("Reading tests", nav)
         self.assertLess(nav.index("Listening tests"), nav.index("Reading tests"))
-        for removed in ("Offline exams", "Offline bookings", "Payment requests", "Speaking bookings", "Speaking slots", "Students"):
+        for removed in ("Offline exams", "Offline bookings", "Payment requests", "Sittings", "Speaking bookings", "Speaking slots", "Students"):
             self.assertNotIn(removed, nav)
 
     def test_admin_home_renders_single_exam_studio_heading(self):
@@ -418,6 +418,8 @@ class SittingLobbyTests(TestCase):
         )
         self.mock = MockExam.objects.create(
             title="Saturday Mock",
+            password="MOCK2026",
+            wait_for_teacher=True,
             listening_test=l_test,
             reading_test=r_test,
         )
@@ -427,6 +429,53 @@ class SittingLobbyTests(TestCase):
             code="GOAT2026",
             wait_for_teacher=True,
         )
+
+    def test_mock_exam_code_shows_goat_teacher_overlay_without_any_sitting(self):
+        student_client = self.client_class()
+        admin_client = self.client_class()
+        admin_client.force_login(self.admin_user)
+
+        # 1. Student enters MockExam code directly (no Sitting needed!)
+        r = student_client.post(reverse("exams:home"), {"exam_code": "MOCK2026"})
+        self.assertRedirects(r, reverse("exams:start"))
+        r = student_client.post(reverse("exams:start"), {"full_name": "Madina Alieva", "consent": "on"})
+        session = ExamSession.objects.get()
+        self.assertIsNone(session.sitting)
+        self.assertRedirects(r, reverse("exams:listening", args=[session.id]))
+
+        listen_wait = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertEqual(listen_wait.status_code, 200)
+        body = listen_wait.content.decode()
+        self.assertIn("Wait for GOAT teacher to start", body)
+        self.assertIn('"waitForTeacher": true', body)
+        self.assertIn('"teacherControlled": true', body)
+
+        # 2. Skipping to Reading redirects back while waiting
+        skip = student_client.get(reverse("exams:reading", args=[session.id]))
+        self.assertRedirects(skip, reverse("exams:listening", args=[session.id]), fetch_redirect_response=False)
+
+        # 3. Teacher sees student on MockExam Control Room & Studio Home, then starts mock
+        home = admin_client.get(reverse("admin:index"))
+        self.assertContains(home, "Live Mock Control")
+        self.assertContains(home, "MOCK2026")
+
+        ctrl = admin_client.get(reverse("admin:exams_mockexam_control", args=[self.mock.pk]))
+        self.assertEqual(ctrl.status_code, 200)
+        self.assertContains(ctrl, "Start Mock Now")
+        self.assertContains(ctrl, "Madina Alieva")
+
+        roster = admin_client.get(reverse("admin:exams_mockexam_status", args=[self.mock.pk])).json()
+        self.assertTrue(roster["is_waiting"])
+        self.assertEqual(roster["count"], 1)
+
+        start_resp = admin_client.post(reverse("admin:exams_mockexam_start_now", args=[self.mock.pk]))
+        self.assertRedirects(start_resp, reverse("admin:exams_mockexam_control", args=[self.mock.pk]))
+
+        # 4. Student polling immediately flips to started=True
+        status_after = student_client.get(reverse("exams:waiting_status", args=[session.id])).json()
+        self.assertTrue(status_after["started"])
+        listen_live = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertIn('"waitForTeacher": false', listen_live.content.decode())
 
     def test_student_waits_for_goat_teacher_until_admin_starts_mock(self):
         student_client = self.client_class()

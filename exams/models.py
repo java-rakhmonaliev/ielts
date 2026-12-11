@@ -126,13 +126,20 @@ class MockExam(models.Model):
     password = models.CharField(
         max_length=100,
         blank=True,
-        help_text="Legacy exam code. School sittings now carry their own code (see Sittings); "
-                  "leave blank for a self-serve platform mock.",
+        verbose_name="Exam code",
+        help_text="Code students type on /exam/ to enter this mock. Leave blank if only offered on the self-serve dashboard.",
+    )
+    wait_for_teacher = models.BooleanField(
+        default=True,
+        help_text="Hold students who enter with the exam code in the waiting room until you press Start Mock.",
+    )
+    started_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Set automatically when you press Start Mock. Blank means students wait for GOAT teacher.",
     )
     published = models.BooleanField(
         default=False,
-        help_text="Offer this mock to self-serve platform students. Off = internal/draft or "
-                  "school-only (given out via a Sitting).",
+        help_text="Offer this mock to logged-in self-serve students on their dashboard.",
     )
     listening_test = models.ForeignKey(
         "listening.ListeningTest", on_delete=models.PROTECT, related_name="mock_exams"
@@ -154,6 +161,10 @@ class MockExam(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_waiting(self):
+        return bool(self.wait_for_teacher and self.started_at is None)
 
     @property
     def has_writing(self):

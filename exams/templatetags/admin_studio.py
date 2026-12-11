@@ -1,5 +1,5 @@
 from django import template
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from listening.models import ListeningTest
 from reading.models import ReadingTest
@@ -8,7 +8,6 @@ from exams.models import (
     MockExam,
     PaymentRequest,
     PracticeDrill,
-    Sitting,
     SkillAttempt,
     Student,
     Voucher,
@@ -64,7 +63,6 @@ def get_studio_summary():
     ielts_reading = ReadingTest.objects.filter(exam_type="ielts").count()
     ielts_writing = WritingPrompt.objects.filter(exam_type="ielts").count()
     ielts_mocks = MockExam.objects.filter(exam_type="ielts").count()
-    ielts_sittings = Sitting.objects.filter(mock_exam__exam_type="ielts").count()
     ielts_drills = PracticeDrill.objects.filter(exam_type="ielts").count()
 
     # CEFR counts
@@ -72,7 +70,6 @@ def get_studio_summary():
     cefr_reading = ReadingTest.objects.filter(exam_type="cefr").count()
     cefr_writing = WritingPrompt.objects.filter(exam_type="cefr").count()
     cefr_mocks = MockExam.objects.filter(exam_type="cefr").count()
-    cefr_sittings = Sitting.objects.filter(mock_exam__exam_type="cefr").count()
     cefr_drills = PracticeDrill.objects.filter(exam_type="cefr").count()
 
     # Operations counts
@@ -90,14 +87,22 @@ def get_studio_summary():
         + ReadingTest.objects.filter(status=ReadingTest.Status.EXTRACTION_FAILED).count()
     )
 
-    live_sittings = list(
-        Sitting.objects.filter(is_active=True)
-        .select_related("mock_exam")
-        .annotate(checked_in=Count("sessions"))
-        .order_by("started_at", "-created_at")[:6]
+    live_mocks = list(
+        MockExam.objects.filter(is_active=True)
+        .exclude(password="")
+        .annotate(
+            checked_in=Count(
+                "sessions",
+                filter=Q(
+                    sessions__sitting__isnull=True,
+                    sessions__student__user__isnull=True,
+                    sessions__status=ExamSession.Status.IN_PROGRESS,
+                ),
+            )
+        )
+        .order_by("-created_at")[:8]
     )
-    # Waiting sittings (started_at is None) come first so the teacher sees them immediately.
-    live_sittings.sort(key=lambda s: (0 if s.is_waiting else 1, -s.pk))
+    live_mocks.sort(key=lambda m: (0 if m.is_waiting else 1, -m.pk))
 
     recent_sessions = list(
         ExamSession.objects.select_related("student", "mock_exam")
@@ -110,7 +115,6 @@ def get_studio_summary():
             "reading": ielts_reading,
             "writing": ielts_writing,
             "mocks": ielts_mocks,
-            "sittings": ielts_sittings,
             "drills": ielts_drills,
             "total": ielts_listening + ielts_reading + ielts_writing + ielts_mocks,
         },
@@ -119,7 +123,6 @@ def get_studio_summary():
             "reading": cefr_reading,
             "writing": cefr_writing,
             "mocks": cefr_mocks,
-            "sittings": cefr_sittings,
             "drills": cefr_drills,
             "total": cefr_listening + cefr_reading + cefr_writing + cefr_mocks,
         },
@@ -130,10 +133,10 @@ def get_studio_summary():
             "unpublished_sessions": unpublished_sessions,
             "skill_attempts": total_skill_attempts,
             "vouchers": total_vouchers,
-            "sittings": Sitting.objects.filter(is_active=True).count(),
+            "live_mock_count": len(live_mocks),
             "failed_extractions": failed_extractions,
             "needs_attention": bool(unpublished_sessions or failed_extractions),
         },
-        "live_sittings": live_sittings,
+        "live_mocks": live_mocks,
         "recent_sessions": recent_sessions,
     }

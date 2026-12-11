@@ -1,0 +1,13 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+  {% if original %}
+    <li>
+      <a href="{% url 'admin:exams_mockexam_control' original.pk %}" class="button wk-primary-action">
+        {% if original.is_waiting %}▶ Open Control Room &amp; Start{% else %}Open Live Control Room{% endif %}
+      </a>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

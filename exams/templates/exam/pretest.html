@@ -36,7 +36,7 @@
 
       {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
 
-      <button class="btn btn--accent btn--block" type="submit" id="start-btn" disabled>{% if sitting and sitting.is_waiting %}Join waiting room{% else %}Start test{% endif %}</button>
+      <button class="btn btn--accent btn--block" type="submit" id="start-btn" disabled>{% if sitting and sitting.is_waiting or not sitting and exam.is_waiting %}Join mock{% else %}Start test{% endif %}</button>
     </form>
   </div>
 </div>

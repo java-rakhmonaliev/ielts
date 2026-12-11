@@ -14,36 +14,35 @@
       <p class="wk-home-sub">IELTS Academic &amp; CEFR Multi-level operations</p>
     </div>
     <div class="wk-home-actions">
-      <a class="wk-btn wk-btn--ghost" href="{% url 'admin:exams_sitting_add' %}">+ Class Sitting</a>
       <a class="wk-btn wk-btn--primary" href="{% url 'admin:exams_mockexam_add' %}">+ New Mock</a>
     </div>
   </header>
 
-  {% if s.live_sittings %}
-  <section class="wk-surface wk-live-panel" aria-label="Classroom Sittings">
+  {% if s.live_mocks %}
+  <section class="wk-surface wk-live-panel" aria-label="Live Mock Control">
     <div class="wk-surface-head">
-      <h2>Classroom Sittings · Live Control</h2>
-      <a class="wk-surface-link" href="{% url 'admin:exams_sitting_changelist' %}">All sittings &rarr;</a>
+      <h2>Live Mock Control</h2>
+      <a class="wk-surface-link" href="{% url 'admin:exams_mockexam_changelist' %}">All mocks &rarr;</a>
     </div>
     <ul class="wk-live-list">
-      {% for sit in s.live_sittings %}
+      {% for mock in s.live_mocks %}
       <li class="wk-live-row">
         <div class="wk-live-info">
-          <a class="wk-live-name" href="{% url 'admin:exams_sitting_control' sit.pk %}">{{ sit.name }}</a>
-          <span class="wk-live-sub">{{ sit.mock_exam.title }} · Code <code class="wk-code-chip">{{ sit.code }}</code></span>
+          <a class="wk-live-name" href="{% url 'admin:exams_mockexam_control' mock.pk %}">{{ mock.title }}</a>
+          <span class="wk-live-sub">{% if mock.is_cefr %}CEFR Multi-level{% else %}IELTS Academic{% endif %} · Code <code class="wk-code-chip">{{ mock.password }}</code></span>
         </div>
         <div class="wk-live-right">
-          {% if sit.is_waiting %}
-            <span class="wk-pill wk-pill--warn"><span class="wk-pill-dot"></span>Waiting · {{ sit.checked_in }} ready</span>
-            <form method="post" action="{% url 'admin:exams_sitting_start_now' sit.pk %}" style="display:inline;">
+          {% if mock.is_waiting %}
+            <span class="wk-pill wk-pill--warn"><span class="wk-pill-dot"></span>Waiting · {{ mock.checked_in }} ready</span>
+            <form method="post" action="{% url 'admin:exams_mockexam_start_now' mock.pk %}" style="display:inline;">
               {% csrf_token %}
-              <input type="hidden" name="next" value="{% url 'admin:exams_sitting_control' sit.pk %}">
+              <input type="hidden" name="next" value="{% url 'admin:exams_mockexam_control' mock.pk %}">
               <button type="submit" class="wk-btn wk-btn--primary wk-btn--sm">▶ Start Mock</button>
             </form>
           {% else %}
-            <span class="wk-pill wk-pill--success"><span class="wk-pill-dot"></span>Live · {{ sit.checked_in }} joined</span>
+            <span class="wk-pill wk-pill--success"><span class="wk-pill-dot"></span>Live · {{ mock.checked_in }} active</span>
           {% endif %}
-          <a class="wk-mini-btn" href="{% url 'admin:exams_sitting_control' sit.pk %}">Control Room</a>
+          <a class="wk-mini-btn" href="{% url 'admin:exams_mockexam_control' mock.pk %}">Control Room</a>
         </div>
       </li>
       {% endfor %}
@@ -70,10 +69,10 @@
   {% endif %}
 
   <section class="wk-kpis" aria-label="Key metrics">
-    <a class="wk-kpi" href="{% url 'admin:exams_sitting_changelist' %}">
-      <span class="wk-kpi-label">Active Sittings</span>
-      <span class="wk-kpi-value">{{ s.ops.sittings }}</span>
-      <span class="wk-kpi-meta">Classroom mock rooms</span>
+    <a class="wk-kpi" href="{% url 'admin:exams_mockexam_changelist' %}">
+      <span class="wk-kpi-label">Live Code Mocks</span>
+      <span class="wk-kpi-value">{{ s.ops.live_mock_count }}</span>
+      <span class="wk-kpi-meta">Ready for /exam/</span>
     </a>
     <a class="wk-kpi" href="{% url 'admin:exams_examsession_changelist' %}">
       <span class="wk-kpi-label">Completed Mocks</span>
@@ -148,7 +147,7 @@
           <tr>
             <td class="wk-m-name">
               <a href="{% url 'admin:exams_mockexam_changelist' %}">Mock Exams</a>
-              <span class="wk-m-sub">Combined timed exams</span>
+              <span class="wk-m-sub">Combined timed exams with live code control</span>
             </td>
             <td class="num"><a class="wk-num-link" href="{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=ielts">{{ s.ielts.mocks }}</a></td>
             <td class="num"><a class="wk-num-link wk-num-link--cefr" href="{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=cefr">{{ s.cefr.mocks }}</a></td>
@@ -169,17 +168,6 @@
               <a class="wk-mini-btn" href="{% url 'admin:exams_practicedrill_add' %}?exam_type=cefr">+ CEFR</a>
             </td>
           </tr>
-          <tr>
-            <td class="wk-m-name">
-              <a href="{% url 'admin:exams_sitting_changelist' %}">Class Sittings</a>
-              <span class="wk-m-sub">Supervised classroom exam codes</span>
-            </td>
-            <td class="num"><a class="wk-num-link" href="{% url 'admin:exams_sitting_changelist' %}">{{ s.ielts.sittings }}</a></td>
-            <td class="num"><a class="wk-num-link wk-num-link--cefr" href="{% url 'admin:exams_sitting_changelist' %}">{{ s.cefr.sittings }}</a></td>
-            <td class="act">
-              <a class="wk-mini-btn" href="{% url 'admin:exams_sitting_add' %}">+ Sitting</a>
-            </td>
-          </tr>
         </tbody>
       </table>
     </section>
@@ -190,13 +178,6 @@
           <h2>Operations</h2>
         </div>
         <ul class="wk-ops-list">
-          <li>
-            <a class="wk-ops-row" href="{% url 'admin:exams_sitting_changelist' %}">
-              <span>Class Sittings</span>
-              <span class="wk-ops-val">{{ s.ops.sittings }} active</span>
-            </a>
-            <a class="wk-mini-btn" href="{% url 'admin:exams_sitting_add' %}">+ Add</a>
-          </li>
           <li>
             <a class="wk-ops-row" href="{% url 'admin:exams_examsession_changelist' %}">
               <span>Exam Sessions &amp; Results</span>
