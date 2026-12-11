@@ -541,18 +541,18 @@ class WritingResultInline(admin.StackedInline):
         examiner types the real bands. Never applied automatically."""
         if obj is None or not obj.ai_assessed_at:
             return mark_safe(
-                '<span style="color:#8a6d00">Not assessed yet — the AI assessment runs '
+                '<span style="color:var(--wk-warn);">Not assessed yet — the AI assessment runs '
                 'automatically after submission and appears here shortly. (Re-run in bulk with '
                 '<code>manage.py assess_writing</code> if needed.)</span>'
             )
         feedback = escape(obj.ai_feedback or "").replace("\n", "<br>")
         return format_html(
-            '<div style="border:1px solid var(--hairline,#e0ddd4);border-radius:10px;padding:12px 14px;'
-            'background:var(--wk-accent-sub,#f7efd0);max-width:760px;">'
+            '<div style="border:1px solid var(--wk-accent-bd);border-radius:10px;padding:14px 16px;'
+            'background:var(--wk-accent-soft);color:var(--wk-ink-loud);max-width:760px;">'
             '<b>AI suggests</b> — Task 1: <b>{}</b> · Task 2: <b>{}</b>'
-            '<div style="margin-top:8px;line-height:1.5;">{}</div>'
-            '<div style="margin-top:8px;font-size:12px;opacity:.7;">Self-serve online mocks accept '
-            'these automatically. For a supervised sitting, use them to guide the band you enter above, '
+            '<div style="margin-top:8px;line-height:1.55;color:var(--wk-ink);">{}</div>'
+            '<div style="margin-top:10px;font-size:12px;color:var(--wk-muted);">Self-serve online mocks accept '
+            'these automatically. For a supervised exam, use them to guide the band you enter below, '
             'or the “Accept AI bands” action.</div></div>',
             bands.fmt(obj.ai_task1_band), bands.fmt(obj.ai_task2_band), mark_safe(feedback),
         )
