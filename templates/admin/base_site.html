@@ -5,14 +5,14 @@
 
 {% block extrastyle %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">
-<link rel="stylesheet" href="{% static 'listening/admin.css' %}">
+<link rel="stylesheet" href="{% static 'listening/admin.css' %}?v=3">
 <link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
-<script defer src="{% static 'wk/admin.js' %}"></script>
+<script defer src="{% static 'wk/admin.js' %}?v=3"></script>
 {% endblock %}
 
 {% block branding %}
 <div id="site-name" class="wk-branding-row">
-  <button type="button" id="wk-sidebar-toggle" aria-label="Show or hide the menu" title="Show or hide the menu">
+  <button type="button" id="wk-sidebar-toggle" aria-label="Show or hide the menu" title="Toggle navigation">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
       <rect class="wk-sb-panel" x="3" y="4" width="7" height="16" rx="1.5" stroke="none"></rect>
       <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
@@ -21,9 +21,68 @@
   </button>
   <a href="{% url 'admin:index' %}" class="wk-brand">
     {% include "wk_logo.html" %}
-    <span class="wk-brand__text">Wunderkind<span class="wk-lc"> LC</span> <span class="wk-brand__sub">Exam Studio</span></span>
+    <span class="wk-brand__text">Wunderkind<span class="wk-lc"> LC</span> <span class="wk-brand__sub">Studio</span></span>
   </a>
+  {% if user.is_authenticated and user.is_staff %}
+  <button type="button" id="wk-cmdk-trigger" class="wk-cmdk-trigger" title="Jump to any page (⌘K or Ctrl+K)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="M20 20l-3.5-3.5"></path>
+    </svg>
+    <span>Jump to…</span>
+    <kbd>⌘K</kbd>
+  </button>
+  {% endif %}
 </div>
 {% endblock %}
 
-{% block nav-global %}{% endblock %}
+{% block nav-global %}
+{% if user.is_authenticated and user.is_staff %}
+<div id="wk-cmdk" class="wk-cmdk" hidden role="dialog" aria-modal="true" aria-label="Quick navigation">
+  <div class="wk-cmdk-backdrop" data-cmdk-close></div>
+  <div class="wk-cmdk-panel">
+    <div class="wk-cmdk-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input type="text" id="wk-cmdk-input" placeholder="Go to tests, sessions, students, or create new…" autocomplete="off" spellcheck="false">
+      <kbd>ESC</kbd>
+    </div>
+    <ul id="wk-cmdk-list" class="wk-cmdk-list" role="listbox"></ul>
+    <div class="wk-cmdk-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+      <span><kbd>↵</kbd> open</span>
+      <span><kbd>ESC</kbd> close</span>
+    </div>
+  </div>
+</div>
+<script id="wk-cmdk-routes" type="application/json">
+[
+  {"group":"Navigate","label":"Studio Home","keywords":"dashboard index overview","url":"{% url 'admin:index' %}"},
+  {"group":"Navigate","label":"Listening Tests — IELTS","keywords":"audio 40","url":"{% url 'admin:listening_listeningtest_changelist' %}?exam_type__exact=ielts"},
+  {"group":"Navigate","label":"Listening Tests — CEFR Multi-level","keywords":"audio 35 twice","url":"{% url 'admin:listening_listeningtest_changelist' %}?exam_type__exact=cefr"},
+  {"group":"Navigate","label":"Reading Tests — IELTS","keywords":"passages 40","url":"{% url 'admin:reading_readingtest_changelist' %}?exam_type__exact=ielts"},
+  {"group":"Navigate","label":"Reading Tests — CEFR Multi-level","keywords":"parts 35","url":"{% url 'admin:reading_readingtest_changelist' %}?exam_type__exact=cefr"},
+  {"group":"Navigate","label":"Writing Prompts — IELTS","keywords":"essay chart report","url":"{% url 'admin:exams_writingprompt_changelist' %}?exam_type__exact=ielts"},
+  {"group":"Navigate","label":"Writing Prompts — CEFR Multi-level","keywords":"letter email essay","url":"{% url 'admin:exams_writingprompt_changelist' %}?exam_type__exact=cefr"},
+  {"group":"Navigate","label":"Mock Exams — IELTS","keywords":"full mock","url":"{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=ielts"},
+  {"group":"Navigate","label":"Mock Exams — CEFR Multi-level","keywords":"full mock","url":"{% url 'admin:exams_mockexam_changelist' %}?exam_type__exact=cefr"},
+  {"group":"Navigate","label":"Class Sittings","keywords":"codes supervised class","url":"{% url 'admin:exams_sitting_changelist' %}"},
+  {"group":"Navigate","label":"Practice Drills","keywords":"single part drill","url":"{% url 'admin:exams_practicedrill_changelist' %}"},
+  {"group":"Operations","label":"Exam Sessions & Results","keywords":"scores bands pdf ranking","url":"{% url 'admin:exams_examsession_changelist' %}"},
+  {"group":"Operations","label":"Practice Attempts","keywords":"skill catalog","url":"{% url 'admin:exams_skillattempt_changelist' %}"},
+  {"group":"Operations","label":"Vouchers","keywords":"codes full access","url":"{% url 'admin:exams_voucher_changelist' %}"},
+  {"group":"Create","label":"+ New IELTS Listening Test","keywords":"add upload pdf audio","url":"{% url 'admin:listening_listeningtest_add' %}?exam_type=ielts"},
+  {"group":"Create","label":"+ New CEFR Listening Test","keywords":"add upload pdf audio","url":"{% url 'admin:listening_listeningtest_add' %}?exam_type=cefr"},
+  {"group":"Create","label":"+ New IELTS Reading Test","keywords":"add upload pdf","url":"{% url 'admin:reading_readingtest_add' %}?exam_type=ielts"},
+  {"group":"Create","label":"+ New CEFR Reading Test","keywords":"add upload pdf","url":"{% url 'admin:reading_readingtest_add' %}?exam_type=cefr"},
+  {"group":"Create","label":"+ New IELTS Writing Prompt","keywords":"add task","url":"{% url 'admin:exams_writingprompt_add' %}?exam_type=ielts"},
+  {"group":"Create","label":"+ New CEFR Writing Prompt","keywords":"add letter essay","url":"{% url 'admin:exams_writingprompt_add' %}?exam_type=cefr"},
+  {"group":"Create","label":"+ New IELTS Mock Exam","keywords":"add assemble","url":"{% url 'admin:exams_mockexam_add' %}?exam_type=ielts"},
+  {"group":"Create","label":"+ New CEFR Mock Exam","keywords":"add assemble","url":"{% url 'admin:exams_mockexam_add' %}?exam_type=cefr"},
+  {"group":"Create","label":"+ New Class Sitting","keywords":"add code","url":"{% url 'admin:exams_sitting_add' %}"}
+]
+</script>
+{% endif %}
+{% endblock %}

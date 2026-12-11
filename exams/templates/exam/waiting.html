@@ -1,0 +1,176 @@
+{% extends "exam/base.html" %}
+
+{% block title %}Waiting room — Wunderkind LC{% endblock %}
+
+{% block head_extra %}
+<style>
+  .wait-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 196, 0, 0.34);
+    background: rgba(245, 196, 0, 0.12);
+    color: var(--color-accent, #c79200);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .wait-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: waitPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes waitPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+  .wait-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .wait-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border, rgba(128,128,128,.22));
+    background: var(--color-surface-alt, rgba(128,128,128,.06));
+  }
+  .wait-meta__k {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.65;
+  }
+  .wait-meta__v {
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .wait-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border, rgba(128,128,128,.22));
+    font-size: 13px;
+  }
+  .wait-status-bar strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .wait-notes {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    opacity: 0.8;
+  }
+  @media (max-width: 520px) {
+    .wait-meta { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="stack">
+  <div>
+    <span class="wait-pill" id="wait-pill">
+      <span class="wait-dot"></span>
+      <span id="wait-pill-text">Checked in · {{ sitting.name }}</span>
+    </span>
+    <h1 style="font-size:30px;margin-top:14px;line-height:1.18;" id="wait-heading">
+      Wait for GOAT Teacher to start the mock
+    </h1>
+    <p class="muted" style="margin-top:8px;font-size:15px;" id="wait-sub">
+      You're checked in and ready. Your test will open automatically the moment your teacher starts the sitting.
+    </p>
+  </div>
+
+  <div class="card wait-card">
+    <div class="wait-meta">
+      <div>
+        <div class="wait-meta__k">Candidate</div>
+        <div class="wait-meta__v">{{ session.student.full_name }}</div>
+      </div>
+      <div>
+        <div class="wait-meta__k">Exam</div>
+        <div class="wait-meta__v">{{ exam.title }}</div>
+      </div>
+      <div>
+        <div class="wait-meta__k">Format</div>
+        <div class="wait-meta__v">Listening → Reading{% if exam.has_writing %} → Writing{% endif %}</div>
+      </div>
+      <div>
+        <div class="wait-meta__k">Track</div>
+        <div class="wait-meta__v">{% if exam.is_cefr %}CEFR Multi-level{% else %}IELTS Academic{% endif %}</div>
+      </div>
+    </div>
+
+    <div class="wait-status-bar">
+      <span class="muted">Room status</span>
+      <span><strong id="wait-count">{{ joined_count }}</strong> candidate{{ joined_count|pluralize }} ready</span>
+    </div>
+
+    <ul class="wait-notes">
+      <li>Keep this tab open and stay on this screen — do not refresh or switch tabs.</li>
+      <li>Put your headphones on and check your volume before Listening starts.</li>
+      <li>The timer only begins once your teacher starts the mock for the room.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var statusUrl = "{{ status_url|escapejs }}";
+  var countEl = document.getElementById("wait-count");
+  var headingEl = document.getElementById("wait-heading");
+  var subEl = document.getElementById("wait-sub");
+  var pillTextEl = document.getElementById("wait-pill-text");
+  var launched = false;
+
+  function poll() {
+    if (launched) return;
+    fetch(statusUrl, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Accept": "application/json" }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || launched) return;
+        if (countEl && typeof data.joined_count === "number") {
+          countEl.textContent = String(data.joined_count);
+          var parent = countEl.parentNode;
+          if (parent) {
+            parent.innerHTML = '<strong id="wait-count">' + data.joined_count + '</strong> ' +
+              (data.joined_count === 1 ? 'candidate ready' : 'candidates ready');
+            countEl = document.getElementById("wait-count");
+          }
+        }
+        if (data.started && data.next) {
+          launched = true;
+          if (pillTextEl) pillTextEl.textContent = "Starting now";
+          if (headingEl) headingEl.textContent = "Mock started — opening Listening…";
+          if (subEl) subEl.textContent = "Good luck! Taking you into the exam now.";
+          window.location.replace(data.next);
+        }
+      })
+      .catch(function () {});
+  }
+
+  setInterval(poll, 2000);
+})();
+</script>
+{% endblock %}

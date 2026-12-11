@@ -1,80 +1,249 @@
 {% extends "portal/platform_base.html" %}
 
-{% block title %}Wunderkind — Sit a full IELTS mock, scored by AI{% endblock %}
+{% block title %}Wunderkind — {% if is_cefr_mode %}CEFR Multi-level Mock Exams{% else %}IELTS Academic Mock Exams{% endif %}{% endblock %}
 
 {% block content %}
+{% if is_cefr_mode %}
+<!-- ======================== CEFR MULTI-LEVEL LANDING ======================== -->
+
 <!-- Hero -->
 <section class="pf-hero">
   <div class="pf-hero-grid"></div>
   <div class="pf-hero-glow"></div>
-  <canvas class="pf-confetti" id="pf-confetti" aria-hidden="true"></canvas>
   <div class="pf-hero-inner">
-    <div class="pf-eyebrow">IELTS practice platform</div>
-    <h1 class="pf-hero-title">Sit a full mock.<br><span class="accent">Scored by AI.</span></h1>
+    <div class="pf-eyebrow">CEFR Multi-level Exam Platform</div>
+    <h1 class="pf-hero-title">Sit a full CEFR mock.<br><span class="accent">Scored 0–75 fast.</span></h1>
     <p class="pf-hero-desc">
-      Listening, Reading and Writing in a real exam interface — banded fast, Writing included.
-      Practise a whole mock, or a single section when you're short on time.
+      Listening (6 parts with 2× audio), Reading (5 parts), and Writing (Letter &amp; Essay) built around the
+      official Multi-level format — converted straight to your A2, B1, B2 or C1 score.
     </p>
     <div class="pf-hero-actions">
       <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 10l2 2 4-4"/></svg>
-        CD Online
+        Start CEFR Practice
       </a>
-      <a class="pf-btn pf-btn--ghost pf-btn--lg" href="{% url 'exams:offline' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h10M7 12h6"/></svg>
-        CD Offline
+      <a class="pf-btn pf-btn--ghost pf-btn--lg" href="{% url 'exams:home' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h10"/></svg>
+        Enter Class Code
       </a>
     </div>
-    <p class="pf-hero-free"><b style="color:var(--white);">Online</b> — sit from anywhere, your first mock free.  ·  <b style="color:var(--white);">Offline</b> — enter the code at your exam centre.</p>
+    <p class="pf-hero-free"><b style="color:var(--white);">35-question papers</b> · Listening plays twice automatically · Official <b style="color:var(--white);">A2–C1 (0–75)</b> scale.</p>
 
     <div class="pf-chips">
-      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Listening</span>
-      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Reading</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Listening · 6 parts (2×)</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Reading · 5 parts</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg>Writing · Letter &amp; Essay</span>
+    </div>
+  </div>
+</section>
+
+<!-- Exploded-view assembly -->
+<section class="pf-explode">
+  <div class="pf-explode-track">
+    <div class="pf-explode-stage">
+      <div class="pf-explode-head">
+        <div class="pf-label pf-center">CEFR Multi-level structure</div>
+        <h2 class="pf-title">Every part, official timing</h2>
+        <p class="pf-lead pf-center">Scroll — watch the CEFR papers lock into one timed mock.</p>
+      </div>
+      <div class="pf-explode-scene">
+        <div class="pf-xc pf-xc-core pf-glass pf-mock">
+          <div class="pf-mock-bar"><i></i><i></i><i></i></div>
+          <div class="pf-mock-title">CEFR Multi-level</div>
+          <div class="pf-mock-line w85"></div>
+          <div class="pf-mock-line w70"></div>
+          <div class="pf-mock-line w50"></div>
+          <div class="pf-mock-line w70" style="margin-top:auto;"></div>
+        </div>
+
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="tl" data-ex="-330" data-ey="-210" data-er="-18">
+          <span class="pf-wave"><i style="animation-delay:0s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.15s"></i></span>Listening · 2×
+        </div>
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="tr" data-ex="320" data-ey="-240" data-er="16">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Reading · 5 parts
+        </div>
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="ml" data-ex="-370" data-ey="40" data-er="-10">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg>Letter + Essay
+        </div>
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="mr" data-ex="370" data-ey="-10" data-er="12">
+          <span class="big">C1</span>65 / 75 scale
+        </div>
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="bl" data-ex="-290" data-ey="250" data-er="14">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>35 Questions
+        </div>
+        <div class="pf-xc pf-glass pf-chiplet" data-slot="br" data-ex="310" data-ey="240" data-er="-16">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>A2 – C1 Result
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Sections of tests -->
+<section class="pf-section pf-center pf-reveal">
+  <div class="pf-label">What you practise</div>
+  <h2 class="pf-title">Built specifically for CEFR Multi-level</h2>
+  <p class="pf-lead">Not a repurposed IELTS sheet — every part matches the real Multi-level blueprint.</p>
+  <div class="pf-grid pf-materialize" style="text-align:left;">
+    <div class="pf-card pf-glass" data-tilt>
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+      <div class="pf-card-title">Listening · 6 Parts</div>
+      <div class="pf-card-meta">35 questions across 6 parts with automatic second playback, scored the moment you finish.</div>
+    </div>
+    <div class="pf-card pf-glass" data-tilt>
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h16M4 19h10"/></svg></div>
+      <div class="pf-card-title">Reading · 5 Parts</div>
+      <div class="pf-card-meta">35 questions across gap-fill, matching headings, statement matching, and comprehension.</div>
+    </div>
+    <div class="pf-card pf-glass" data-tilt>
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg></div>
+      <div class="pf-card-title">Writing · Letter &amp; Essay</div>
+      <div class="pf-card-meta">Part 1 informal/formal letter (150+ words) &amp; Part 2 essay (250+ words), AI-assessed and teacher-reviewed.</div>
+    </div>
+    <div class="pf-card pf-glass" data-tilt>
+      <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></div>
+      <div class="pf-card-title">0–75 Multi-level Scale</div>
+      <div class="pf-card-meta">Instant conversion from raw correct answers into the official A2, B1, B2 and C1 grade thresholds.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Why choose us -->
+<section class="pf-section pf-center pf-reveal">
+  <div class="pf-label">Why Wunderkind CEFR</div>
+  <h2 class="pf-title">Trained for the real Multi-level day</h2>
+  <div class="pf-bento pf-materialize">
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2" y="14" width="5" height="6" rx="1.5"/><rect x="17" y="14" width="5" height="6" rx="1.5"/></svg></div>
+      <h3>Automatic 2× audio playback</h3>
+      <p>Every CEFR Listening recording plays twice with exam-standard pacing — no manual rewinding or guesswork.</p>
+    </div>
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/></svg></div>
+      <h3>Official 35-question layout</h3>
+      <p>6 Listening parts and 5 Reading parts mirror the real Multi-level test structure, timing, and question types.</p>
+    </div>
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg></div>
+      <h3>CEFR Writing evaluation</h3>
+      <p>Both your Letter/Email and Essay are evaluated against CEFR A2–C1 descriptors with concrete sentence feedback.</p>
+    </div>
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+      <h3>Synchronised class sittings</h3>
+      <p>Join your teacher's live exam room with a sitting code and start the mock together at the exact same second.</p>
+    </div>
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 13h8M8 17h5"/></svg></div>
+      <h3>Question-by-question answer sheet</h3>
+      <p>Review every single Listening and Reading answer right after submission so you know where points were lost.</p>
+    </div>
+    <div class="pf-benefit pf-glass" data-tilt>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4z"/><path d="M6 11a6 6 0 0 0 12 0M12 19v3"/></svg></div>
+      <h3>Speaking with examiners</h3>
+      <p>Book a live Speaking slot with certified examiners to get full four-skill CEFR readiness.</p>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="pf-section pf-center pf-reveal">
+  <div class="pf-label">How it works</div>
+  <h2 class="pf-title">Three steps to your CEFR level</h2>
+  <div class="pf-steps pf-stagger" style="text-align:left;">
+    <div><div class="pf-step-n">01</div><div class="pf-step-title">Sign in or enter class code</div><div class="pf-step-meta">Create an account for solo practice, or type your teacher's sitting code on /exam.</div></div>
+    <div><div class="pf-step-n">02</div><div class="pf-step-title">Sit your CEFR mock</div><div class="pf-step-meta">Complete 6-part Listening (2× audio), 5-part Reading, and Part 1 &amp; 2 Writing.</div></div>
+    <div><div class="pf-step-n">03</div><div class="pf-step-title">See your 0–75 level</div><div class="pf-step-meta">Instant A2–C1 score conversion, full answer sheets, and AI + teacher Writing review.</div></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="pf-section pf-center pf-reveal">
+  <div class="pf-label">CEFR Multi-level FAQ</div>
+  <h2 class="pf-title">Questions, answered</h2>
+  <div class="pf-faq">
+    <div class="pf-faq-item pf-glass">
+      <button class="pf-faq-q" type="button" aria-expanded="false">How is CEFR Multi-level different from IELTS here?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>CEFR Multi-level tests use 35 questions in Listening (6 parts, audio plays twice) and 35 questions in Reading (5 parts), plus Letter/Email + Essay in Writing — scored on the 0–75 (A2, B1, B2, C1) scale rather than IELTS 0–9 bands.</p></div></div>
+    </div>
+    <div class="pf-faq-item pf-glass">
+      <button class="pf-faq-q" type="button" aria-expanded="false">Does Listening audio really play twice?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Yes — just like the official Multi-level exam, our CEFR Listening player automatically plays each recording twice with a short pause in between.</p></div></div>
+    </div>
+    <div class="pf-faq-item pf-glass">
+      <button class="pf-faq-q" type="button" aria-expanded="false">How are raw scores converted to A2, B1, B2, or C1?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Your 0–35 score is automatically mapped onto the official 0–75 Multi-level scale: 38–50 is B1, 51–64 is B2, and 65–75 is C1.</p></div></div>
+    </div>
+    <div class="pf-faq-item pf-glass">
+      <button class="pf-faq-q" type="button" aria-expanded="false">How do supervised classroom sittings work?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Click "Enter Class Code", type the code your teacher gives you, enter your name, and wait in the lobby — everyone's exam starts together when the teacher launches the mock.</p></div></div>
+    </div>
+    <div class="pf-faq-item pf-glass">
+      <button class="pf-faq-q" type="button" aria-expanded="false">Can I switch back to IELTS Academic anytime?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Yes — use the IELTS / CEFR switcher in the top-left navigation bar at any time to switch between IELTS Academic and CEFR Multi-level mocks and practice tests.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="pf-cta pf-reveal">
+  <div class="pf-eyebrow" style="justify-content:center;">Ready for CEFR?</div>
+  <h2 class="pf-title" style="margin-top:12px;">See <span class="pf-underline">your CEFR level<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 12 C 60 5, 120 17, 185 10 S 268 6, 296 13"/></svg></span> today</h2>
+  <p class="pf-lead pf-center" style="margin-top:10px;">Full 35-question CEFR Multi-level mocks and single-skill practice, online.</p>
+  <div class="pf-hero-actions">
+    <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">Get started
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
+  </div>
+</div>
+
+{% else %}
+<!-- ======================== IELTS ACADEMIC LANDING ======================== -->
+
+<!-- Hero -->
+<section class="pf-hero">
+  <div class="pf-hero-grid"></div>
+  <div class="pf-hero-glow"></div>
+  <div class="pf-hero-inner">
+    <div class="pf-eyebrow">IELTS Academic Mock Platform</div>
+    <h1 class="pf-hero-title">Sit a full IELTS mock.<br><span class="accent">Scored fast.</span></h1>
+    <p class="pf-hero-desc">
+      Listening, Reading and Writing in a realistic computer-delivered IELTS Academic interface.
+      Take a full timed mock, join a live class sitting, or drill one skill when you're short on time.
+    </p>
+    <div class="pf-hero-actions">
+      <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 10l2 2 4-4"/></svg>
+        Start Practising
+      </a>
+      <a class="pf-btn pf-btn--ghost pf-btn--lg" href="{% url 'exams:home' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h10"/></svg>
+        Enter Class Code
+      </a>
+    </div>
+    <p class="pf-hero-free"><b style="color:var(--white);">40-question papers</b> · Official computer-delivered timing · Band <b style="color:var(--white);">0–9</b> scoring.</p>
+
+    <div class="pf-chips">
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Listening · 4 parts</span>
+      <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Reading · 3 passages</span>
       <span class="pf-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg>Writing · AI-scored</span>
     </div>
   </div>
 </section>
 
-<!-- Choose your format -->
-<section class="pf-section pf-center pf-reveal">
-  <div class="pf-label">Choose your format</div>
-  <h2 class="pf-title">Two ways to <span class="pf-underline">sit it<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 13 C 70 4, 130 18, 190 9 S 272 5, 296 12"/></svg></span></h2>
-  <p class="pf-lead">The same computer-delivered exam, your way — supervised at our centre, or online from home.</p>
-  <div class="pf-formats pf-materialize">
-    <div class="pf-format pf-glass" data-tilt>
-      <span class="tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.2-7-10a7 7 0 0 1 14 0c0 4.8-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg>Offline CD</span>
-      <h3>At our centre</h3>
-      <div class="sub">The most realistic IELTS CD experience</div>
-      <p>Sit the full computer-delivered exam in a supervised hall on our machines — same interface, professional headsets and real timing. Speaking is a live interview. Ideal for replicating exam day as closely as possible.</p>
-      <a class="pf-btn pf-btn--gold" href="{% url 'exams:offline' %}">Book now
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-    </div>
-    <div class="pf-format pf-glass" data-tilt>
-      <span class="tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 10l2 2 4-4"/></svg>Online CD</span>
-      <h3>Anywhere, anytime</h3>
-      <div class="sub">Lower cost, on your schedule</div>
-      <p>Take your CD mock online from the comfort of home, at your own pace. Listening, Reading and Writing in a real exam interface, banded fast — and your first full mock is free. Perfect for affordable, flexible practice.</p>
-      <a class="pf-btn pf-btn--ghost" href="{% url 'exams:register' %}">Try now
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- Exploded-view assembly: pieces scatter, then lock into the exam -->
+<!-- Exploded-view assembly -->
 <section class="pf-explode">
   <div class="pf-explode-track">
     <div class="pf-explode-stage">
       <div class="pf-explode-head">
         <div class="pf-label pf-center">How it comes together</div>
-        <h2 class="pf-title">Four skills, one score</h2>
-        <p class="pf-lead pf-center">Scroll — watch the papers lock into one exam.</p>
+        <h2 class="pf-title">Four skills, one band</h2>
+        <p class="pf-lead pf-center">Scroll — watch the IELTS papers lock into one timed mock.</p>
       </div>
       <div class="pf-explode-scene">
         <div class="pf-xc pf-xc-core pf-glass pf-mock">
           <div class="pf-mock-bar"><i></i><i></i><i></i></div>
-          <div class="pf-mock-title">Full mock</div>
+          <div class="pf-mock-title">IELTS Academic</div>
           <div class="pf-mock-line w85"></div>
           <div class="pf-mock-line w70"></div>
           <div class="pf-mock-line w50"></div>
@@ -107,28 +276,28 @@
 <!-- Sections of tests -->
 <section class="pf-section pf-center pf-reveal">
   <div class="pf-label">What you practise</div>
-  <h2 class="pf-title">One platform, <span class="pf-underline">every skill<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 13 C 70 4, 130 18, 190 9 S 272 5, 296 12"/></svg></span></h2>
-  <p class="pf-lead">Take the full mock, or drill a single part. Your first of each is free — the rest unlock with Pro.</p>
+  <h2 class="pf-title">One platform, every IELTS skill</h2>
+  <p class="pf-lead">Take a full computer-delivered IELTS Academic mock, or drill a single skill on its own.</p>
   <div class="pf-grid pf-materialize" style="text-align:left;">
     <div class="pf-card pf-glass" data-tilt>
       <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
-      <div class="pf-card-title">Listening</div>
-      <div class="pf-card-meta">Full 40-question papers, auto-marked the instant you submit.</div>
+      <div class="pf-card-title">Listening · 4 Parts</div>
+      <div class="pf-card-meta">40 questions across 4 sections, single-play exam audio, auto-marked the instant you submit.</div>
     </div>
     <div class="pf-card pf-glass" data-tilt>
       <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h16M4 19h10"/></svg></div>
-      <div class="pf-card-title">Reading</div>
-      <div class="pf-card-meta">Academic passages, every question type, banded automatically.</div>
+      <div class="pf-card-title">Reading · 3 Passages</div>
+      <div class="pf-card-meta">40 questions across authentic academic passages with highlighting and instant band scoring.</div>
     </div>
     <div class="pf-card pf-glass" data-tilt>
       <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg></div>
       <div class="pf-card-title">Writing · AI</div>
-      <div class="pf-card-meta">Task 1 &amp; 2 assessed by AI against the band descriptors, reviewed by a teacher.</div>
+      <div class="pf-card-meta">Task 1 report &amp; Task 2 essay marked against all four IELTS band descriptors, reviewed by a teacher.</div>
     </div>
     <div class="pf-card pf-glass" data-tilt>
       <div class="pf-card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></div>
       <div class="pf-card-title">Speaking <span class="pf-lock">Booked</span></div>
-      <div class="pf-card-meta">Choose a time and sit it with an examiner — online or in person.</div>
+      <div class="pf-card-meta">Choose a time and sit a live interview with experienced 7.5–8 examiners.</div>
     </div>
   </div>
 </section>
@@ -136,27 +305,27 @@
 <!-- Why choose us -->
 <section class="pf-section pf-center pf-reveal">
   <div class="pf-label">Why Wunderkind</div>
-  <h2 class="pf-title">Built to feel like <span class="pf-underline">exam day<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 12 C 60 5, 120 17, 185 10 S 268 6, 296 13"/></svg></span></h2>
+  <h2 class="pf-title">Built to feel like exam day</h2>
   <div class="pf-bento pf-materialize">
     <div class="pf-benefit pf-glass" data-tilt>
       <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/></svg></div>
       <h3>Authentic exam atmosphere</h3>
-      <p>We recreate the real IELTS environment — supervised, timed, on the same computer-delivered interface.</p>
+      <p>We recreate the real computer-delivered IELTS Academic environment — timed, split-screen, with text highlighting.</p>
     </div>
     <div class="pf-benefit pf-glass" data-tilt>
       <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v6h6"/></svg></div>
       <h3>High-probability materials</h3>
-      <p>Practise with papers modelled on real exams — the kind of content with a strong chance of appearing again.</p>
+      <p>Practise with papers modelled on real IELTS exams — structured around the exact formats you face on test day.</p>
     </div>
     <div class="pf-benefit pf-glass" data-tilt>
       <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9M16 4l4 4L8 20l-4 1 1-4z"/></svg></div>
       <h3>Writing by 7.5–8 examiners</h3>
-      <p>Your Task 1 &amp; 2 are marked against the band descriptors — by AI, then reviewed by 7.5–8 examiners.</p>
+      <p>Your Task 1 &amp; 2 are marked against official band descriptors — by AI, then reviewed by 7.5–8 examiners.</p>
     </div>
     <div class="pf-benefit pf-glass" data-tilt>
-      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2" y="14" width="5" height="6" rx="1.5"/><rect x="17" y="14" width="5" height="6" rx="1.5"/></svg></div>
-      <h3>Professional headsets</h3>
-      <p>Every candidate gets a high-quality headset, so Listening sounds exactly like the real test.</p>
+      <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+      <h3>Live classroom sittings</h3>
+      <p>Enter your teacher's sitting code, wait in the lobby, and start the mock together as a class.</p>
     </div>
     <div class="pf-benefit pf-glass" data-tilt>
       <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4z"/><path d="M6 11a6 6 0 0 0 12 0M12 19v3"/></svg></div>
@@ -166,67 +335,9 @@
     <div class="pf-benefit pf-glass" data-tilt>
       <div class="pf-benefit-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 13h8M8 17h5"/></svg></div>
       <h3>Personalised feedback</h3>
-      <p>A detailed per-section breakdown with examiner comments — so you know exactly what to fix next.</p>
+      <p>A detailed per-section breakdown with answer sheets and examiner comments — so you know exactly what to fix next.</p>
     </div>
   </div>
-</section>
-
-<!-- Feature strip -->
-<section class="pf-section pf-center pf-reveal" style="padding-top:0;">
-  <div class="pf-features pf-materialize">
-    <div class="pf-feature pf-glass">
-      <div class="pf-feature-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
-      <h3>Authentic CD environment</h3>
-      <p>Organised exam halls with proper CD setups.</p>
-    </div>
-    <div class="pf-feature pf-glass">
-      <div class="pf-feature-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
-      <h3>Modern devices</h3>
-      <p>High-quality, user-friendly gadgets for a smooth run.</p>
-    </div>
-    <div class="pf-feature pf-glass">
-      <div class="pf-feature-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 16.5A2.5 2.5 0 0 1 18.5 19H7l-4 3V5.5A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5z"/></svg></div>
-      <h3>Telegram notifications</h3>
-      <p>Timely updates and results, straight to your chat.</p>
-    </div>
-    <div class="pf-feature pf-glass">
-      <div class="pf-feature-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2L4.5 13H12l-1 9 8.5-11H12z"/></svg></div>
-      <h3>Faster results</h3>
-      <p>Bands back far quicker than paper-based tests.</p>
-    </div>
-  </div>
-</section>
-
-<!-- Pricing -->
-<section class="pf-section pf-center pf-reveal">
-  <div class="pf-label">Pricing</div>
-  <h2 class="pf-title">Start free. Go Pro when ready.</h2>
-  <div class="pf-plans" style="text-align:left;">
-    <div class="pf-plan pf-glass" data-tilt>
-      <div class="pf-plan-name">Free</div>
-      <div class="pf-plan-price">0<small> / forever</small></div>
-      <ul>
-        <li>Your first full mock</li>
-        <li>Instant Listening &amp; Reading bands</li>
-        <li>AI Writing score on your free mock</li>
-        <li>One free go at each practice skill</li>
-      </ul>
-      <a class="pf-btn pf-btn--ghost pf-btn--block" href="{% url 'exams:register' %}">Create free account</a>
-    </div>
-    <div class="pf-plan pf-plan--pro pf-glass" data-tilt>
-      <span class="pf-plan-tag">Pro</span>
-      <div class="pf-plan-name">Pro · unlimited practice</div>
-      <div class="pf-plan-price">{{ pro_price|default:"—" }}</div>
-      <ul>
-        <li>Unlimited practice in every skill</li>
-        <li>All parts — Listening, Reading &amp; Writing</li>
-        <li>AI Writing feedback on everything</li>
-        <li>New practice tests as they're added</li>
-      </ul>
-      <a class="pf-btn pf-btn--gold pf-btn--block" href="{% url 'exams:register' %}">Get Pro</a>
-    </div>
-  </div>
-  <p class="pf-pay-note">Full online mocks are {{ mock_price|default:"paid" }} each — your first is free. CD Offline is priced per sitting. Pay by card, confirm on Telegram.</p>
 </section>
 
 <!-- How it works -->
@@ -234,9 +345,9 @@
   <div class="pf-label">How it works</div>
   <h2 class="pf-title">Three steps to your band</h2>
   <div class="pf-steps pf-stagger" style="text-align:left;">
-    <div><div class="pf-step-n">01</div><div class="pf-step-title">Create your account</div><div class="pf-step-meta">Sign up with Telegram or email, verify, and you're in.</div></div>
-    <div><div class="pf-step-n">02</div><div class="pf-step-title">Take your free mock</div><div class="pf-step-meta">Listening, Reading and Writing in a real exam interface.</div></div>
-    <div><div class="pf-step-n">03</div><div class="pf-step-title">Get your bands</div><div class="pf-step-meta">Auto-marked skills instantly; AI Writing, reviewed by a teacher.</div></div>
+    <div><div class="pf-step-n">01</div><div class="pf-step-title">Create your account</div><div class="pf-step-meta">Sign up with Telegram or email — or enter your class code on /exam.</div></div>
+    <div><div class="pf-step-n">02</div><div class="pf-step-title">Sit your IELTS mock</div><div class="pf-step-meta">Listening, Reading and Writing in a realistic computer-delivered interface.</div></div>
+    <div><div class="pf-step-n">03</div><div class="pf-step-title">Get your results</div><div class="pf-step-meta">Auto-marked Listening &amp; Reading instantly; AI Writing, reviewed by a teacher.</div></div>
   </div>
 </section>
 
@@ -247,31 +358,23 @@
   <div class="pf-faq">
     <div class="pf-faq-item pf-glass">
       <button class="pf-faq-q" type="button" aria-expanded="false">Who checks our Speaking and Writing?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Writing is marked against the official band descriptors — by AI, then reviewed by experienced 7.5–8 examiners. Speaking is a live interview conducted by 7.5–8 examiners.</p></div></div>
+      <div class="pf-faq-a"><div><p>Writing is marked against the official IELTS band descriptors — by AI, then reviewed by experienced 7.5–8 examiners. Speaking is a live interview conducted by 7.5–8 examiners.</p></div></div>
     </div>
     <div class="pf-faq-item pf-glass">
-      <button class="pf-faq-q" type="button" aria-expanded="false">How often do mock exams take place?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Online mocks can be taken any time. Offline sittings run regularly at our centre — see the CD Offline page for upcoming dates and times.</p></div></div>
+      <button class="pf-faq-q" type="button" aria-expanded="false">How do supervised classroom sittings work?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Click "Enter Class Code", type your teacher's sitting code and your name, and wait in the lobby — the mock launches for the entire class at once when your teacher starts it.</p></div></div>
     </div>
     <div class="pf-faq-item pf-glass">
-      <button class="pf-faq-q" type="button" aria-expanded="false">Are your mocks similar to the real IELTS exam?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Yes — the same computer-delivered interface, the same timing, and every question type you'll meet on test day.</p></div></div>
-    </div>
-    <div class="pf-faq-item pf-glass">
-      <button class="pf-faq-q" type="button" aria-expanded="false">Are the test materials authentic?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>We use high-probability materials modelled on real IELTS papers — the kind of content with a strong chance of appearing again.</p></div></div>
+      <button class="pf-faq-q" type="button" aria-expanded="false">Are your mocks similar to real computer-delivered IELTS?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Yes — split-screen Reading, official countdown timing, text highlighting, and every official IELTS question type.</p></div></div>
     </div>
     <div class="pf-faq-item pf-glass">
       <button class="pf-faq-q" type="button" aria-expanded="false">How long does it take to receive results?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Listening and Reading are scored instantly. AI Writing feedback typically lands within a day; supervised offline results come back in about 1–2 days.</p></div></div>
+      <div class="pf-faq-a"><div><p>Listening and Reading are scored instantly. AI Writing feedback arrives shortly after submission, followed by teacher review.</p></div></div>
     </div>
     <div class="pf-faq-item pf-glass">
-      <button class="pf-faq-q" type="button" aria-expanded="false">What are the prices, and are there discounts?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Your first online mock is free. Pro unlocks unlimited mocks and drills. Offline sittings show their price per date — message us on Telegram about student discounts.</p></div></div>
-    </div>
-    <div class="pf-faq-item pf-glass">
-      <button class="pf-faq-q" type="button" aria-expanded="false">Do you give feedback on our results?<span class="ic" aria-hidden="true"></span></button>
-      <div class="pf-faq-a"><div><p>Every result opens a per-skill breakdown — answer sheets for Listening &amp; Reading, and AI evaluation plus examiner comments for Writing. Offline candidates also get a feedback folder.</p></div></div>
+      <button class="pf-faq-q" type="button" aria-expanded="false">Do you also support CEFR Multi-level exams?<span class="ic" aria-hidden="true"></span></button>
+      <div class="pf-faq-a"><div><p>Yes — flip the IELTS / CEFR switcher in the top-left bar to access full 35-question CEFR Multi-level mocks with 2× Listening audio and 0–75 (A2–C1) scoring.</p></div></div>
     </div>
   </div>
 </section>
@@ -279,43 +382,13 @@
 <!-- CTA -->
 <div class="pf-cta pf-reveal">
   <div class="pf-eyebrow" style="justify-content:center;">Ready?</div>
-  <h2 class="pf-title" style="margin-top:12px;">See <span class="pf-underline">your band<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 12 C 60 5, 120 17, 185 10 S 268 6, 296 13"/></svg></span> today</h2>
-  <p class="pf-lead pf-center" style="margin-top:10px;">Your first full mock is free.</p>
+  <h2 class="pf-title" style="margin-top:12px;">See <span class="pf-underline">your score<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 12 C 60 5, 120 17, 185 10 S 268 6, 296 13"/></svg></span> today</h2>
+  <p class="pf-lead pf-center" style="margin-top:10px;">Computer-delivered IELTS Academic mocks &amp; single-skill practice, online.</p>
   <div class="pf-hero-actions">
-    <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">Start your free mock
+    <a class="pf-btn pf-btn--gold pf-btn--lg" href="{% url 'exams:register' %}">Get started
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
     </a>
   </div>
 </div>
-
-<script>
-// Gentle drifting confetti behind the hero — the Not-Boring touch, no library.
-(function () {
-  var c = document.getElementById("pf-confetti");
-  if (!c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  var ctx = c.getContext("2d"), W, H, parts = [];
-  var colors = ["#F5C800", "#E63B2E", "#7c5cff", "#3ba1ff", "#2ec77a", "#ff8a3d"];
-  function resize() { W = c.width = c.offsetWidth; H = c.height = c.offsetHeight; }
-  function make(y) {
-    return { x: Math.random() * W, y: y == null ? Math.random() * H : y,
-      l: 6 + Math.random() * 10, a: Math.random() * Math.PI, va: (Math.random() - 0.5) * 0.03,
-      vy: 0.15 + Math.random() * 0.45, vx: (Math.random() - 0.5) * 0.4,
-      col: colors[(Math.random() * colors.length) | 0] };
-  }
-  function init() { resize(); parts = []; for (var i = 0; i < 52; i++) parts.push(make()); }
-  function frame() {
-    ctx.clearRect(0, 0, W, H);
-    for (var i = 0; i < parts.length; i++) {
-      var p = parts[i]; p.y += p.vy; p.x += p.vx; p.a += p.va;
-      if (p.y > H + 12) { parts[i] = make(-12); continue; }
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
-      ctx.strokeStyle = p.col; ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(-p.l / 2, 0); ctx.lineTo(p.l / 2, 0); ctx.stroke(); ctx.restore();
-    }
-    requestAnimationFrame(frame);
-  }
-  window.addEventListener("resize", resize);
-  init(); frame();
-})();
-</script>
+{% endif %}
 {% endblock %}

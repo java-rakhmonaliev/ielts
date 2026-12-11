@@ -36,9 +36,6 @@ from .models import (
     Enrollment,
     ExamSession,
     MockExam,
-    OfflineBooking,
-    OfflineExam,
-    OfflineSpeakingSlot,
     PaymentRequest,
     SkillAttempt,
     SpeakingBooking,
@@ -385,81 +382,6 @@ def start_mock_payment(request, mock_id):
 def _mock_price(mock):
     key = "MOCK_PRICE" if mock.has_writing else "MINI_MOCK_PRICE"
     return getattr(settings, key, "")
-
-
-@login_required
-def offline_list(request):
-    """CD Offline: choose a venue + time. Lists upcoming in-centre sittings the
-    student can book (like the IELTS Zone 'Available Exams' page)."""
-    student = _student_for(request)
-    if student is None:
-        return redirect("admin:index")
-    today = timezone.localdate()
-    exams = (
-        OfflineExam.objects.filter(is_active=True, date__gte=today)
-        .prefetch_related("speaking_slots", "bookings")
-    )
-    mine = set(OfflineBooking.objects.filter(student=student).values_list("exam_id", flat=True))
-    items = [{"exam": e, "booked": e.id in mine} for e in exams]
-    my_bookings = (
-        OfflineBooking.objects.filter(student=student)
-        .select_related("exam", "speaking_slot").order_by("exam__date")
-    )
-    return _no_store(render(request, "portal/offline_list.html", {
-        "items": items,
-        "my_bookings": my_bookings,
-    }))
-
-
-@login_required
-def offline_book(request, exam_id):
-    """Confirm page for one sitting: main test time, pick a Speaking slot, agree
-    to the terms, book the seat. Booking a full/second sitting is refused."""
-    student = _student_for(request)
-    if student is None:
-        return redirect("admin:index")
-    exam = get_object_or_404(OfflineExam, pk=exam_id, is_active=True)
-    existing = OfflineBooking.objects.filter(exam=exam, student=student).first()
-    slots = list(exam.speaking_slots.all())
-    error = ""
-
-    if request.method == "POST" and existing is None:
-        slot = None
-        slot_id = request.POST.get("speaking_slot")
-        if slot_id:
-            slot = OfflineSpeakingSlot.objects.filter(pk=slot_id, exam=exam).first()
-        if not request.POST.get("agree"):
-            error = "Please tick the box to agree to the terms."
-        elif exam.is_full:
-            error = "This sitting just filled up — please choose another."
-        elif slots and slot is None:
-            error = "Please pick a Speaking time."
-        else:
-            booking = OfflineBooking.objects.create(exam=exam, student=student, speaking_slot=slot)
-            _open_payment(student, PaymentRequest.Purpose.OFFLINE, exam.price or "",
-                          exam.venue, offline_booking=booking)
-            return redirect("exams:offline_booked", booking_id=booking.id)
-
-    return render(request, "portal/offline_book.html", {
-        "exam": exam,
-        "slots": slots,
-        "existing": existing,
-        "error": error,
-    })
-
-
-@login_required
-def offline_booked(request, booking_id):
-    student = _student_for(request)
-    booking = get_object_or_404(
-        OfflineBooking.objects.select_related("exam", "speaking_slot"),
-        pk=booking_id, student=student,
-    )
-    return render(request, "portal/offline_booked.html", {
-        "booking": booking,
-        "card": getattr(settings, "PAYMENT_CARD", ""),
-        "bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", ""),
-    })
 
 
 @login_required

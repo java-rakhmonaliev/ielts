@@ -1,1682 +1,2478 @@
-/* ==========================================================================
-   Wunderkind LC — Exam Studio admin theme.
+/* ============================================================================
+   Wunderkind LC — Exam Studio Admin Design System
+   Single-source-of-truth stylesheet.
+   True Light (white) and True Dark (black) modes. Zero legacy overrides.
+   Typography: self-hosted IBM Plex Sans & IBM Plex Mono (static/fonts/fonts.css).
+   ============================================================================ */
 
-   Shared by every admin page (login -> index -> lists -> change forms) via
-   templates/admin/base_site.html.
-
-   Design language: the serious Wunderkind brand (warm paper, near-black ink,
-   one burnt-orange accent, Instrument Serif display + IBM Plex) given a
-   "Not Boring" structure — bold display headings, confident hierarchy, real
-   tactility on the things you press (a solid offset under primary buttons that
-   depresses on click), generous space, and a step-by-step layout so you always
-   know what to do next. No decorative gradients; depth only where you act.
-
-   Overrides Django admin's own CSS custom properties rather than fighting
-   individual selectors — the theming mechanism Django ships.
-   ========================================================================== */
-
-/* --------------------------------------------------------------------------
-   Palette. Two themes off one set of primitives: every rule below styles with
-   --wk-* only, so a theme is just a different set of values here.
-
-   Django's own admin ships `html[data-theme="dark"]` rules, so the token
-   mapping further down has to match that specificity or Django's default dark
-   palette wins over ours. Explicit `data-theme` beats the media query, which is
-   what makes the header's light/dark/auto toggle work.
-   -------------------------------------------------------------------------- */
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
-:root {
-  --wk-bg:         #F5F5F7;
-  --wk-surface:    #FFFFFF;
-  --wk-border:     #D6D6DB;
-  --wk-hairline:   #E3E3E6;
-  --wk-ink:        #1D1D1F;
-  --wk-ink-med:    #3A3733;
-  --wk-ink-loud:   #0E0D0C;
-  --wk-sub:        #6E6E73;
-  --wk-accent:     #B08800;
-  --wk-accent-d:   #8C6D00;   /* deeper: hover + the solid offset under buttons */
-  --wk-accent-sub: #FBF3D2;
-  --wk-success:    #1D6A3A;
-  --wk-error:      #B91C1C;
-
-  --wk-header:      #1A1917;  /* top bar */
-  --wk-chrome:      #26241F;  /* neutral buttons / object tools */
-  --wk-chrome-hover:#1A1917;
-  --wk-chrome-fg:   #FBF9F4;
-  --wk-chrome-sub:  #B7B2A8;
-
-  --wk-raised:      #ECECEF;  /* breadcrumbs, darkened panels */
-  --wk-selected-row:#FBF2CF;
-  --wk-msg-success: #E4F1E8;
-  --wk-msg-warning: #FBF0DC;
-  --wk-msg-error:   #FBE9E7;
-
-  --wk-tag-review-bg: #E4F1E8;
-  --wk-tag-auto-bg:   #EDEFED;
-
-  --wk-shadow:     rgba(26, 25, 23, 0.06);
-  --wk-btn-shadow: #000000;
-
-  /* Apple system faces: on a Mac these resolve to SF Pro Display / Text, the
-     real thing. Display is used big and bold; text carries body + UI. */
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", sans-serif;
-}
-
-/* Dark: warm near-black rather than blue-black, so it still reads as the same
-   brand. The accent lifts to stay legible on a dark ground; the deeper shade is
-   kept for the pressed-button offset. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --wk-bg:         #1A1A1C;
-    --wk-surface:    #262628;
-    --wk-border:     #3B3B3E;
-    --wk-hairline:   #333335;
-    --wk-ink:        #EDEAE3;
-    --wk-ink-med:    #CFC9C0;
-    --wk-ink-loud:   #FFFFFF;
-    --wk-sub:        #A39D93;
-    --wk-accent:     #F5C400;
-    --wk-accent-d:   #D9AD00;
-    --wk-accent-sub: #302B14;
-    --wk-success:    #5FBE83;
-    --wk-error:      #F27A72;
-
-    --wk-header:      #161617;
-    --wk-chrome:      #3A3A3D;
-    --wk-chrome-hover:#48484B;
-    --wk-chrome-fg:   #F3F0E9;
-    --wk-chrome-sub:  #9A948B;
-
-    --wk-raised:      #202022;
-    --wk-selected-row:#342E15;
-    --wk-msg-success: #16301F;
-    --wk-msg-warning: #322611;
-    --wk-msg-error:   #3A1D1A;
-
-    --wk-tag-review-bg: #16301F;
-    --wk-tag-auto-bg:   #262421;
-
-    --wk-shadow:     rgba(0, 0, 0, 0.5);
-    --wk-btn-shadow: #0B0A09;
-  }
-}
-
-/* An explicit choice in the header toggle overrides the OS preference. */
+/* ----------------------------------------------------------------------------
+   1. DESIGN TOKENS — LIGHT (default & explicit) + DARK (explicit & auto)
+   ---------------------------------------------------------------------------- */
+:root,
 html[data-theme="light"] {
-  --wk-bg:         #F5F5F7;
-  --wk-surface:    #FFFFFF;
-  --wk-border:     #D6D6DB;
-  --wk-hairline:   #E3E3E6;
-  --wk-ink:        #1D1D1F;
-  --wk-ink-med:    #3A3733;
-  --wk-ink-loud:   #0E0D0C;
-  --wk-sub:        #6E6E73;
-  --wk-accent:     #B08800;
-  --wk-accent-d:   #8C6D00;
-  --wk-accent-sub: #FBF3D2;
-  --wk-success:    #1D6A3A;
-  --wk-error:      #B91C1C;
+  color-scheme: light;
 
-  --wk-header:      #1A1917;
-  --wk-chrome:      #26241F;
-  --wk-chrome-hover:#1A1917;
-  --wk-chrome-fg:   #FBF9F4;
-  --wk-chrome-sub:  #B7B2A8;
+  /* Surfaces */
+  --wk-canvas: #F6F7F9;
+  --wk-surface: #FFFFFF;
+  --wk-surface-alt: #F1F3F7;
+  --wk-surface-hover: #EBEEF4;
+  --wk-header-bg: #FFFFFF;
+  --wk-sidebar-bg: #FAFBFD;
 
-  --wk-raised:      #ECECEF;
-  --wk-selected-row:#FBF2CF;
-  --wk-msg-success: #E4F1E8;
-  --wk-msg-warning: #FBF0DC;
-  --wk-msg-error:   #FBE9E7;
+  /* Borders */
+  --wk-border: #E2E6EE;
+  --wk-border-strong: #CBD2DF;
 
-  --wk-tag-review-bg: #E4F1E8;
-  --wk-tag-auto-bg:   #EDEFED;
+  /* Typography / Ink */
+  --wk-ink: #272D38;
+  --wk-ink-loud: #0F131A;
+  --wk-muted: #626B7C;
+  --wk-sub: #626B7C;
 
-  --wk-shadow:     rgba(26, 25, 23, 0.06);
-  --wk-btn-shadow: #000000;
+  /* Brand & Accents */
+  --wk-gold: #F5C400;
+  --wk-accent: #A67900;            /* WCAG AA on white */
+  --wk-accent-soft: rgba(245, 196, 0, 0.14);
+  --wk-accent-bd: rgba(166, 121, 0, 0.28);
+
+  /* Primary CTA (crisp ink button on light) */
+  --wk-btn-primary-bg: #111318;
+  --wk-btn-primary-fg: #FFFFFF;
+  --wk-btn-primary-hover: #242934;
+
+  /* Semantic Status */
+  --wk-success: #0E8547;
+  --wk-success-bg: rgba(14, 133, 71, 0.09);
+  --wk-success-bd: rgba(14, 133, 71, 0.24);
+
+  --wk-warn: #B26209;
+  --wk-warn-bg: rgba(217, 130, 15, 0.10);
+  --wk-warn-bd: rgba(217, 130, 15, 0.26);
+
+  --wk-danger: #C5283D;
+  --wk-danger-bg: rgba(197, 40, 61, 0.08);
+  --wk-danger-bd: rgba(197, 40, 61, 0.24);
+
+  --wk-info: #2563EB;
+  --wk-info-bg: rgba(37, 99, 235, 0.08);
+  --wk-info-bd: rgba(37, 99, 235, 0.22);
+
+  --wk-cefr: #1D4ED8;
+  --wk-cefr-bg: rgba(37, 99, 235, 0.08);
+
+  /* Elevation & Geometry */
+  --wk-shadow-xs: 0 1px 2px rgba(15, 19, 26, 0.04);
+  --wk-shadow-sm: 0 1px 3px rgba(15, 19, 26, 0.07), 0 1px 2px rgba(15, 19, 26, 0.04);
+  --wk-shadow-lg: 0 20px 50px rgba(15, 19, 26, 0.16);
+  --wk-radius-sm: 6px;
+  --wk-radius-md: 8px;
+  --wk-radius-lg: 10px;
+
+  /* Typography Families */
+  --wk-font: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --wk-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-html[data-theme="dark"] {
-  --wk-bg:         #1A1A1C;
-  --wk-surface:    #262628;
-  --wk-border:     #3B3B3E;
-  --wk-hairline:   #333335;
-  --wk-ink:        #EDEAE3;
-  --wk-ink-med:    #CFC9C0;
-  --wk-ink-loud:   #FFFFFF;
-  --wk-sub:        #A39D93;
-  --wk-accent:     #F5C400;
-  --wk-accent-d:   #D9AD00;
-  --wk-accent-sub: #302B14;
-  --wk-success:    #5FBE83;
-  --wk-error:      #F27A72;
-
-  --wk-header:      #161617;
-  --wk-chrome:      #3A3A3D;
-  --wk-chrome-hover:#48484B;
-  --wk-chrome-fg:   #F3F0E9;
-  --wk-chrome-sub:  #9A948B;
-
-  --wk-raised:      #202022;
-  --wk-selected-row:#342E15;
-  --wk-msg-success: #16301F;
-  --wk-msg-warning: #322611;
-  --wk-msg-error:   #3A1D1A;
-
-  --wk-tag-review-bg: #16301F;
-  --wk-tag-auto-bg:   #262421;
-
-  --wk-shadow:     rgba(0, 0, 0, 0.5);
-  --wk-btn-shadow: #0B0A09;
-}
-
-/* Map Django admin's variables onto whichever palette is active. The three
-   selectors match Django's own specificity so this wins in every theme. */
-:root, html[data-theme="light"], html[data-theme="dark"] {
-  --primary: var(--wk-chrome);
-  --secondary: var(--wk-header);
+/* Map Django 6 built-in variables to our tokens across light, dark & auto
+   (specificity beats Django's dark_mode.css in every theme state). */
+:root,
+html[data-theme="light"],
+html[data-theme="dark"],
+:root:not([data-theme="light"]) {
+  --font-family-primary: var(--wk-font);
+  --font-family-monospace: var(--wk-mono);
+  --primary: var(--wk-ink-loud);
+  --secondary: var(--wk-surface-alt);
   --accent: var(--wk-accent);
-  --primary-fg: var(--wk-chrome-fg);
+  --primary-fg: var(--wk-btn-primary-fg);
 
   --body-fg: var(--wk-ink);
-  --body-bg: var(--wk-bg);
-  --body-quiet-color: var(--wk-sub);
-  --body-medium-color: var(--wk-ink-med);
+  --body-bg: var(--wk-canvas);
+  --body-quiet-color: var(--wk-muted);
+  --body-medium-color: var(--wk-ink);
   --body-loud-color: var(--wk-ink-loud);
 
-  --header-color: var(--wk-chrome-fg);
-  --header-branding-color: var(--wk-chrome-fg);
-  --header-bg: var(--wk-header);
-  --header-link-color: var(--wk-chrome-fg);
+  --header-color: var(--wk-ink-loud);
+  --header-branding-color: var(--wk-ink-loud);
+  --header-bg: var(--wk-header-bg);
+  --header-link-color: var(--wk-muted);
 
-  --breadcrumbs-fg: var(--wk-sub);
+  --breadcrumbs-fg: var(--wk-muted);
   --breadcrumbs-link-fg: var(--wk-ink);
-  --breadcrumbs-bg: var(--wk-raised);
+  --breadcrumbs-bg: var(--wk-header-bg);
 
-  --link-fg: var(--wk-accent);
-  --link-hover-color: var(--wk-accent-d);
-  --link-selected-fg: var(--wk-accent-d);
+  --link-fg: var(--wk-ink-loud);
+  --link-hover-color: var(--wk-accent);
+  --link-selected-fg: var(--wk-accent);
 
-  --hairline-color: var(--wk-hairline);
-  --border-color: var(--wk-border);
+  --hairline-color: var(--wk-border);
+  --border-color: var(--wk-border-strong);
+  --error-fg: var(--wk-danger);
 
-  --error-fg: var(--wk-error);
+  --message-success-bg: var(--wk-success-bg);
+  --message-warning-bg: var(--wk-warn-bg);
+  --message-error-bg: var(--wk-danger-bg);
 
-  --message-success-bg: var(--wk-msg-success);
-  --message-warning-bg: var(--wk-msg-warning);
-  --message-error-bg: var(--wk-msg-error);
+  --darkened-bg: var(--wk-surface-alt);
+  --selected-bg: var(--wk-surface-hover);
+  --selected-row: var(--wk-accent-soft);
 
-  --darkened-bg: var(--wk-raised);
-  --selected-bg: var(--wk-accent-sub);
-  --selected-row: var(--wk-selected-row);
+  --button-fg: var(--wk-ink-loud);
+  --button-bg: var(--wk-surface);
+  --button-hover-bg: var(--wk-surface-alt);
+  --default-button-bg: var(--wk-btn-primary-bg);
+  --default-button-hover-bg: var(--wk-btn-primary-hover);
+  --close-button-bg: var(--wk-surface-alt);
+  --close-button-hover-bg: var(--wk-surface-hover);
+  --delete-button-bg: var(--wk-danger);
+  --delete-button-hover-bg: #A91E32;
 
-  --button-fg: var(--wk-chrome-fg);
-  --button-bg: var(--wk-chrome);
-  --button-hover-bg: var(--wk-chrome-hover);
-  --default-button-bg: var(--wk-chrome);
-  --default-button-hover-bg: var(--wk-chrome-hover);
-  --close-button-bg: var(--wk-sub);
-  --close-button-hover-bg: var(--wk-ink-med);
-  --delete-button-bg: var(--wk-error);
-  --delete-button-hover-bg: #8E1616;
-
-  --object-tools-fg: var(--wk-chrome-fg);
-  --object-tools-bg: var(--wk-chrome);
-  --object-tools-hover-bg: var(--wk-chrome-hover);
-
-  --font-family-primary: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-family-monospace: ui-monospace, "SF Mono", "IBM Plex Mono", Menlo, monospace;
+  --object-tools-fg: var(--wk-ink-loud);
+  --object-tools-bg: var(--wk-surface);
+  --object-tools-hover-bg: var(--wk-surface-alt);
 }
 
-body { background: var(--wk-bg); color: var(--wk-ink); }
-
-/* ---------------- Header / branding ---------------- */
-#header {
-  box-shadow: none;
-  border-bottom: 2px solid var(--wk-accent);
-  padding: 14px 40px;
-}
-#branding h1 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: 0.01em; }
-#branding h1 a:link, #branding h1 a:visited { color: var(--wk-chrome-fg); }
-#branding h1 .wk-lc { color: var(--wk-accent); }
-
-div.breadcrumbs {
-  border-bottom: 1px solid var(--hairline-color);
-  font-family: var(--font-family-monospace);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-div.breadcrumbs a { color: var(--wk-accent); }
-
-h1, .module h2, .module caption, h2, h3 { font-weight: 600; }
-#content h1 { font-family: var(--font-display); font-weight: 400; font-size: 30px; }
-
-/* ---------------- Tactile buttons ---------------- */
-.button, input[type=submit], input[type=button], .submit-row input, a.button {
-  border-radius: 6px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  border: none;
-  transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.12s ease;
-}
-.object-tools a:link, .object-tools a:visited {
-  border-radius: 6px;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0.01em;
-  font-size: 13px;
-  padding: 8px 15px;
-}
-
-/* The one thing you press most: a solid offset that depresses on click. */
-.wk-primary-action, a.wk-download {
-  background: var(--wk-accent) !important;
-  color: #fff !important;
-  box-shadow: 0 3px 0 var(--wk-accent-d);
-  font-weight: 600 !important;
-}
-.wk-primary-action:hover, a.wk-download:hover { background: var(--wk-accent-d) !important; }
-.wk-primary-action:active, a.wk-download:active { transform: translateY(3px); box-shadow: 0 0 0 var(--wk-accent-d); }
-a.wk-download { background: var(--wk-chrome) !important; box-shadow: 0 3px 0 var(--wk-btn-shadow); }
-a.wk-download:hover { background: var(--wk-chrome-hover) !important; }
-
-/* Django paints the "+" on .addlink as a right-aligned background image and
-   reserves space for it with padding-right. Our flatter padding above wiped
-   that out, so the icon sat on top of the label — give it room back. */
-.object-tools a.addlink {
-  padding-right: 32px;
-  background-position: right 11px center;
-  background-size: 13px auto;
-}
-
-.object-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.object-tools li { list-style: none; }
-.inline-action-form { display: inline; margin: 0; }
-.inline-action-form .button { font-size: 13px; padding: 8px 15px; }
-
-/* ---------------- Workflow strip (change form) ---------------- */
-.wk-workflow {
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-radius: 8px;
-  padding: 18px 22px;
-  margin-bottom: 20px;
-}
-.wk-steps {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  flex-wrap: wrap;
-}
-.wk-step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--wk-sub);
-  font-weight: 500;
-}
-.wk-step:not(:last-child)::after {
-  content: "";
-  width: 34px;
-  height: 2px;
-  background: var(--wk-border);
-  margin: 0 14px;
-}
-.wk-step-n {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px; height: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--wk-border);
-  font-family: var(--font-family-monospace);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--wk-sub);
-  background: var(--wk-surface);
-}
-.wk-step.is-done { color: var(--wk-ink); }
-.wk-step.is-done .wk-step-n { background: var(--wk-accent); border-color: var(--wk-accent); color: #fff; }
-.wk-step.is-active { color: var(--wk-ink); }
-.wk-step.is-active .wk-step-n { border-color: var(--wk-accent); color: var(--wk-accent); animation: wk-pulse 1.4s ease-in-out infinite; }
-@keyframes wk-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(245,196,0,0.45);} 50% { box-shadow: 0 0 0 5px rgba(245,196,0,0);} }
-.wk-next { margin: 0; font-size: 14px; color: var(--wk-ink); line-height: 1.5; }
-.wk-next b { color: var(--wk-accent); }
-
-/* ---------------- Fieldsets as cards ---------------- */
-fieldset.module {
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-radius: 8px;
-  margin-bottom: 18px;
-  box-shadow: 0 1px 2px var(--wk-shadow);
-  overflow: hidden;
-}
-fieldset.module h2 {
-  background: var(--wk-accent-sub);
-  color: var(--wk-ink);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  border-bottom: 1px solid var(--wk-border);
-  padding: 11px 16px;
-}
-fieldset.module > div.description {
-  padding: 12px 16px 0;
-  color: var(--wk-sub);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* ---------------- Status stamp ---------------- */
-.status-badge {
-  display: inline-block;
-  font-family: var(--font-family-monospace);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 3px 10px;
-  border-radius: 4px;
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
-  background: var(--wk-sub);
-  color: #fff;
-}
-
-/* ---------------- JSON / data preview ---------------- */
-.json-preview {
-  max-height: 440px;
-  overflow: auto;
-  background: #201E1A;
-  color: #E6E1D6;
-  padding: 16px 14px;
-  border-radius: 8px;
-  font-family: var(--font-family-monospace);
-  font-size: 12px;
-  line-height: 1.6;
-  border: 1px solid #000;
-}
-.validation-errors { color: var(--wk-error); margin: 0; padding-left: 18px; font-size: 13px; }
-.validation-errors li { margin-bottom: 5px; }
-.ok-text { color: var(--wk-success); font-weight: 700; font-family: var(--font-family-monospace); font-size: 13px; }
-
-/* ---------------- Changelist: ledger table ---------------- */
-#changelist table thead th {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--wk-sub);
-  border-bottom: 2px solid var(--wk-border);
-}
-#changelist table tbody tr { border-bottom: 1px solid var(--hairline-color); }
-#changelist table tbody tr:hover { background: var(--wk-accent-sub); }
-#changelist table tbody td, #changelist table tbody th { padding-top: 11px; padding-bottom: 11px; }
-#changelist .actions { border: 1px solid var(--hairline-color); border-radius: 6px; background: var(--wk-surface); }
-.field-question_progress, .field-audio_mode, .field-duration_minutes, .field-status, .field-score {
-  font-family: var(--font-family-monospace);
-  font-size: 12.5px;
-}
-
-/* ---------------- Login ---------------- */
-body.login { background: var(--wk-bg); }
-.login #container {
-  border: 1px solid var(--wk-border);
-  border-radius: 10px;
-  box-shadow: 0 2px 10px var(--wk-shadow);
-  background: var(--wk-surface);
-  overflow: hidden;
-}
-.login #header { border-radius: 0; padding: 22px 20px; text-align: center; }
-.login .submit-row input {
-  font-weight: 600;
-  width: 100%;
-  background: var(--wk-accent);
-  box-shadow: 0 3px 0 var(--wk-accent-d);
-}
-.login .submit-row input:active { transform: translateY(3px); box-shadow: 0 0 0; }
-.wk-login-brand { font-family: var(--font-display); font-size: 34px; color: var(--wk-chrome-fg); line-height: 1; }
-.wk-login-brand .wk-lc { color: var(--wk-accent); }
-.wk-login-sub { font-family: var(--font-family-monospace); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--wk-chrome-sub); margin-top: 8px; }
-
-/* ---------------- Dashboard index ---------------- */
-.wk-dash-intro {
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-radius: 10px;
-  padding: 24px 26px;
-  margin-bottom: 22px;
-}
-.wk-dash-intro h2 { font-family: var(--font-display); font-weight: 400; font-size: 28px; margin: 0 0 6px; border: none; background: none; padding: 0; text-transform: none; letter-spacing: 0; }
-.wk-dash-intro p { color: var(--wk-sub); margin: 0 0 4px; font-size: 14px; }
-.wk-dash-steps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.wk-dash-chip {
-  font-family: var(--font-family-monospace);
-  font-size: 12px;
-  color: var(--wk-ink);
-  background: var(--wk-accent-sub);
-  border: 1px solid var(--wk-border);
-  border-radius: 6px;
-  padding: 7px 12px;
-}
-.wk-dash-chip b { color: var(--wk-accent); }
-
-/* ---------------- Per-page instruction panel ---------------- */
-.wk-help {
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-left: 4px solid var(--wk-accent);
-  border-radius: 8px;
-  padding: 15px 20px;
-  margin-bottom: 18px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--wk-ink);
-}
-.wk-help b, .wk-help strong { color: var(--wk-ink); }
-.wk-help ol, .wk-help ul { margin: 8px 0 0; padding-left: 20px; }
-.wk-help li { margin-bottom: 4px; }
-.wk-help a { color: var(--wk-accent); }
-
-/* ---------------- Dashboard guide (index) ---------------- */
-.wk-guide { display: grid; gap: 18px; margin-bottom: 22px; }
-@media (min-width: 900px) { .wk-guide { grid-template-columns: 1fr 1fr; } }
-.wk-card {
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-radius: 10px;
-  padding: 20px 24px;
-}
-.wk-card h3 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 21px;
-  margin: 0 0 14px;
-  background: none;
-  border: none;
-  padding: 0;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.wk-steps-list { margin: 0; padding: 0; list-style: none; counter-reset: wk; }
-.wk-steps-list li {
-  position: relative;
-  padding: 0 0 13px 36px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--wk-ink);
-}
-.wk-steps-list li::before {
-  counter-increment: wk;
-  content: counter(wk);
-  position: absolute; left: 0; top: -1px;
-  width: 24px; height: 24px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--wk-accent); color: #fff;
-  border-radius: 50%;
-  font-family: var(--font-family-monospace); font-size: 12px; font-weight: 600;
-}
-.wk-steps-list li:last-child { padding-bottom: 0; }
-.wk-glossary { margin: 0; }
-.wk-glossary dt { font-weight: 600; font-size: 13.5px; margin-top: 12px; color: var(--wk-ink); }
-.wk-glossary dt:first-child { margin-top: 0; }
-.wk-glossary dd { margin: 2px 0 0; font-size: 13px; color: var(--wk-sub); line-height: 1.5; }
-.wk-tag {
-  font-family: var(--font-family-monospace); font-size: 10px; text-transform: uppercase;
-  letter-spacing: 0.06em; padding: 1px 7px; border-radius: 4px; margin-left: 6px; vertical-align: middle;
-  font-weight: 600;
-}
-.wk-tag-create { background: var(--wk-accent-sub); color: var(--wk-accent); }
-.wk-tag-review { background: var(--wk-tag-review-bg); color: var(--wk-success); }
-.wk-tag-auto   { background: var(--wk-tag-auto-bg); color: var(--wk-sub); }
-
-/* ---------------- Related-object controls (+ / edit / delete) ----------------
-   The little +, pencil and trash icons that sit next to a foreign-key <select>
-   (e.g. the Listening / Reading / Writing pickers on a Mock exam). Keep them on
-   the same line as the field, vertically centred and gently spaced, so the "+"
-   reads as "add a new one" right beside its dropdown instead of drifting off. */
-.related-widget-wrapper {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: nowrap;
-  vertical-align: middle;
-}
-.related-widget-wrapper > select { margin-right: 2px; }
-.related-widget-wrapper-link {
-  display: inline-flex;
-  align-items: center;
-  opacity: 0.7;
-  transition: opacity 0.12s ease;
-}
-.related-widget-wrapper-link:hover { opacity: 1; }
-.related-widget-wrapper-link img { width: 20px; height: 20px; }
-
-/* Inline "Add another …" row (e.g. map / labelling images): a clear, left-
-   aligned pill rather than a bare icon-link floating under the table. */
-tr.add-row td { padding: 10px 8px; }
-tr.add-row td a, tr.add-row td a.addlink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border: 1px solid var(--wk-border);
-  border-radius: 6px;
-  background: var(--wk-accent-sub);
-  color: var(--wk-accent-d);
-  font-weight: 600;
-  font-size: 13px;
-}
-tr.add-row td a:hover { background: var(--wk-accent); color: #fff; border-color: var(--wk-accent); }
-
-/* ==========================================================================
-   Brand mark
-   ========================================================================== */
-.wk-brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
-.wk-logo { width: 30px; height: 30px; flex-shrink: 0; display: block; }
-.wk-logo__shield { fill: var(--wk-accent); }
-.wk-logo__crest  { fill: #FBF9F4; }
-.wk-logo__wing   {
-  fill: none;
-  stroke: #FBF9F4;
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.wk-brand__text { line-height: 1.1; }
-.wk-brand__sub {
-  font-family: var(--font-family-monospace);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.62;
-  display: block;
-  margin-top: 3px;
-}
-#branding h1 { display: flex; align-items: center; }
-
-/* ==========================================================================
-   Actions as buttons (templates/admin/actions.html)
-   ========================================================================== */
-/* Django's own <select> + Run stay in the DOM for admin/js/actions.js, but the
-   instructor never sees them. Not display:none — the script clicks the button. */
-.wk-actions__native {
-  position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.wk-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  position: relative;
-  padding: 12px 16px;
-  margin-bottom: 14px;
-  background: var(--wk-surface);
-  border: 1px solid var(--wk-border);
-  border-radius: 10px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-/* Lights up only once rows are selected, so the bar reads as inert until it
-   can actually do something. */
-.wk-actions.is-armed {
-  border-color: var(--wk-accent);
-  box-shadow: 0 0 0 3px var(--wk-accent-sub);
-}
-.wk-actions__label {
-  font-family: var(--font-family-monospace);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--wk-sub);
-}
-.wk-actions__row { display: flex; flex-wrap: wrap; gap: 8px; }
-.wk-actions__counter { font-size: 12.5px; color: var(--wk-sub); margin-left: auto; }
-
-.wk-action-btn {
-  appearance: none;
-  border: 1px solid var(--wk-border);
-  background: var(--wk-bg);
-  color: var(--wk-ink);
-  border-radius: 7px;
-  padding: 8px 14px;
-  font-family: var(--font-family-primary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-.wk-action-btn:hover:not(:disabled) {
-  background: var(--wk-accent);
-  border-color: var(--wk-accent);
-  color: #fff;
-  transform: translateY(-1px);
-}
-.wk-action-btn:active:not(:disabled) { transform: translateY(0); }
-.wk-action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.wk-action-btn--danger:hover:not(:disabled) {
-  background: var(--wk-error);
-  border-color: var(--wk-error);
-}
-
-/* ==========================================================================
-   Motion + focus
-   ========================================================================== */
-:where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid var(--wk-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-@keyframes wk-rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: none; }
-}
-.wk-reveal { animation: wk-rise 0.34s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
-
-#changelist table tbody tr { transition: background 0.12s ease; }
-fieldset.module, .wk-card, .wk-help {
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-.wk-card:hover { border-color: var(--wk-border); box-shadow: 0 4px 18px var(--wk-shadow); }
-
-/* Anyone who asks for less motion gets none of it. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-  .wk-reveal { animation: none; opacity: 1; transform: none; }
-}
-
-/* Result summary — a row of band cards on an exam session */
-.wk-bands { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0; }
-.wk-band {
-  min-width: 104px;
-  padding: 12px 16px;
-  border: 1px solid var(--wk-hairline);
-  border-radius: var(--wk-r-md);
-  background: var(--wk-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.wk-band-skill {
-  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--wk-sub); font-weight: 600;
-}
-.wk-band-val {
-  font-family: var(--font-family-primary);
-  font-size: 24px; font-weight: 700; line-height: 1.05; color: var(--wk-ink);
-  font-variant-numeric: tabular-nums;
-}
-.wk-band-sub { font-size: 11px; color: var(--wk-sub); }
-.wk-band--overall { background: var(--wk-accent); border-color: var(--wk-accent); }
-.wk-band--overall .wk-band-skill,
-.wk-band--overall .wk-band-val,
-.wk-band--overall .wk-band-sub { color: #fff; opacity: 1; }
-.wk-band--overall .wk-band-skill, .wk-band--overall .wk-band-sub { opacity: .85; }
-
-/* ==========================================================================
-   Dashboard width
-   ========================================================================== */
-/* Django pins the dashboard to a fixed 600px column, which strands most of a
-   wide screen and squeezes the guide cards into two thin strips. Let it fill
-   the space, capped so text lines stay a comfortable length. */
-.dashboard #content { width: auto; max-width: 1240px; }
-.wk-guide { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-
-.wk-dash-lead {
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--wk-sub);
-  margin: 0 0 22px;
-  max-width: 62ch;
-}
-
-/* ---------------- Monitoring panel (exam session) ---------------- */
-.wk-monitor { font-size: 13px; border-collapse: collapse; margin-top: 4px; }
-.wk-monitor th, .wk-monitor td { text-align: left; padding: 4px 20px 4px 0; }
-.wk-monitor tr:first-child th {
-  font-family: var(--font-family-monospace);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--wk-sub);
-  font-weight: 500;
-}
-.wk-monitor td:last-child { font-family: var(--font-family-monospace); font-size: 12.5px; }
-.wk-monitor-flag { color: var(--wk-error); font-weight: 600; margin: 0 0 6px; }
-.wk-monitor-ok   { color: var(--wk-success); font-weight: 600; margin: 0 0 6px; }
-
-/* ---------------- Answer sheet (exam session) ----------------
-   The per-question record behind a score, for settling a disputed mark.
-   Collapsed by default so two 40-row tables don't bury the bands. */
-.wk-answer-sheet { margin: 0 0 10px; max-width: 780px; }
-.wk-answer-sheet > summary {
-  cursor: pointer;
-  font-weight: 600;
-  padding: 8px 10px;
-  border: 1px solid var(--wk-border);
-  border-radius: 6px;
-  background: var(--wk-raised);
-  user-select: none;
-}
-.wk-answer-sheet > summary:hover { border-color: var(--wk-accent); }
-.wk-answer-sheet[open] > summary { border-radius: 6px 6px 0 0; }
-
-.wk-as-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  border: 1px solid var(--wk-border);
-  border-top: none;
-}
-.wk-as-table th {
-  font-family: var(--font-family-monospace);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--wk-sub);
-  font-weight: 500;
-  text-align: left;
-}
-.wk-as-table th, .wk-as-table td {
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--wk-border);
-  vertical-align: top;
-}
-.wk-as-table tbody tr:last-child td { border-bottom: none; }
-.wk-as-num, .wk-as-pts { font-family: var(--font-family-monospace); white-space: nowrap; }
-.wk-as-num { width: 1%; color: var(--wk-sub); }
-.wk-as-mark { width: 1%; text-align: center; font-weight: 700; }
-.wk-as-pts { width: 1%; text-align: right; color: var(--wk-sub); }
-.wk-as-blank { color: var(--wk-sub); font-style: italic; }
-/* Stored score disagrees with a live marking of the same answers. */
-.wk-as-stale {
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--wk-error);
-  background: var(--wk-msg-error);
-  border: 1px solid var(--wk-border);
-  border-top: none;
-}
-.wk-as-stale code {
-  font-family: var(--font-family-monospace);
-  font-size: 12px;
-  background: var(--wk-surface);
-  padding: 1px 4px;
-  border-radius: 3px;
-}
-
-tr.wk-as-correct .wk-as-mark { color: var(--wk-success); }
-tr.wk-as-partial .wk-as-mark { color: var(--wk-accent); }
-tr.wk-as-wrong   .wk-as-mark { color: var(--wk-error); }
-tr.wk-as-blank   .wk-as-mark { color: var(--wk-sub); }
-tr.wk-as-wrong, tr.wk-as-partial { background: color-mix(in srgb, var(--wk-error) 6%, transparent); }
-
-
-/* ==========================================================================
-   CRAFT PASS v2 — the same design system as the student test papers, brought
-   to the admin: one radius scale, soft layered elevation, refined section
-   headers (retiring the heavy near-black caption bars), calm inputs with an
-   accent focus ring, and restrained motion. Loaded last, so it wins.
-   ========================================================================== */
-:root, html[data-theme="light"], html[data-theme="dark"] {
-  --wk-r-sm: 8px;
-  --wk-r-md: 12px;
-  --wk-r-lg: 16px;
-  --wk-r-pill: 999px;
-  --wk-ease: cubic-bezier(.4, 0, .2, 1);
-  --wk-ease-out: cubic-bezier(.16, 1, .3, 1);
-  --wk-dur: .15s;
-  --wk-elev-1: 0 1px 2px rgba(26, 25, 23, .05), 0 1px 1px rgba(26, 25, 23, .04);
-  --wk-elev-2: 0 8px 22px rgba(26, 25, 23, .10), 0 2px 6px rgba(26, 25, 23, .06);
-  --wk-ring: rgba(176, 136, 0, .32);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --wk-elev-1: 0 1px 2px rgba(0, 0, 0, .45);
-    --wk-elev-2: 0 8px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .45);
-    --wk-ring: rgba(245, 196, 0, .38);
-  }
-}
 html[data-theme="dark"] {
-  --wk-elev-1: 0 1px 2px rgba(0, 0, 0, .45);
-  --wk-elev-2: 0 8px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .45);
-  --wk-ring: rgba(245, 196, 0, .38);
+  color-scheme: dark;
+
+  --wk-canvas: #0A0B0E;
+  --wk-surface: #12141A;
+  --wk-surface-alt: #181B23;
+  --wk-surface-hover: #1E222D;
+  --wk-header-bg: #0E1015;
+  --wk-sidebar-bg: #0D0F14;
+
+  --wk-border: #222631;
+  --wk-border-strong: #323846;
+
+  --wk-ink: #D4D8E2;
+  --wk-ink-loud: #F5F7FA;
+  --wk-muted: #848C9E;
+  --wk-sub: #848C9E;
+
+  --wk-gold: #F5C400;
+  --wk-accent: #F5C400;
+  --wk-accent-soft: rgba(245, 196, 0, 0.12);
+  --wk-accent-bd: rgba(245, 196, 0, 0.28);
+
+  --wk-btn-primary-bg: #F5C400;
+  --wk-btn-primary-fg: #0A0B0E;
+  --wk-btn-primary-hover: #FFD233;
+
+  --wk-success: #34D399;
+  --wk-success-bg: rgba(52, 211, 153, 0.11);
+  --wk-success-bd: rgba(52, 211, 153, 0.25);
+
+  --wk-warn: #FBBF24;
+  --wk-warn-bg: rgba(251, 191, 36, 0.11);
+  --wk-warn-bd: rgba(251, 191, 36, 0.26);
+
+  --wk-danger: #F87171;
+  --wk-danger-bg: rgba(248, 113, 113, 0.11);
+  --wk-danger-bd: rgba(248, 113, 113, 0.26);
+
+  --wk-info: #60A5FA;
+  --wk-info-bg: rgba(96, 165, 250, 0.11);
+  --wk-info-bd: rgba(96, 165, 250, 0.25);
+
+  --wk-cefr: #60A5FA;
+  --wk-cefr-bg: rgba(96, 165, 250, 0.11);
+
+  --wk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --wk-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --wk-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.70);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --wk-canvas: #0A0B0E;
+    --wk-surface: #12141A;
+    --wk-surface-alt: #181B23;
+    --wk-surface-hover: #1E222D;
+    --wk-header-bg: #0E1015;
+    --wk-sidebar-bg: #0D0F14;
+
+    --wk-border: #222631;
+    --wk-border-strong: #323846;
+
+    --wk-ink: #D4D8E2;
+    --wk-ink-loud: #F5F7FA;
+    --wk-muted: #848C9E;
+    --wk-sub: #848C9E;
+
+    --wk-gold: #F5C400;
+    --wk-accent: #F5C400;
+    --wk-accent-soft: rgba(245, 196, 0, 0.12);
+    --wk-accent-bd: rgba(245, 196, 0, 0.28);
+
+    --wk-btn-primary-bg: #F5C400;
+    --wk-btn-primary-fg: #0A0B0E;
+    --wk-btn-primary-hover: #FFD233;
+
+    --wk-success: #34D399;
+    --wk-success-bg: rgba(52, 211, 153, 0.11);
+    --wk-success-bd: rgba(52, 211, 153, 0.25);
+
+    --wk-warn: #FBBF24;
+    --wk-warn-bg: rgba(251, 191, 36, 0.11);
+    --wk-warn-bd: rgba(251, 191, 36, 0.26);
+
+    --wk-danger: #F87171;
+    --wk-danger-bg: rgba(248, 113, 113, 0.11);
+    --wk-danger-bd: rgba(248, 113, 113, 0.26);
+
+    --wk-info: #60A5FA;
+    --wk-info-bg: rgba(96, 165, 250, 0.11);
+    --wk-info-bd: rgba(96, 165, 250, 0.25);
+
+    --wk-cefr: #60A5FA;
+    --wk-cefr-bg: rgba(96, 165, 250, 0.11);
+
+    --wk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --wk-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+    --wk-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.70);
+  }
 }
 
-/* ---- Section headers: retire the near-black bars for a calm raised strip
-        with a small accent section-marker. Covers dashboard app captions,
-        collapsible fieldset summaries, changelist filter and inline headers. */
-.module caption,
-:not(.inline-related) .collapse summary,
-fieldset .fieldset-heading,
-#changelist-filter summary,
-#changelist-filter h2,
-.inline-group h2,
-.inline-related h3 {
-  background: var(--wk-raised);
-  color: var(--wk-ink-loud);
-  font-family: var(--font-family-primary);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  padding: 12px 16px;
-  border: none;
-  border-bottom: 1px solid var(--wk-border);
-  border-left: 3px solid var(--wk-accent);
+/* ----------------------------------------------------------------------------
+   2. BASE RESET & TYPOGRAPHY
+   ---------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-.module caption a.section,
-.module caption a,
-.inline-related h3 a { color: var(--wk-ink-loud); }
-.module caption a.section:hover { color: var(--wk-accent); }
-/* the collapsible header wraps its title in an inner .fieldset-heading — keep
-   it flush with the summary strip instead of a second black box */
-:not(.inline-related) .collapse summary .fieldset-heading {
-  background: transparent;
-  color: inherit;
-  border: none;
-  padding: 0;
-  margin: 0;
-  font: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-}
-/* keep the fieldset card header consistent with the rest */
-fieldset.module h2 {
-  background: var(--wk-raised);
-  color: var(--wk-ink-loud);
-  border-left: 3px solid var(--wk-accent);
-}
-/* sidebar section labels: force ink (Django tints the current app near-white
-   with an ID-level rule, so match that weight here) */
-#nav-sidebar .module caption a.section:link,
-#nav-sidebar .module caption a.section:visited,
-#nav-sidebar .current-app .section:link,
-#nav-sidebar .current-app .section:visited { color: var(--wk-ink-loud); }
 
-/* ---- Modules as soft rounded cards ---- */
-.dashboard .module,
-#changelist-filter,
-#content-related .module,
-fieldset.module {
-  border: 1px solid var(--wk-border);
-  border-radius: var(--wk-r-md);
-  box-shadow: var(--wk-elev-1);
-  overflow: hidden;
-  background: var(--wk-surface);
-}
-.dashboard .module table { margin: 0; width: 100%; }
-.dashboard .module td, .dashboard .module th {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--wk-hairline);
-  transition: background var(--wk-dur) var(--wk-ease);
-}
-.dashboard .module tbody tr:last-child td,
-.dashboard .module tbody tr:last-child th { border-bottom: none; }
-.dashboard .module tbody tr:hover td,
-.dashboard .module tbody tr:hover th { background: var(--wk-accent-sub); }
-
-/* ---- Changelist results: rounded, elevated ledger ---- */
-#changelist .results {
-  border: 1px solid var(--wk-border);
-  border-radius: var(--wk-r-md);
-  box-shadow: var(--wk-elev-1);
-  overflow: hidden;
-  background: var(--wk-surface);
-}
-#changelist .results table { border-collapse: separate; border-spacing: 0; margin: 0; }
-#changelist table thead th {
-  background: var(--wk-raised);
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--wk-border);
-}
-#result_list tbody tr td, #result_list tbody tr th { transition: background var(--wk-dur) var(--wk-ease); }
-
-/* ---- Inputs: consistent radius, calm border, accent focus ring ---- */
-input[type=text], input[type=password], input[type=email], input[type=url],
-input[type=number], input[type=tel], input[type=search], textarea, select {
-  border-radius: var(--wk-r-sm);
-  border: 1px solid var(--wk-border);
-  background: var(--wk-surface);
+html,
+body {
+  background: var(--wk-canvas);
   color: var(--wk-ink);
-  transition: border-color var(--wk-dur) var(--wk-ease), box-shadow var(--wk-dur) var(--wk-ease);
-}
-input[type=text]:focus, input[type=password]:focus, input[type=email]:focus,
-input[type=url]:focus, input[type=number]:focus, input[type=tel]:focus,
-input[type=search]:focus, textarea:focus, select:focus {
-  border-color: var(--wk-accent);
-  box-shadow: 0 0 0 3px var(--wk-ring);
-  outline: none;
+  font-family: var(--wk-font);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* ---- Buttons: consistent radius, tactile press, honest focus ring ---- */
-.button, input[type=submit], input[type=button], .submit-row a,
-a.button, .object-tools a:link, .object-tools a:visited {
-  border-radius: var(--wk-r-sm);
-  transition: background var(--wk-dur) var(--wk-ease),
-              transform var(--wk-dur) var(--wk-ease-out),
-              box-shadow var(--wk-dur) var(--wk-ease),
-              color var(--wk-dur) var(--wk-ease);
+::selection {
+  background: var(--wk-accent-soft);
+  color: var(--wk-ink-loud);
 }
-.button:not(.wk-primary-action):active, input[type=submit]:not(.wk-primary-action):active,
-input[type=button]:active { transform: translateY(1px); }
-a:focus-visible, button:focus-visible, input:focus-visible,
-.button:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid var(--wk-accent);
+
+/* Kill Django 6's global underline rule across the entire admin */
+a,
+a:link,
+a:visited,
+a:hover,
+a:focus,
+a:active {
+  text-decoration: none !important;
+}
+
+#content a:hover {
+  color: var(--wk-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--wk-gold);
   outline-offset: 2px;
-  border-radius: var(--wk-r-sm);
-}
-input:focus:not(:focus-visible), button:focus:not(:focus-visible) { outline: none; }
-
-/* ---- Sidebar nav: quieter section labels, hover pills ---- */
-#nav-sidebar .module caption {
-  border-left-width: 3px;
-  border-radius: 0;
-}
-#nav-sidebar tbody th a, #nav-sidebar tbody td a {
-  border-radius: var(--wk-r-sm);
-  transition: background var(--wk-dur) var(--wk-ease), color var(--wk-dur) var(--wk-ease);
 }
 
-/* ---- Messages / links: subtle motion ---- */
-a { transition: color var(--wk-dur) var(--wk-ease); }
-.messagelist li { border-radius: var(--wk-r-sm); }
+/* ----------------------------------------------------------------------------
+   3. TOP HEADER BAR & BRANDING
+   ---------------------------------------------------------------------------- */
+#header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 20px;
+  background: var(--wk-header-bg);
+  color: var(--wk-ink-loud);
+  border-bottom: 1px solid var(--wk-border);
+}
 
+#branding {
+  display: flex;
+  align-items: center;
+}
 
-/* ---- Nav sidebar toggle ----
-   Hide Django's full-height sliver entirely — it reads as a distracting bar.
-   The sidebar is driven instead by a single icon button in the header
-   (#wk-sidebar-toggle, below), the way a Mac app puts one control up top. */
-#toggle-nav-sidebar { display: none !important; }
+#site-name.wk-branding-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--wk-font);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
 
 #wk-sidebar-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  margin-right: 14px;
-  border: 1px solid var(--wk-hairline, rgba(255,255,255,.16));
-  border-radius: var(--wk-r-sm);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border);
   background: transparent;
-  color: var(--wk-chrome-fg, #fff);
+  color: var(--wk-muted);
   cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+#wk-sidebar-toggle:hover {
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  border-color: var(--wk-border-strong);
+}
+#wk-sidebar-toggle svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+#wk-sidebar-toggle .wk-sb-panel {
+  fill: currentColor;
+  opacity: 0.22;
+}
+body.wk-nav-collapsed #wk-sidebar-toggle .wk-sb-panel {
+  opacity: 0;
+}
+
+.wk-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--wk-ink-loud) !important;
+  text-decoration: none !important;
+}
+.wk-logo {
+  width: 24px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
   flex: none;
-  transition: background var(--wk-dur) var(--wk-ease), border-color var(--wk-dur) var(--wk-ease);
 }
-#wk-sidebar-toggle:hover { background: rgba(255,255,255,.10); }
-#wk-sidebar-toggle svg { width: 18px; height: 18px; }
-#wk-sidebar-toggle .wk-sb-panel { fill: currentColor; opacity: .0; transition: opacity var(--wk-dur) var(--wk-ease); }
-/* When the sidebar is open, fill the little panel so the icon reads "on". */
-body:not(.wk-nav-collapsed) #wk-sidebar-toggle .wk-sb-panel { opacity: .55; }
-#wk-sidebar-toggle:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
-/* No sidebar on this page (e.g. login) → no toggle. */
-body:not(.wk-has-sidebar) #wk-sidebar-toggle { display: none; }
-
-/* ==========================================================================
-   Refinement pass — calmer typography, layered dark, tighter change form.
-   ========================================================================== */
-
-/* ---- Cut the monospace on UI chrome. Keep it only for genuine code
-   (.json-preview) and exam data; labels and badges read as the clean sans. ---- */
-div.breadcrumbs, .status-badge, .ok-text, .wk-login-sub, .wk-dash-chip,
-.wk-tag, .wk-brand__sub, .wk-actions__label,
-.wk-monitor tr:first-child th {
-  font-family: var(--font-family-primary);
+.wk-brand__text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--wk-font);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--wk-ink-loud);
 }
-/* Numbers keep their column alignment without a monospace face. */
-.field-question_progress, .field-audio_mode, .field-duration_minutes,
-.field-status, .field-score, .wk-monitor td:last-child,
-.wk-step-n, .wk-steps-list li::before {
-  font-family: var(--font-family-primary);
-  font-variant-numeric: tabular-nums;
+.wk-lc {
+  color: var(--wk-accent);
 }
-div.breadcrumbs { letter-spacing: 0.03em; font-weight: 600; font-size: 11.5px; }
-.wk-brand__sub { letter-spacing: 0.13em; }
-.wk-tag { letter-spacing: 0.04em; font-size: 10.5px; }
+.wk-brand__sub {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
 
-/* ---- Change form: quieter labels, hairline row rhythm, more air. ---- */
-.aligned label, form .form-row label {
-  font-family: var(--font-family-primary);
-  color: var(--wk-sub);
-  font-weight: 550;
+/* Command palette trigger */
+.wk-cmdk-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 9px 0 10px;
+  margin-left: 4px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-family: var(--wk-font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.wk-cmdk-trigger:hover {
+  border-color: var(--wk-border-strong);
+  color: var(--wk-ink-loud);
+  background: var(--wk-surface);
+}
+.wk-cmdk-trigger kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-muted);
+  font-family: var(--wk-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* User tools + Theme toggle (explicit contrast in BOTH light and dark) */
+#user-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--wk-muted);
+}
+#user-tools strong {
+  color: var(--wk-ink-loud);
+  font-weight: 600;
+}
+#user-tools a:link,
+#user-tools a:visited {
+  color: var(--wk-muted);
+  padding: 4px 6px;
+  border-radius: 5px;
+  border-bottom: none;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+#user-tools a:hover {
+  color: var(--wk-ink-loud);
+  background: var(--wk-surface-alt);
+}
+#logout-form {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+#logout-form button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--wk-muted);
+  font-family: var(--wk-font);
+  font-size: 12px;
+  font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
 }
-fieldset.module .form-row {
-  padding: 15px 18px;
-  border-bottom: 1px solid var(--wk-hairline);
-  background: none;
-}
-fieldset.module .form-row:last-child { border-bottom: none; }
-.form-row .readonly { color: var(--wk-ink); font-size: 14px; line-height: 1.5; }
-/* Django writes some field labels bold+colon via <label>; keep them calm. */
-.form-row > div > label, .aligned .form-row > label { padding-top: 2px; }
-
-/* Field help text: lighter, smaller, out of the way. */
-.help, .form-row p.help, div.help {
-  color: var(--wk-sub); font-size: 12px; line-height: 1.45;
+#logout-form button:hover {
+  color: var(--wk-danger);
+  background: var(--wk-danger-bg);
 }
 
-/* ---- Density: tighten the module rhythm and headers. ---- */
-fieldset.module { margin-bottom: 16px; }
-fieldset.module h2 { padding: 10px 18px; letter-spacing: 0.08em; }
-
-/* ---- Monitoring table: calmer, aligned. ---- */
-.wk-monitor td:last-child { font-size: 12.5px; color: var(--wk-sub); }
-.wk-monitor tr:first-child th { letter-spacing: 0.05em; }
-
-/* ==========================================================================
-   APPLE PASS — SF Pro type, translucent sidebar with pill rows, big bold
-   titles, soft depth on cards, and Apple spring motion. Loaded last, wins.
-   ========================================================================== */
-:root, html[data-theme="light"], html[data-theme="dark"] {
-  --wk-r-xl: 20px;
-  --wk-smooth: cubic-bezier(.32, .72, 0, 1);     /* apple ease */
-  --wk-spring: cubic-bezier(.34, 1.26, .34, 1);  /* gentle overshoot */
-  --wk-dur2: .32s;
+/* Django's built-in theme toggle button */
+button.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+button.theme-toggle:hover {
+  border-color: var(--wk-border-strong);
+  background: var(--wk-surface-hover);
+}
+button.theme-toggle svg {
+  width: 15px;
+  height: 15px;
+  fill: var(--wk-ink-loud) !important;
+  color: var(--wk-ink-loud) !important;
 }
 
-/* ---- Global: crisp system rendering, a hair of optical tracking ---- */
-body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.005em;
+/* Breadcrumbs — crisp, quiet, zero underlines */
+div.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 24px;
+  background: var(--wk-header-bg);
+  border-bottom: 1px solid var(--wk-border);
+  color: var(--wk-ink-loud);
+  font-size: 12.5px;
+  font-weight: 600;
 }
-
-/* ---- Big, bold, tight titles — the Apple headline ---- */
-#content h1, #content-main > h1, .dashboard #content h1, #content > h1 {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(27px, 3.4vw, 38px);
-  letter-spacing: -0.026em;
-  line-height: 1.05;
-  margin-bottom: 6px;
-}
-#branding h1 a:link, #branding h1 a:visited { font-family: var(--font-display); }
-.wk-brand__text { font-weight: 700; letter-spacing: -0.02em; font-size: 19px; }
-.wk-card h3, .wk-dash-intro h2 {
-  font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em;
-}
-.wk-login-brand { font-weight: 700; letter-spacing: -0.02em; }
-.wk-dash-lead { font-size: 15.5px; letter-spacing: -0.006em; }
-
-/* ---- Sidebar: an Apple source-list. Distinct panel, pill rows, tinted
-   selection, calm grey section labels. ---- */
-#nav-sidebar {
-  background: var(--wk-surface);
-  border-right: 1px solid var(--wk-hairline);
-  padding-top: 6px;
-}
-#nav-sidebar .module { background: none; border: none; box-shadow: none; margin: 2px 0 10px; }
-#nav-sidebar .module caption {
-  border: none; background: none;
-  color: var(--wk-sub);
-  font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
-  text-transform: uppercase;
-  padding: 10px 14px 4px;
-  opacity: .85;
-}
-#nav-sidebar tbody th, #nav-sidebar tbody td { padding: 1px 8px; }
-#nav-sidebar tbody th a, #nav-sidebar tbody td a {
-  display: block;
-  border-radius: 9px;
-  padding: 8px 12px;
-  font-size: 14px;
+div.breadcrumbs a:link,
+div.breadcrumbs a:visited {
+  color: var(--wk-muted);
   font-weight: 500;
-  color: var(--wk-ink);
-  transition: background var(--wk-dur) var(--wk-smooth),
-              color var(--wk-dur) var(--wk-smooth),
-              transform var(--wk-dur) var(--wk-smooth);
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 5px;
+  transition: color 0.12s ease, background 0.12s ease;
 }
-#nav-sidebar tbody th a:hover { background: var(--wk-accent-sub); }
-#nav-sidebar tbody td a { color: var(--wk-success); font-weight: 600; opacity: .9; }
-#nav-sidebar tbody td a:hover { background: color-mix(in srgb, var(--wk-success) 14%, transparent); }
+div.breadcrumbs a:hover {
+  color: var(--wk-ink-loud);
+  background: var(--wk-surface-alt);
+}
+
+/* ----------------------------------------------------------------------------
+   4. LAYOUT SHELL & SIDEBAR NAVIGATION (Aspirity-aligned, consistent icons)
+   ---------------------------------------------------------------------------- */
+#main {
+  display: flex;
+  flex: 1 0 auto;
+  background: var(--wk-canvas);
+}
+
+#toggle-nav-sidebar {
+  display: none !important;
+}
+
+#nav-sidebar {
+  flex: 0 0 244px;
+  width: 244px;
+  max-width: 244px;
+  background: var(--wk-sidebar-bg);
+  border-right: 1px solid var(--wk-border);
+  padding: 12px 10px 32px;
+  overflow-y: auto;
+}
+#nav-sidebar[aria-expanded="false"] {
+  display: none;
+}
+
+/* Hide redundant sidebar filter box (replaced by Cmd+K) and per-row "Add" column */
+#nav-sidebar #nav-filter,
+#nav-sidebar tbody td {
+  display: none !important;
+}
+
+#nav-sidebar .module {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0 0 14px;
+}
+
+#nav-sidebar .module caption {
+  padding: 6px 10px 5px;
+  background: transparent;
+  border: none;
+  font-family: var(--wk-font);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
+#nav-sidebar .module caption a.section:link,
+#nav-sidebar .module caption a.section:visited {
+  color: var(--wk-muted);
+  font-weight: 600;
+}
+#nav-sidebar .module caption a.section:hover {
+  color: var(--wk-ink-loud);
+}
+
+#nav-sidebar table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#nav-sidebar tr {
+  background: transparent !important;
+}
+#nav-sidebar tbody th {
+  padding: 1px 0;
+  border: none;
+  font-weight: 500;
+  line-height: 1.3;
+  width: 100%;
+}
+
+#nav-sidebar tbody th a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: var(--wk-radius-sm);
+  color: var(--wk-ink);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+#nav-sidebar tbody th a:hover {
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+}
+
+/* Active nav item: clear visual cue with left gold rail */
 #nav-sidebar .current-model th a,
 #nav-sidebar tr.selected th a {
-  background: var(--wk-accent-sub);
-  color: var(--wk-accent);
-  font-weight: 650;
-}
-#nav-sidebar #nav-filter {
-  border-radius: 10px;
-  background: var(--wk-bg);
-  border: 1px solid var(--wk-hairline);
-  margin: 4px 10px 8px;
-  width: calc(100% - 20px);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  font-weight: 600;
+  box-shadow: inset 2.5px 0 0 var(--wk-gold);
 }
 
-/* ---- Cards: bigger radius, soft depth, a gentle lift on hover ---- */
-.wk-card, .wk-guide .wk-card {
-  border-radius: var(--wk-r-xl);
-  box-shadow: var(--wk-elev-1);
-  transition: transform var(--wk-dur2) var(--wk-smooth),
-              box-shadow var(--wk-dur2) var(--wk-smooth);
-}
-.wk-card:hover { transform: translateY(-3px); box-shadow: var(--wk-elev-2); }
-.wk-help, .wk-dash-intro, .wk-actions, .wk-workflow { border-radius: var(--wk-r-lg); }
-fieldset.module { border-radius: var(--wk-r-lg); box-shadow: var(--wk-elev-1); }
-
-/* ---- Buttons: Apple pills. Flat, rounded, spring press. ---- */
-.button, input[type=submit], input[type=button], a.button,
-.submit-row input, .submit-row a, .object-tools a:link, .object-tools a:visited,
-.wk-action-btn {
-  border-radius: 11px;
-  font-weight: 590;
-  letter-spacing: -0.01em;
-}
-.button:active, input[type=submit]:active, input[type=button]:active,
-.submit-row input:active, .wk-action-btn:active { transform: scale(.96); }
-/* The primary action drops the hard offset for a calm Apple fill + spring. */
-.wk-primary-action, a.wk-download, .login .submit-row input {
-  box-shadow: 0 1px 2px rgba(0,0,0,.12) !important;
-  border-radius: 11px;
-  transition: transform var(--wk-dur) var(--wk-spring), background var(--wk-dur) var(--wk-smooth);
-}
-.wk-primary-action:active, a.wk-download:active, .login .submit-row input:active {
-  transform: scale(.965); box-shadow: 0 1px 2px rgba(0,0,0,.12) !important;
-}
-
-/* ---- Changelist rows: quiet hover, rounded selection ---- */
-#result_list tbody tr { transition: background var(--wk-dur) var(--wk-smooth); }
-#result_list tbody tr:hover td, #result_list tbody tr:hover th { background: var(--wk-accent-sub); }
-
-/* ---- Links: accent, no underline until hover (Apple) ---- */
-a.wk-accent, .wk-report a { text-underline-offset: 3px; }
-
-/* ---- Motion: a smoother content reveal (fade + rise + hair of scale) ---- */
-@keyframes wk-appear {
-  from { opacity: 0; transform: translateY(10px) scale(.994); }
-  to   { opacity: 1; transform: none; }
-}
-.wk-reveal { animation: wk-appear 0.42s var(--wk-smooth) both; }
-
-/* ---- Focus rings: Apple's soft halo ---- */
-:where(a, button, input, select, textarea, summary):focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px var(--wk-ring);
-  border-radius: var(--wk-r-sm);
-}
-
-/* ==========================================================================
-   APPLE PASS v2 — translucent chrome, source-list icons, collapsible help,
-   empty states.
-   ========================================================================== */
-
-/* ---- Frosted, sticky top bar (content scrolls under it) ---- */
-#header {
-  position: sticky; top: 0; z-index: 200;
-  background: color-mix(in srgb, var(--wk-header) 80%, transparent);
-  -webkit-backdrop-filter: saturate(1.8) blur(20px);
-  backdrop-filter: saturate(1.8) blur(20px);
-}
-/* Sidebar vibrancy */
-#nav-sidebar {
-  background: color-mix(in srgb, var(--wk-surface) 82%, transparent);
-  -webkit-backdrop-filter: saturate(1.7) blur(22px);
-  backdrop-filter: saturate(1.7) blur(22px);
-}
-
-/* ---- Source-list icons: masked, so they tint with the row ---- */
+/* Uniform 16x16 minimalist outline icons via CSS mask (100% consistent family) */
 #nav-sidebar tbody th a::before {
-  content: none;
-  width: 17px; height: 17px; flex: none; display: inline-block;
-  background: currentColor;
-  -webkit-mask: var(--wk-nav-icon) center / 17px 17px no-repeat;
-  mask: var(--wk-nav-icon) center / 17px 17px no-repeat;
-  opacity: .92;
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: var(--wk-muted);
+  -webkit-mask-image: var(--wk-nav-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E"));
+  mask-image: var(--wk-nav-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E"));
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 15px 15px;
+  mask-size: 15px 15px;
+  transition: background-color 0.1s ease;
 }
-#nav-sidebar a[href$="/auth/user/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%278%27%20r%3D%273.4%27%2F%3E%3Cpath%20d%3D%27M5.5%2019.5a6.5%206.5%200%200%201%2013%200%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/auth/user/"]::before { content: ""; }
-#nav-sidebar a[href$="/listening/listeningtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209.5v5h3.5L13%2019V5L7.5%209.5H4z%27%2F%3E%3Cpath%20d%3D%27M16.5%208.5a5%205%200%200%201%200%207%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/listening/listeningtest/"]::before { content: ""; }
-#nav-sidebar a[href$="/reading/readingtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206c-1.6-1.2-3.6-2-6-2v13c2.4%200%204.4.8%206%202%27%2F%3E%3Cpath%20d%3D%27M12%206c1.6-1.2%203.6-2%206-2v13c-2.4%200-4.4.8-6%202z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/reading/readingtest/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/examsession/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%274.5%27%20width%3D%2712%27%20height%3D%2716%27%20rx%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M9.5%204.5h5v2.4h-5z%27%2F%3E%3Cpath%20d%3D%27M8.6%2013l2%202%204-4.2%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/examsession/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203.5l8%204-8%204-8-4%208-4z%27%2F%3E%3Cpath%20d%3D%27M4%2012l8%204%208-4%27%2F%3E%3Cpath%20d%3D%27M4%2016l8%204%208-4%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/mockexam/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%278%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.6%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/practicedrill/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.7%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020l1-4L15%206l3%203L8%2019l-4%201z%27%2F%3E%3Cpath%20d%3D%27M13.5%207.5l3%203%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/writingprompt/"]::before { content: ""; }
-
-/* ---- Collapsible instruction panel (help_intro) — closed by default ---- */
-details.wk-help { padding: 0; }
-details.wk-help > summary {
-  list-style: none; cursor: pointer;
-  display: flex; align-items: center; gap: 9px;
-  padding: 13px 18px;
-  font-size: 13.5px; font-weight: 600; color: var(--wk-ink);
-  border-radius: var(--wk-r-lg);
+#nav-sidebar tbody th a:hover::before {
+  background-color: var(--wk-ink-loud);
 }
-details.wk-help > summary::-webkit-details-marker { display: none; }
-details.wk-help > summary:hover { background: color-mix(in srgb, var(--wk-accent) 6%, transparent); }
-details.wk-help[open] > summary { border-bottom: 1px solid var(--wk-hairline); border-radius: var(--wk-r-lg) var(--wk-r-lg) 0 0; }
-details.wk-help .wk-help-body { padding: 13px 20px 16px; font-size: 13.5px; line-height: 1.6; color: var(--wk-ink); }
-details.wk-help .wk-help-body b, details.wk-help .wk-help-body strong { color: var(--wk-ink); }
-details.wk-help .wk-help-body a { color: var(--wk-accent); }
-.wk-chev {
-  width: 7px; height: 7px; flex: none;
-  border-right: 2px solid var(--wk-sub); border-bottom: 2px solid var(--wk-sub);
-  transform: rotate(-45deg);
-  transition: transform .2s var(--wk-smooth);
+#nav-sidebar .current-model th a::before,
+#nav-sidebar tr.selected th a::before {
+  background-color: var(--wk-accent);
 }
-details.wk-help[open] > summary .wk-chev { transform: rotate(45deg); }
 
-/* ---- Empty state (big icon + title + subtitle + action) ---- */
-.wk-empty { text-align: center; padding: 56px 20px 64px; }
-.wk-empty-ico { font-size: 46px; line-height: 1; opacity: .5; margin-bottom: 12px; }
-.wk-empty h3 { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: -0.02em; color: var(--wk-ink); margin: 0 0 6px; }
-.wk-empty p { margin: 0; font-size: 14px; color: var(--wk-sub); }
-
-
-/* ==========================================================================
-   APPLE PASS v3 — a calmer path bar and refined source-list icons.
-   ========================================================================== */
-
-/* ---- Path bar: drop the shouty uppercase for a calm Finder-style trail ---- */
-div.breadcrumbs {
-  text-transform: none !important;
-  letter-spacing: -0.006em !important;
-  font-weight: 500 !important;
-  font-size: 13px !important;
-  color: var(--wk-sub);
-  padding: 11px 40px;
+/* Icon mappings for every registered model */
+#nav-sidebar a[href$="/auth/user/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20a7 7 0 0 1 14 0'/%3E%3C/svg%3E");
 }
-div.breadcrumbs a {
-  color: var(--wk-accent);
-  text-decoration: none;
-  padding: 3px 8px;
-  border-radius: 7px;
-  transition: background var(--wk-dur) var(--wk-smooth), color var(--wk-dur) var(--wk-smooth);
+#nav-sidebar a[href$="/listening/listeningtest/"],
+#nav-sidebar a[href$="/exams/listeningresult/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10v4h3.5L13 19V5L7.5 10H4z'/%3E%3Cpath d='M16.5 8.5a5 5 0 0 1 0 7'/%3E%3Cpath d='M19.2 6a8.5 8.5 0 0 1 0 12'/%3E%3C/svg%3E");
 }
-div.breadcrumbs a:hover { background: var(--wk-accent-sub); }
-
-/* ---- Refined icons (override v2) ---- */
-#nav-sidebar a[href$="/auth/user/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%277.5%27%20r%3D%273.4%27%2F%3E%3Cpath%20d%3D%27M4.8%2020a7.2%207.2%200%200%201%2014.4%200%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/listening/listeningtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209.2h3l4-3.4v12.4L7%2014.8H4z%27%2F%3E%3Cpath%20d%3D%27M15%209.6a3.6%203.6%200%200%201%200%204.8%27%2F%3E%3Cpath%20d%3D%27M17.6%207.2a7%207%200%200%201%200%209.6%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/reading/readingtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206.4C10.4%205.1%208%204.4%205.5%204.6v12.6c2.5-.2%204.9.5%206.5%201.8%201.6-1.3%204-2%206.5-1.8V4.6C16%204.4%2013.6%205.1%2012%206.4z%27%2F%3E%3Cpath%20d%3D%27M12%206.4v12.6%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/examsession/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%274.2%27%20width%3D%2712%27%20height%3D%2716%27%20rx%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M9%204.2v-.6A1.4%201.4%200%200%201%2010.4%202.2h3.2A1.4%201.4%200%200%201%2015%203.6v.6%27%2F%3E%3Cpath%20d%3D%27M8.9%2012.4l1.7%201.7%203.6-3.9%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%275%27%20y%3D%277%27%20width%3D%2714%27%20height%3D%2713%27%20rx%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M8%207V5.6A1.6%201.6%200%200%201%209.6%204h8.8A1.6%201.6%200%200%201%2020%205.6v9.8A1.6%201.6%200%200%201%2018.4%2017H17%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%277.8%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.4%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020l1.3-4.3L15.4%205.6a1.9%201.9%200%200%201%202.7%200l.3.3a1.9%201.9%200%200%201%200%202.7L8.3%2018.7%204%2020z%27%2F%3E%3Cpath%20d%3D%27M14.4%206.6l3%203%27%2F%3E%3C%2Fsvg%3E"); }
-
-/* ==========================================================================
-   APPLE PASS v4 — collapsible dashboard cards, consistent folder icon.
-   ========================================================================== */
-
-/* A collapsed guide card shrinks to just its header instead of stretching to
-   match its neighbour (they are independent disclosures). */
-.wk-guide { align-items: start; }
-details.wk-card--fold > summary {
-  list-style: none; cursor: pointer;
-  display: flex; align-items: center; gap: 10px;
-  border-radius: var(--wk-r-lg);
+#nav-sidebar a[href$="/reading/readingtest/"],
+#nav-sidebar a[href$="/exams/readingresult/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5c-1.8-1.3-4-2-6.5-2v13.5c2.5 0 4.7.7 6.5 2'/%3E%3Cpath d='M12 6.5c1.8-1.3 4-2 6.5-2v13.5c-2.5 0-4.7.7-6.5 2V6.5z'/%3E%3C/svg%3E");
 }
-details.wk-card--fold > summary::-webkit-details-marker { display: none; }
-details.wk-card--fold > summary h3 { margin: 0; }
-details.wk-card--fold[open] > summary { margin-bottom: 14px; }
-details.wk-card--fold[open] > summary .wk-chev { transform: rotate(45deg); }
-
-/* Empty-state icon is now an SVG, not an emoji. */
-.wk-empty-ico { color: var(--wk-sub); opacity: .55; }
-.wk-empty-ico svg { width: 46px; height: 46px; }
-
-/* ---- Dashboard app-list rows get the same icons as the sidebar ---- */
-#content-main .module tbody th a { display: inline-flex; align-items: center; gap: 10px; }
-#content-main .module tbody th a::before {
-  content: none;
-  width: 16px; height: 16px; flex: none; display: inline-block;
-  background: var(--wk-sub);
-  -webkit-mask: var(--wk-nav-icon) center / 16px 16px no-repeat;
-  mask: var(--wk-nav-icon) center / 16px 16px no-repeat;
-  opacity: .8;
+#nav-sidebar a[href$="/exams/writingprompt/"],
+#nav-sidebar a[href$="/exams/writingresult/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1.2-4.2L15.6 5.4a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8.2 18.8 4 20z'/%3E%3Cpath d='M13.5 7.5l3 3'/%3E%3C/svg%3E");
 }
-#content-main .module a[href$="/auth/user/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%277.5%27%20r%3D%273.4%27%2F%3E%3Cpath%20d%3D%27M4.8%2020a7.2%207.2%200%200%201%2014.4%200%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/auth/user/"]::before { content: ""; }
-#content-main .module a[href$="/listening/listeningtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209.2h3l4-3.4v12.4L7%2014.8H4z%27%2F%3E%3Cpath%20d%3D%27M15%209.6a3.6%203.6%200%200%201%200%204.8%27%2F%3E%3Cpath%20d%3D%27M17.6%207.2a7%207%200%200%201%200%209.6%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/listening/listeningtest/"]::before { content: ""; }
-#content-main .module a[href$="/reading/readingtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206.4C10.4%205.1%208%204.4%205.5%204.6v12.6c2.5-.2%204.9.5%206.5%201.8%201.6-1.3%204-2%206.5-1.8V4.6C16%204.4%2013.6%205.1%2012%206.4z%27%2F%3E%3Cpath%20d%3D%27M12%206.4v12.6%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/reading/readingtest/"]::before { content: ""; }
-#content-main .module a[href$="/exams/examsession/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%274.2%27%20width%3D%2712%27%20height%3D%2716%27%20rx%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M9%204.2v-.6A1.4%201.4%200%200%201%2010.4%202.2h3.2A1.4%201.4%200%200%201%2015%203.6v.6%27%2F%3E%3Cpath%20d%3D%27M8.9%2012.4l1.7%201.7%203.6-3.9%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/exams/examsession/"]::before { content: ""; }
-#content-main .module a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%275%27%20y%3D%277%27%20width%3D%2714%27%20height%3D%2713%27%20rx%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M8%207V5.6A1.6%201.6%200%200%201%209.6%204h8.8A1.6%201.6%200%200%201%2020%205.6v9.8A1.6%201.6%200%200%201%2018.4%2017H17%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/exams/mockexam/"]::before { content: ""; }
-#content-main .module a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%277.8%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.4%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/exams/practicedrill/"]::before { content: ""; }
-#content-main .module a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020l1.3-4.3L15.4%205.6a1.9%201.9%200%200%201%202.7%200l.3.3a1.9%201.9%200%200%201%200%202.7L8.3%2018.7%204%2020z%27%2F%3E%3Cpath%20d%3D%27M14.4%206.6l3%203%27%2F%3E%3C%2Fsvg%3E"); }
-#content-main .module tbody th a[href$="/exams/writingprompt/"]::before { content: ""; }
+#nav-sidebar a[href$="/exams/mockexam/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5l8 4-8 4-8-4 8-4z'/%3E%3Cpath d='M4 12l8 4 8-4'/%3E%3Cpath d='M4 16.5l8 4 8-4'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/examsession/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='4' width='13' height='16.5' rx='2'/%3E%3Cpath d='M9 4h6v2.5H9z'/%3E%3Cpath d='M9 13l2 2 4-4.2'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/skillattempt/"],
+#nav-sidebar a[href$="/exams/practiceattempt/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h4l2.5-6 5 12 2.5-6H21'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/practicedrill/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/sitting/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M8 3.5v3M16 3.5v3M3.5 9.5h17'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/student/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 9.5L12 5l9.5 4.5L12 14 2.5 9.5z'/%3E%3Cpath d='M6 11.5v4.5c0 1.4 2.7 2.8 6 2.8s6-1.4 6-2.8v-4.5'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/speakingbooking/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13a8 8 0 0 1 16 0'/%3E%3Crect x='3.5' y='13' width='3.5' height='6' rx='1.5'/%3E%3Crect x='17' y='13' width='3.5' height='6' rx='1.5'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/speakingslot/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='10.5' rx='3'/%3E%3Cpath d='M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/offlineexam/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11-6.5 11z'/%3E%3Ccircle cx='12' cy='10' r='2.3'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/offlinebooking/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h14a1.5 1.5 0 0 1 1.5 1.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V14a2 2 0 0 0 0-4V7.5z'/%3E%3Cpath d='M14 6.5v11' stroke-dasharray='2 2.5'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/paymentrequest/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5.5' width='18' height='13' rx='2'/%3E%3Cpath d='M3 10h18M7 14.5h4'/%3E%3C/svg%3E");
+}
+#nav-sidebar a[href$="/exams/voucher/"] {
+  --wk-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.5A1.5 1.5 0 0 1 5 4h5.6a1.5 1.5 0 0 1 1.06.44l7.9 7.9a1.5 1.5 0 0 1 0 2.12l-5.1 5.1a1.5 1.5 0 0 1-2.12 0l-7.9-7.9A1.5 1.5 0 0 1 4 10.6V5.5z'/%3E%3Ccircle cx='8.2' cy='8.2' r='1.2'/%3E%3C/svg%3E");
+}
 
-/* ==========================================================================
-   APPLE PASS v5 — clean up the source list: calm Add links, no boxy borders.
-   ========================================================================== */
-#nav-sidebar caption, #nav-sidebar .module caption {
-  border-left: none !important;
-  background: none !important;
-  padding: 13px 14px 5px !important;
-  color: var(--wk-sub);
-  font-size: 11px; font-weight: 600; letter-spacing: .03em;
+/* Main content area */
+#content {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 24px 32px 56px;
 }
-#nav-sidebar table, #nav-sidebar tbody, #nav-sidebar tbody tr,
-#nav-sidebar tbody th, #nav-sidebar tbody td {
-  border: none !important;
-  background-color: transparent !important;
+
+#content > h1 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--wk-ink-loud);
 }
-/* Calm the "Add" links — drop the loud green and the misaligned "+" glyph. */
-#nav-sidebar tbody td { text-align: right; width: 1%; white-space: nowrap; }
-#nav-sidebar tbody td a, #nav-sidebar tbody td a.addlink {
+
+#content-main {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* ----------------------------------------------------------------------------
+   5. MESSAGES & ALERTS
+   ---------------------------------------------------------------------------- */
+ul.messagelist {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+ul.messagelist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-success-bd);
+  background: var(--wk-success-bg) !important;
   background-image: none !important;
-  padding: 5px 11px !important;
-  color: var(--wk-sub) !important;
+  color: var(--wk-ink-loud);
+  font-size: 13px;
   font-weight: 500;
+}
+ul.messagelist li.warning {
+  border-color: var(--wk-warn-bd);
+  background: var(--wk-warn-bg) !important;
+}
+ul.messagelist li.error {
+  border-color: var(--wk-danger-bd);
+  background: var(--wk-danger-bg) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   6. SEGMENTED FILTER BAR (Consistent across all changelists)
+   ---------------------------------------------------------------------------- */
+.wk-track-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  margin: -4px 0 18px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+}
+.wk-track-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
   font-size: 12.5px;
-  opacity: .8;
-  border-radius: 8px;
+  font-weight: 500;
+  color: var(--wk-muted) !important;
+  transition: color 0.12s ease, background 0.12s ease;
 }
-#nav-sidebar tbody td a:hover, #nav-sidebar tbody td a.addlink:hover {
-  color: var(--wk-accent) !important;
-  background: var(--wk-accent-sub) !important;
-  opacity: 1;
+.wk-track-tab:hover {
+  color: var(--wk-ink-loud) !important;
 }
-/* Selected row: a clean accent pill only. */
-#nav-sidebar .current-model th a, #nav-sidebar tr.selected th a {
-  box-shadow: none; border: none;
-}
-
-/* ==========================================================================
-   REBRAND — Wunderkind gold. Real emblem logo, yellow buttons with dark text,
-   tidy source-list icon alignment.
-   ========================================================================== */
-img.wk-logo { width: auto; height: 30px; display: block; }
-
-/* Yellow fills need dark text (white on yellow is unreadable). */
-.wk-primary-action, .login .submit-row input {
-  background: #F5C400 !important;
-  color: #1B1B1B !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,.16) !important;
-  font-weight: 650 !important;
-}
-.wk-primary-action:hover, .login .submit-row input:hover { background: #E8BA00 !important; }
-
-/* Source-list rows: icon + label vertically centred, even gap. */
-#nav-sidebar tbody th a {
-  display: flex; align-items: center; gap: 11px;
-}
-#nav-sidebar tbody th a::before {
-  width: 19px; height: 19px; flex: none;
-  -webkit-mask-size: 19px 19px; mask-size: 19px 19px;
-  -webkit-mask-position: center; mask-position: center;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+.wk-track-tab.is-on {
+  background: var(--wk-surface);
+  color: var(--wk-ink-loud) !important;
+  font-weight: 600;
+  box-shadow: var(--wk-shadow-xs);
 }
 
-/* ---- Filled (Apple Music-style) source-list + dashboard icons ---- */
-#nav-sidebar a[href$="/auth/user/"], #content-main .module a[href$="/auth/user/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%277.6%27%20r%3D%273.7%27%2F%3E%3Cpath%20d%3D%27M4.6%2019.4a7.4%207.4%200%200%201%2014.8%200%201.4%201.4%200%200%201-1.4%201.4H6a1.4%201.4%200%200%201-1.4-1.4z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/listening/listeningtest/"], #content-main .module a[href$="/listening/listeningtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M11.6%204.7%206.4%208.9H3.5A1.5%201.5%200%200%200%202%2010.4v3.2A1.5%201.5%200%200%200%203.5%2015.1h2.9l5.2%204.2A1%201%200%200%200%2013.2%2018.5V5.5A1%201%200%200%200%2011.6%204.7z%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20d%3D%27M16.3%209.4a4%204%200%200%201%200%205.2M18.9%207a7.4%207.4%200%200%201%200%2010%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/reading/readingtest/"], #content-main .module a[href$="/reading/readingtest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%206.3C10.3%205.1%208%204.5%205.6%204.7A1.1%201.1%200%200%200%204.6%205.8v11.2a1%201%200%200%200%201.1%201c2-.15%203.9.4%205.2%201.45a1%201%200%200%200%201.2%200c1.3-1.05%203.2-1.6%205.2-1.45a1%201%200%200%200%201.1-1V5.8a1.1%201.1%200%200%200-1-1.1C16%204.5%2013.7%205.1%2012%206.3z%27%2F%3E%3Cpath%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.4%27%20d%3D%27M12%206.6v12.2%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/examsession/"], #content-main .module a[href$="/exams/examsession/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Crect%20x%3D%274%27%20y%3D%275%27%20width%3D%273.2%27%20height%3D%273.2%27%20rx%3D%27.9%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%275.6%27%20width%3D%2711%27%20height%3D%272%27%20rx%3D%271%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2710.4%27%20width%3D%273.2%27%20height%3D%273.2%27%20rx%3D%27.9%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2711%27%20width%3D%2711%27%20height%3D%272%27%20rx%3D%271%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2715.8%27%20width%3D%273.2%27%20height%3D%273.2%27%20rx%3D%27.9%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2716.4%27%20width%3D%2711%27%20height%3D%272%27%20rx%3D%271%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/mockexam/"], #content-main .module a[href$="/exams/mockexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M7%203.5h6.2a2%202%200%200%201%201.42.6l3.28%203.3a2%202%200%200%201%20.6%201.42V18.5a2%202%200%200%201-2%202H7a2%202%200%200%201-2-2v-13a2%202%200%200%201%202-2z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/practicedrill/"], #content-main .module a[href$="/exams/practicedrill/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20fill-rule%3D%27evenodd%27%20d%3D%27M12%203a9%209%200%201%200%200%2018%209%209%200%200%200%200-18zm0%203.2a5.8%205.8%200%201%201%200%2011.6%205.8%205.8%200%200%201%200-11.6zm0%203a2.8%202.8%200%201%200%200%205.6%202.8%202.8%200%200%200%200-5.6z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar a[href$="/exams/writingprompt/"], #content-main .module a[href$="/exams/writingprompt/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M3.4%2020.6%205%2015.4%2015.5%204.9a2%202%200%200%201%202.83%200l.77.77a2%202%200%200%201%200%202.83L8.6%2019%203.4%2020.6z%27%2F%3E%3C%2Fsvg%3E"); }
-
-/* ==========================================================================
-   PLATFORM SKIN — align the admin with the public site: dark #0D0D0D canvas,
-   gold #F5C800 accent, Bebas Neue display, Montserrat body. Always dark,
-   overriding both theme states so it matches wunderkindlc.uz.
-   ========================================================================== */
-:root,
-html[data-theme="light"],
-html[data-theme="dark"] {
-  --wk-bg:          #0D0D0D;
-  --wk-surface:     #181818;
-  --wk-border:      rgba(250,250,245,0.13);
-  --wk-hairline:    rgba(250,250,245,0.08);
-  --wk-ink:         #FAFAF5;
-  --wk-ink-med:     #E7E4DC;
-  --wk-ink-loud:    #FFFFFF;
-  --wk-sub:         #8b8b86;
-  --wk-accent:      #F5C800;
-  --wk-accent-d:    #D4AC00;
-  --wk-accent-sub:  rgba(245,200,0,0.12);
-  --wk-success:     #6ee7a8;
-  --wk-error:       #ff9d94;
-  --wk-header:      #0D0D0D;
-  --wk-chrome:      #202020;
-  --wk-chrome-hover:#2a2a2a;
-  --wk-chrome-fg:   #FAFAF5;
-  --wk-chrome-sub:  #8b8b86;
-  --wk-raised:      #161616;
-  --wk-selected-row:rgba(245,200,0,0.09);
-  --wk-msg-success: rgba(110,231,168,0.12);
-  --wk-msg-warning: rgba(245,200,0,0.12);
-  --wk-msg-error:   rgba(230,59,46,0.14);
-  --wk-tag-review-bg: rgba(110,231,168,0.14);
-  --wk-tag-auto-bg:   rgba(250,250,245,0.08);
-  --wk-shadow:      rgba(0,0,0,0.45);
-  --wk-btn-shadow:  #000000;
+/* ----------------------------------------------------------------------------
+   7. BUTTONS & OBJECT TOOLS
+   ---------------------------------------------------------------------------- */
+.object-tools {
+  float: right;
+  margin: -42px 0 16px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+.object-tools li {
+  float: none;
+  margin: 0;
+  padding: 0;
+  height: auto;
+  list-style: none;
+}
+.object-tools .inline-action-form {
+  display: inline-flex;
+  margin: 0;
+}
+.object-tools a:link,
+.object-tools a:visited,
+.object-tools button.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface) !important;
+  background-image: none !important;
+  color: var(--wk-ink-loud) !important;
+  font-family: var(--wk-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--wk-shadow-xs);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.object-tools a:hover,
+.object-tools button.button:hover {
+  background: var(--wk-surface-alt) !important;
+  border-color: var(--wk-ink-loud);
+}
+.object-tools a.addlink {
+  background: var(--wk-btn-primary-bg) !important;
+  border-color: var(--wk-btn-primary-bg) !important;
+  color: var(--wk-btn-primary-fg) !important;
+  padding: 0 13px !important;
+}
+.object-tools a.addlink:hover {
+  background: var(--wk-btn-primary-hover) !important;
+  border-color: var(--wk-btn-primary-hover) !important;
+}
+.object-tools a.addlink::before {
+  content: "+";
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
 }
 
-/* Typography: Montserrat body, Bebas display on the big headings. */
-body, input, select, textarea, .button, button, .module, #content, table {
-  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+.wk-primary-action,
+.object-tools button.wk-primary-action {
+  background: var(--wk-btn-primary-bg) !important;
+  border-color: var(--wk-btn-primary-bg) !important;
+  color: var(--wk-btn-primary-fg) !important;
 }
-#site-name, #site-name a, #content > h1, .module > h2, .module caption,
-#content h1, fieldset > h2, .dashboard #content-main .module caption a,
-.wk-brand__text {
-  font-family: 'Bebas Neue', sans-serif !important;
-  font-weight: 400 !important;
-  letter-spacing: .04em;
+.wk-primary-action:hover,
+.object-tools button.wk-primary-action:hover {
+  background: var(--wk-btn-primary-hover) !important;
+  border-color: var(--wk-btn-primary-hover) !important;
 }
-/* Uppercase spaced labels like the platform's Inter labels. */
-th, .module caption, .selector h2, label {
-  font-family: 'Inter', 'Montserrat', sans-serif;
+.object-tools a.wk-download {
+  border-color: var(--wk-success-bd) !important;
+  background: var(--wk-success-bg) !important;
+  color: var(--wk-success) !important;
+}
+.object-tools a.wk-download:hover {
+  border-color: var(--wk-success) !important;
 }
 
-/* Remove any remaining help / explanation UI. */
-.wk-help, .wk-guide, .wk-dash-lead, details.wk-help { display: none !important; }
-
-/* Gold primary actions read on black. */
-.button.default, input[type=submit].default, .wk-primary-action,
+/* Generic Django buttons */
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover,
+a.button:hover {
+  background: var(--wk-surface-alt);
+  border-color: var(--wk-muted);
+}
+.button.default,
+input[type="submit"].default,
 .submit-row input.default {
-  background: var(--wk-accent) !important;
-  color: #1a1500 !important;
-  border-color: var(--wk-accent) !important;
+  background: var(--wk-btn-primary-bg);
+  border-color: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg);
 }
-/* Links + the module title bars pick up the gold accent on the dark ground. */
-a:link, a:visited { color: var(--wk-ink); }
-a:hover { color: var(--wk-accent); }
-
-/* ════════════════════════════════════════════════════════
-   PLATFORM COHESION — align the admin with the public platform's motion,
-   glass chrome, display tracking and accessibility, WITHOUT hurting the
-   legibility of a data-dense tool. Restrained on purpose (apple-design
-   Simplicity/Craft): no aurora, tilt or confetti over tables.
-   ════════════════════════════════════════════════════════ */
-:root { --wk-ease: cubic-bezier(0.22, 1, 0.36, 1); }
-
-/* Brand gold: match the platform exactly in dark; keep the legible muted gold
-   on the light editorial canvas. */
-@media (prefers-color-scheme: dark) { :root { --wk-accent: #F5C800; --wk-accent-d: #D9AD00; } }
-html[data-theme="dark"] { --wk-accent: #F5C800; --wk-accent-d: #D9AD00; }
-
-/* Display headings — negative tracking like the platform (apple-design §15) */
-#branding h1, #content h1 { letter-spacing: -0.015em; }
-
-/* Glass header, sticky — content scrolls under it like the platform nav */
-#header {
-  position: sticky; top: 0; z-index: 100;
-  background: color-mix(in srgb, var(--wk-header) 84%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+.button.default:hover,
+input[type="submit"].default:hover,
+.submit-row input.default:hover {
+  background: var(--wk-btn-primary-hover);
+  border-color: var(--wk-btn-primary-hover);
 }
 
-/* Springy, tactile motion — buttons, object tools, cards, rows */
-.button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a {
-  transition: transform .18s var(--wk-ease), background .18s var(--wk-ease), box-shadow .18s var(--wk-ease), color .18s var(--wk-ease);
+/* ----------------------------------------------------------------------------
+   8. CHANGELIST: SEARCH, ACTIONS BAR & DATA TABLE (Zero overflow/clipping)
+   ---------------------------------------------------------------------------- */
+#changelist {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
 }
-.button:active, input[type=submit]:active, input[type=button]:active, .submit-row input:active, a.button:active, .object-tools a:active {
-  transform: translateY(1px) scale(.985);
-}
-.dashboard .module, fieldset.module, .wk-card {
-  transition: transform .22s var(--wk-ease), border-color .22s var(--wk-ease), box-shadow .22s var(--wk-ease);
-}
-.dashboard .module:hover { transform: translateY(-2px); box-shadow: 0 14px 32px var(--wk-shadow); }
-#changelist table tbody tr { transition: background .15s var(--wk-ease); }
-
-/* Accessibility preferences (apple-design §14) */
-@media (prefers-reduced-motion: reduce) {
-  .button, input[type=submit], input[type=button], .submit-row input, a.button, .object-tools a,
-  .dashboard .module, fieldset.module, .wk-card, #changelist table tbody tr { transition: none !important; }
-  .button:active, input[type=submit]:active, a.button:active, .object-tools a:active { transform: none !important; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  #header { -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-    background: var(--wk-header) !important; }
-}
-@media (prefers-contrast: more) {
-  .dashboard .module, fieldset.module, .wk-card { border: 1px solid var(--wk-accent); }
+#changelist .changelist-form-container {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
-/* Sidebar + index icons for the models added later (offline, payments, vouchers, etc.) */
-#nav-sidebar a[href$="/exams/sitting/"], #content-main .module a[href$="/exams/sitting/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M6%203a1%201%200%200%201%202%200v1h8V3a1%201%200%200%201%202%200v1h1a2%202%200%200%201%202%202v13a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h1V3zM5%209v10h14V9H5z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/sitting/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/sitting/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/speakingslot/"], #content-main .module a[href$="/exams/speakingslot/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%2014a3%203%200%200%200%203-3V6a3%203%200%200%200-6%200v5a3%203%200%200%200%203%203z%27%2F%3E%3Cpath%20d%3D%27M6%2011a6%206%200%200%200%2012%200h-2a4%204%200%200%201-8%200H6z%27%2F%3E%3Crect%20x%3D%2711%27%20y%3D%2717.5%27%20width%3D%272%27%20height%3D%273.5%27%20rx%3D%271%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/speakingslot/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/speakingslot/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/speakingbooking/"], #content-main .module a[href$="/exams/speakingbooking/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%203a7%207%200%200%200-7%207v4a2%202%200%200%200%202%202h1v-6H7v0a5%205%200%200%201%2010%200v0h-1v6h1a2%202%200%200%200%202-2v-4a7%207%200%200%200-7-7z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/speakingbooking/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/speakingbooking/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/student/"], #content-main .module a[href$="/exams/student/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M12%203%201%208l11%205%208-3.6V15h2V8L12%203z%27%2F%3E%3Cpath%20d%3D%27M5%2011.4V15c0%201.7%203.1%203%207%203s7-1.3%207-3v-3.6l-7%203.2-7-3.2z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/student/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/student/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/offlineexam/"], #content-main .module a[href$="/exams/offlineexam/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20fill-rule%3D%27evenodd%27%20d%3D%27M12%202a7%207%200%200%200-7%207c0%205%207%2013%207%2013s7-8%207-13a7%207%200%200%200-7-7zm0%204.6A2.4%202.4%200%201%200%2012%2011.4%202.4%202.4%200%200%200%2012%206.6z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/offlineexam/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/offlineexam/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/offlinebooking/"], #content-main .module a[href$="/exams/offlinebooking/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20fill-rule%3D%27evenodd%27%20d%3D%27M3%207a1%201%200%200%201%201-1h16a1%201%200%200%201%201%201v3a2%202%200%200%200%200%204v3a1%201%200%200%201-1%201H4a1%201%200%200%201-1-1v-3a2%202%200%200%200%200-4V7zm12%201.5a1%201%200%200%200-2%200%201%201%200%200%200%202%200zm0%203.75a1%201%200%200%200-2%200%201%201%200%200%200%202%200zm0%203.75a1%201%200%200%200-2%200%201%201%200%200%200%202%200z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/offlinebooking/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/offlinebooking/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/paymentrequest/"], #content-main .module a[href$="/exams/paymentrequest/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20d%3D%27M4%205a2%202%200%200%200-2%202v1h20V7a2%202%200%200%200-2-2H4z%27%2F%3E%3Cpath%20d%3D%27M22%2011H2v6a2%202%200%200%200%202%202h16a2%202%200%200%200%202-2v-6zM6%2015h5v2H6v-2z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/paymentrequest/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/paymentrequest/"]::before { content: ""; }
-#nav-sidebar a[href$="/exams/voucher/"], #content-main .module a[href$="/exams/voucher/"] { --wk-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27black%27%3E%3Cpath%20fill-rule%3D%27evenodd%27%20d%3D%27M3.6%204h6.8a2%202%200%200%201%201.42.6l7.6%207.6a2%202%200%200%201%200%202.83l-5.4%205.4a2%202%200%200%201-2.83%200L3.6%2012.8A2%202%200%200%201%203%2011.4V4.6A.6.6%200%200%201%203.6%204zm4%202.6a1.7%201.7%200%201%200%200%203.4%201.7%201.7%200%200%200%200-3.4z%27%2F%3E%3C%2Fsvg%3E"); }
-#nav-sidebar tbody th a[href$="/exams/voucher/"]::before { content: ""; }
-#content-main .module tbody th a[href$="/exams/voucher/"]::before { content: ""; }
-
-/* ════════════════════════════════════════════════════════════════════════
-   REFINED GLASS — a fintech-style glass reskin over the admin. Deep black
-   base, 35px glass panels defined by border-highlights (not shadows), ambient
-   glow, Outfit headers + JetBrains Mono data, staggered fade-up entrances.
-   Brand gold is kept as the single accent. Appended last so it wins.
-   ════════════════════════════════════════════════════════════════════════ */
-:root, html[data-theme="light"], html[data-theme="dark"] {
-  --wk-bg:          #050505;
-  --wk-surface:     rgba(255,255,255,0.05);
-  --wk-border:      rgba(255,255,255,0.10);
-  --wk-hairline:    rgba(255,255,255,0.07);
-  --wk-ink:         #FFFFFF;
-  --wk-ink-med:     #E7E7EA;
-  --wk-ink-loud:    #FFFFFF;
-  --wk-sub:         #94A3B8;
-  --wk-raised:      rgba(255,255,255,0.03);
-  --wk-glass-hi:    rgba(255,255,255,0.14);
-  --wk-ease:        cubic-bezier(.16,1,.3,1);
-  --font-display:   'Outfit', sans-serif;
-  --font-mono:      'JetBrains Mono', ui-monospace, monospace;
+/* Search toolbar (specificity beats changelists.css loaded after extrastyle) */
+#content #changelist #toolbar {
+  width: 100%;
+  padding: 10px 14px;
+  margin: 0 0 10px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+}
+#changelist #toolbar form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#changelist #toolbar form > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+#changelist #toolbar label {
+  display: inline-flex;
+  align-items: center;
+}
+#changelist #toolbar #searchbar {
+  flex: 1 1 240px;
+  max-width: 380px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-canvas);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 13px;
+}
+#changelist #toolbar #searchbar:focus {
+  outline: none;
+  border-color: var(--wk-accent);
+  background: var(--wk-surface);
+}
+#changelist #toolbar input[type="submit"] {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+#changelist #toolbar .small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--wk-muted);
 }
 
-body { background: #050505; }
-
-/* Ambient background glow — two soft radial lights on a fixed layer. */
-body::after {
-  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(680px 680px at 12% 6%, rgba(255,255,255,0.05), transparent 70%),
-    radial-gradient(720px 720px at 88% 94%, rgba(255,255,255,0.035), transparent 70%);
+/* One-click Actions Bar — 100% flush with table width */
+#changelist .actions.wk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  margin: 0 0 10px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-muted);
+}
+#changelist .actions.wk-actions.is-armed {
+  border-color: var(--wk-accent-bd);
+  background: var(--wk-surface);
+}
+.wk-actions__native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.wk-actions__label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
+.wk-actions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wk-action-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+.wk-action-btn:hover:not(:disabled) {
+  background: var(--wk-surface-hover);
+  border-color: var(--wk-ink-loud);
+}
+.wk-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wk-action-btn--danger:not(:disabled) {
+  color: var(--wk-danger);
+  border-color: var(--wk-danger-bd);
+  background: var(--wk-danger-bg);
+}
+.wk-action-btn--danger:hover:not(:disabled) {
+  border-color: var(--wk-danger);
+}
+#changelist .actions.wk-actions span.action-counter {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--wk-muted);
+}
+#changelist .actions span.all,
+#changelist .actions span.question,
+#changelist .actions span.clear {
+  font-size: 12px;
+}
+#changelist .actions span.question a,
+#changelist .actions span.clear a {
+  color: var(--wk-accent);
+  font-weight: 600;
 }
 
-/* ── Glass panels ─────────────────────────────────────────────────────── */
-/* Glass panels — MAIN CONTENT ONLY (the sidebar keeps its clean flat styling,
-   otherwise every nav section boxes up and reads as 'connected'). */
-#content-main .module, .dashboard .module, #content-main fieldset.module, .wk-card,
-#content-related .module, #changelist .results, .login #container {
+/* Results table container — scrollable, NEVER clips columns */
+#changelist .results {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-xs);
+}
+
+#result_list {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--wk-surface);
+}
+
+#result_list thead th {
+  padding: 0;
+  background: var(--wk-surface-alt);
+  border-bottom: 1px solid var(--wk-border);
+  color: var(--wk-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+#result_list thead th .text a,
+#result_list thead th .text span {
+  display: block;
+  padding: 10px 12px;
+  color: var(--wk-muted);
+}
+#result_list thead th .text a:hover {
+  color: var(--wk-ink-loud);
+  background: transparent;
+}
+/* Clean up Django's clunky sort-remove slashed icon & noisy sort arrows */
+#result_list thead th .sortoptions a.sortremove,
+#result_list thead th .sortoptions span.sortpriority {
+  display: none !important;
+}
+#result_list thead th .sortoptions {
+  padding: 8px 8px 8px 0;
+  opacity: 0.72;
+}
+#result_list thead th.action-checkbox-column {
+  width: 38px;
+  padding: 0 10px;
+  text-align: center;
+}
+
+#result_list tbody tr {
+  background: var(--wk-surface);
+  border-bottom: 1px solid var(--wk-border);
+  transition: background 0.08s ease;
+}
+#result_list tbody tr:last-child {
+  border-bottom: none;
+}
+#result_list tbody tr:hover {
+  background: var(--wk-surface-alt);
+}
+#result_list tbody tr.selected {
+  background: var(--wk-accent-soft);
+}
+
+#result_list tbody th,
+#result_list tbody td {
+  padding: 11px 12px;
+  border: none;
+  font-size: 13px;
+  color: var(--wk-ink);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#result_list tbody th {
+  font-weight: 600;
+  color: var(--wk-ink-loud);
+}
+#result_list tbody th a:link,
+#result_list tbody th a:visited {
+  color: var(--wk-ink-loud);
+  font-weight: 600;
+  text-decoration: none;
+}
+#result_list tbody th a:hover {
+  color: var(--wk-accent);
+}
+#result_list td.action-checkbox {
+  width: 38px;
+  padding: 11px 10px;
+  text-align: center;
+}
+
+/* Give title/name columns breathing room so they never wrap word-by-word */
+#result_list th.field-title,
+#result_list td.field-title,
+#result_list th.field-full_name,
+#result_list td.field-full_name,
+#result_list th.field-student,
+#result_list td.field-student,
+#result_list th.field-mock_exam,
+#result_list td.field-mock_exam {
+  min-width: 210px;
+  max-width: 360px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+/* Paginator footer (specificity beats changelists.css) */
+#content #changelist .paginator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+#changelist .paginator .this-page,
+#changelist .paginator a:link,
+#changelist .paginator a:visited {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  font-weight: 600;
+}
+#changelist .paginator .this-page {
+  background: var(--wk-btn-primary-bg);
+  border-color: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg);
+}
+#changelist .paginator input[type="submit"] {
+  margin-left: auto;
+  height: 32px;
+}
+
+/* ----------------------------------------------------------------------------
+   9. SEMANTIC STATUS PILLS (Restrained, crisp, AA-compliant in both themes)
+   ---------------------------------------------------------------------------- */
+.wk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.wk-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.wk-pill--success {
+  color: var(--wk-success);
+  background: var(--wk-success-bg);
+  border-color: var(--wk-success-bd);
+}
+.wk-pill--warn {
+  color: var(--wk-warn);
+  background: var(--wk-warn-bg);
+  border-color: var(--wk-warn-bd);
+}
+.wk-pill--danger {
+  color: var(--wk-danger);
+  background: var(--wk-danger-bg);
+  border-color: var(--wk-danger-bd);
+}
+.wk-pill--info {
+  color: var(--wk-info);
+  background: var(--wk-info-bg);
+  border-color: var(--wk-info-bd);
+}
+
+/* ----------------------------------------------------------------------------
+   10. STUDIO HOME (templates/admin/index.html)
+   ---------------------------------------------------------------------------- */
+.wk-home {
+  max-width: 1180px;
+}
+
+.wk-home-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.wk-home-title {
+  margin: 0 !important;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--wk-ink-loud);
+}
+.wk-home-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--wk-muted);
+}
+.wk-home-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.wk-btn--ghost {
+  background: var(--wk-surface);
+  color: var(--wk-ink-loud) !important;
+}
+.wk-btn--ghost:hover {
+  background: var(--wk-surface-alt);
+  border-color: var(--wk-ink-loud);
+}
+.wk-btn--primary {
+  background: var(--wk-btn-primary-bg);
+  border-color: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg) !important;
+}
+.wk-btn--primary:hover {
+  background: var(--wk-btn-primary-hover);
+  border-color: var(--wk-btn-primary-hover);
+}
+
+/* Attention banner */
+.wk-attention {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-warn-bd);
+  background: var(--wk-warn-bg);
+}
+.wk-attention-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wk-warn);
+}
+.wk-attention-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.wk-attention-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--wk-ink-loud) !important;
+}
+.wk-attention-link:hover {
+  color: var(--wk-accent) !important;
+}
+.wk-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.wk-dot--warn { background: var(--wk-warn); }
+.wk-dot--info { background: var(--wk-info); }
+.wk-dot--danger { background: var(--wk-danger); }
+
+/* 4-tile KPI strip */
+.wk-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.wk-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-xs);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.wk-kpi:hover {
+  border-color: var(--wk-border-strong);
+  background: var(--wk-surface-alt);
+}
+.wk-kpi-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--wk-muted);
+}
+.wk-kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--wk-ink-loud);
+}
+.wk-kpi-meta {
+  font-size: 12px;
+  color: var(--wk-muted);
+}
+
+/* Main two-column workspace */
+.wk-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.wk-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wk-surface {
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-xs);
+  overflow: hidden;
+}
+.wk-surface-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wk-border);
+}
+.wk-surface-head h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--wk-ink-loud);
+}
+.wk-surface-hint {
+  font-size: 11.5px;
+  color: var(--wk-muted);
+}
+.wk-surface-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wk-muted) !important;
+}
+.wk-surface-link:hover {
+  color: var(--wk-ink-loud) !important;
+}
+
+/* Content Library Matrix */
+.wk-matrix {
+  width: 100%;
+  border-collapse: collapse;
+}
+.wk-matrix thead th {
+  padding: 9px 14px;
+  background: var(--wk-surface-alt);
+  border-bottom: 1px solid var(--wk-border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+  text-align: left;
+}
+.wk-matrix thead th.num,
+.wk-matrix tbody td.num {
+  text-align: center;
+  width: 82px;
+}
+.wk-matrix thead th.act,
+.wk-matrix tbody td.act {
+  text-align: right;
+  white-space: nowrap;
+}
+.wk-matrix .th-sub {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0.78;
+}
+.wk-matrix tbody tr {
+  border-bottom: 1px solid var(--wk-border);
+}
+.wk-matrix tbody tr:last-child {
+  border-bottom: none;
+}
+.wk-matrix tbody tr:hover {
+  background: var(--wk-surface-alt);
+}
+.wk-matrix tbody td {
+  padding: 11px 14px;
+  vertical-align: middle;
+}
+.wk-m-name a {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--wk-ink-loud) !important;
+}
+.wk-m-name a:hover {
+  color: var(--wk-accent) !important;
+}
+.wk-m-sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--wk-muted);
+  margin-top: 1px;
+}
+
+.wk-num-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--wk-surface-alt);
+  border: 1px solid var(--wk-border);
+  color: var(--wk-ink-loud) !important;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.wk-num-link:hover {
+  border-color: var(--wk-accent);
+  background: var(--wk-accent-soft);
+}
+.wk-num-link--cefr {
+  color: var(--wk-cefr) !important;
+  background: var(--wk-cefr-bg);
+  border-color: var(--wk-info-bd);
+}
+
+.wk-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  margin-left: 4px;
+  border-radius: 5px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-ink) !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.wk-mini-btn:hover {
+  background: var(--wk-surface-alt);
+  border-color: var(--wk-ink-loud);
+  color: var(--wk-ink-loud) !important;
+}
+.wk-mini-btn--start {
+  background: var(--wk-btn-primary-bg);
+  border-color: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg) !important;
+}
+.wk-mini-btn--start:hover {
+  background: var(--wk-btn-primary-hover);
+  border-color: var(--wk-btn-primary-hover);
+  color: var(--wk-btn-primary-fg) !important;
+}
+.wk-btn--sm {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+/* Live Classroom Sittings panel on Studio Home */
+.wk-live-panel {
+  margin-bottom: 18px;
+}
+.wk-live-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wk-border);
+}
+.wk-live-row:last-child {
+  border-bottom: none;
+}
+.wk-live-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wk-live-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wk-ink-loud) !important;
+}
+.wk-live-sub {
+  font-size: 12px;
+  color: var(--wk-muted);
+}
+.wk-code-chip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.wk-live-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Dedicated Teacher Sitting Control Room */
+.wk-ctrl {
+  max-width: 980px;
+}
+.wk-ctrl-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.wk-ctrl-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.wk-ctrl-track {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wk-muted);
+}
+.wk-ctrl-title {
+  margin: 0 !important;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--wk-ink-loud);
+}
+.wk-ctrl-sub {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--wk-muted);
+}
+.wk-ctrl-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wk-ctrl-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.wk-ctrl-codebox,
+.wk-ctrl-launch {
+  padding: 20px 22px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-xs);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.wk-ctrl-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
+.wk-ctrl-coderow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 10px;
+}
+.wk-ctrl-code {
+  padding: 6px 14px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-mono);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.wk-ctrl-hint {
+  font-size: 12.5px;
+  color: var(--wk-muted);
+}
+.wk-ctrl-hint strong {
+  color: var(--wk-ink);
+  font-weight: 600;
+}
+.wk-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 50px;
+  padding: 0 20px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-btn-primary-bg);
+  background: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg);
+  font-family: var(--wk-font);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+.wk-start-btn:hover {
+  background: var(--wk-btn-primary-hover);
+}
+.wk-start-btn:active {
+  transform: translateY(1px);
+}
+.wk-ctrl-launch-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--wk-muted);
+}
+.wk-ctrl-live-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--wk-success);
+}
+.wk-ctrl-idx {
+  width: 44px;
+  color: var(--wk-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wk-ctrl-time {
+  font-family: var(--wk-mono);
+  font-size: 12px;
+  color: var(--wk-muted);
+}
+@media (max-width: 780px) {
+  .wk-ctrl-stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Operations list */
+.wk-ops-list,
+.wk-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-ops-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--wk-border);
+}
+.wk-ops-list li:last-child {
+  border-bottom: none;
+}
+.wk-ops-list li:hover {
+  background: var(--wk-surface-alt);
+}
+.wk-ops-row {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--wk-ink-loud) !important;
+}
+.wk-ops-val {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--wk-muted);
+}
+
+/* Recent sessions list */
+.wk-recent li {
+  border-bottom: 1px solid var(--wk-border);
+}
+.wk-recent li:last-child {
+  border-bottom: none;
+}
+.wk-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  transition: background 0.1s ease;
+}
+.wk-recent-row:hover {
+  background: var(--wk-surface-alt);
+}
+.wk-recent-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wk-recent-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wk-ink-loud);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-recent-sub {
+  font-size: 11.5px;
+  color: var(--wk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-empty-note {
+  margin: 0;
+  padding: 20px 16px;
+  font-size: 13px;
+  color: var(--wk-muted);
+}
+
+/* ----------------------------------------------------------------------------
+   11. COMMAND PALETTE (Cmd+K / Ctrl+K)
+   ---------------------------------------------------------------------------- */
+.wk-cmdk[hidden] {
+  display: none !important;
+}
+.wk-cmdk {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 11vh 16px 24px;
+}
+.wk-cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.52);
+  backdrop-filter: blur(2px);
+}
+.wk-cmdk-panel {
   position: relative;
-  background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02)) !important;
-  -webkit-backdrop-filter: blur(35px) saturate(150%); backdrop-filter: blur(35px) saturate(150%);
-  border: 1px solid rgba(255,255,255,0.10) !important;
-  box-shadow: inset 0 1px 0 var(--wk-glass-hi) !important;
-  border-radius: 16px !important;
+  width: 100%;
+  max-width: 540px;
+  border-radius: 12px;
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-lg);
+  overflow: hidden;
 }
-/* Edge-only border-gradient highlight (top-left catches the light). */
-.dashboard .module::before, fieldset.module::before, .wk-card::before, #changelist .results::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.03) 35%, rgba(255,255,255,0) 60%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
+.wk-cmdk-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--wk-border);
+  color: var(--wk-muted);
+}
+.wk-cmdk-search input {
+  flex: 1 1 auto;
+  border: none;
+  background: transparent;
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 14px;
+  outline: none;
+}
+.wk-cmdk-search kbd,
+.wk-cmdk-foot kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-family: var(--wk-mono);
+  font-size: 10.5px;
+}
+.wk-cmdk-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.wk-cmdk-group {
+  padding: 8px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
+.wk-cmdk-item {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--wk-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--wk-ink) !important;
+  text-decoration: none !important;
+}
+.wk-cmdk-item.is-active,
+.wk-cmdk-item:hover {
+  background: var(--wk-surface-alt);
+  color: var(--wk-ink-loud) !important;
+}
+.wk-cmdk-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--wk-muted);
+}
+.wk-cmdk-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  font-size: 11.5px;
+  color: var(--wk-muted);
 }
 
-/* Header + sidebar: lighter glass, content reads through. */
-#header {
-  background: rgba(255,255,255,0.03) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
-  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+/* ----------------------------------------------------------------------------
+   12. CHANGE FORMS, FIELDSETS, INLINES & INPUTS
+   ---------------------------------------------------------------------------- */
+#content fieldset.module {
+  margin: 0 0 18px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-xs);
+  overflow: hidden;
 }
-#nav-sidebar { background: rgba(255,255,255,0.02) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
-
-/* Rows: hover on a whisper of white, monospaced numeric/id cells. */
-#changelist table tbody tr:hover { background: rgba(255,255,255,0.03) !important; }
-#result_list td.field-id, .field-code, .vTextField.mono, td[class*="field_"] time, .wk-mono {
-  font-family: var(--font-mono);
+#content fieldset.module h2 {
+  margin: 0;
+  padding: 11px 16px;
+  background: var(--wk-surface-alt);
+  border-bottom: 1px solid var(--wk-border);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
-
-/* ── Typography ───────────────────────────────────────────────────────── */
-#branding h1, #content h1, .module h2, .module caption, h1, h2, h3 {
-  font-family: var(--font-display) !important; font-weight: 600; letter-spacing: -0.025em;
-}
-body, td, th, p, input, select, textarea, .help, label { font-family: 'Inter', sans-serif; }
-
-/* Buttons: white primary with a soft glow (spec), gold kept for links/accents. */
-.button.default, input[type=submit].default {
-  background: #fff !important; color: #0A0A0A !important; border: none !important;
-  box-shadow: 0 10px 28px -8px rgba(255,255,255,0.4) !important;
-}
-.button.default:hover, input[type=submit].default:hover { transform: translateY(-1px); }
-
-/* ── Motion: staggered fade-up entrance + premium easing ──────────────── */
-@keyframes wk-fadeup { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.dashboard .module, fieldset.module, .wk-card, #changelist .results {
-  animation: wk-fadeup .5s var(--wk-ease) both;
-}
-.dashboard .module:nth-child(2), fieldset.module:nth-child(2) { animation-delay: .05s; }
-.dashboard .module:nth-child(3), fieldset.module:nth-child(3) { animation-delay: .10s; }
-.dashboard .module:nth-child(4), fieldset.module:nth-child(4) { animation-delay: .15s; }
-.dashboard .module:nth-child(5), fieldset.module:nth-child(5) { animation-delay: .20s; }
-.dashboard .module:nth-child(6), fieldset.module:nth-child(6) { animation-delay: .25s; }
-.button, input[type=submit], .object-tools a, a.button {
-  transition: transform .3s var(--wk-ease), background .3s var(--wk-ease), box-shadow .3s var(--wk-ease), color .3s var(--wk-ease) !important;
+fieldset.module .description {
+  padding: 10px 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  color: var(--wk-muted);
+  font-size: 12.5px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dashboard .module, fieldset.module, .wk-card, #changelist .results { animation: none !important; }
-  body::after { display: none; }
+.form-row {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wk-border);
+  font-size: 13px;
+}
+.form-row:last-child {
+  border-bottom: none;
+}
+.form-row label {
+  color: var(--wk-ink);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.aligned label {
+  padding-top: 6px;
+}
+.form-row .help,
+p.help,
+div.help {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--wk-muted);
+}
+.readonly {
+  padding-top: 5px;
+  color: var(--wk-ink-loud);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+textarea,
+select,
+.vTextField {
+  padding: 6px 10px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-canvas);
+  color: var(--wk-ink-loud);
+  font-family: var(--wk-font);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="email"]:focus,
+input[type="url"]:focus,
+input[type="number"]:focus,
+input[type="tel"]:focus,
+textarea:focus,
+select:focus,
+.vTextField:focus {
+  outline: none;
+  border-color: var(--wk-accent);
+  background: var(--wk-surface);
+}
+select {
+  min-height: 33px;
+}
+textarea {
+  min-height: 84px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--wk-gold);
+}
+
+/* Inline groups */
+.inline-group {
+  margin: 0 0 18px;
+}
+.inline-group .tabular {
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  overflow-x: auto;
+}
+.inline-group h2 {
+  padding: 11px 16px;
+  background: var(--wk-surface-alt);
+  border-bottom: 1px solid var(--wk-border);
+  color: var(--wk-ink-loud);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: none;
+}
+
+/* Submit row (specificity beats forms.css) */
+#content .submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  margin: 18px 0 0;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+}
+.submit-row p.deletelink-box {
+  margin: 0 auto 0 0;
+}
+.submit-row a.deletelink {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-danger-bd);
+  background: var(--wk-danger-bg);
+  color: var(--wk-danger) !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+.submit-row a.deletelink:hover {
+  border-color: var(--wk-danger);
+}
+
+/* Validation errors */
+p.errornote {
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-danger-bd);
+  background: var(--wk-danger-bg);
+  color: var(--wk-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+ul.errorlist {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  color: var(--wk-danger);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ----------------------------------------------------------------------------
+   13. WORKFLOW STEPPER, JSON PREVIEW, EXAM SESSION WIDGETS
+   ---------------------------------------------------------------------------- */
+.wk-workflow {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+}
+.wk-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.wk-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--wk-muted);
+}
+.wk-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--wk-border-strong);
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.wk-step.is-done {
+  color: var(--wk-ink-loud);
+}
+.wk-step.is-done .wk-step-n {
+  border-color: var(--wk-success);
+  background: var(--wk-success);
+  color: #FFFFFF;
+}
+.wk-step.is-active {
+  color: var(--wk-ink-loud);
+  font-weight: 600;
+}
+.wk-step.is-active .wk-step-n {
+  border-color: var(--wk-gold);
+  background: var(--wk-gold);
+  color: #0A0B0E;
+}
+.wk-next {
+  margin: 0;
+  font-size: 13px;
+  color: var(--wk-ink);
+}
+
+.json-preview {
+  max-height: 440px;
+  overflow: auto;
+  padding: 14px;
+  margin: 0;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-canvas);
+  color: var(--wk-ink);
+  font-family: var(--wk-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.validation-errors {
+  margin: 0;
+  padding: 10px 14px 10px 28px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-danger-bd);
+  background: var(--wk-danger-bg);
+  color: var(--wk-danger);
+  font-size: 13px;
+}
+
+/* ExamSession Band Strip */
+.wk-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wk-band {
+  min-width: 104px;
+  padding: 10px 14px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wk-band--overall {
+  border-color: var(--wk-accent-bd);
+  background: var(--wk-accent-soft);
+}
+.wk-band-skill {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wk-muted);
+}
+.wk-band-val {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--wk-ink-loud);
+}
+.wk-band-sub {
+  font-size: 11.5px;
+  color: var(--wk-muted);
+}
+
+/* Integrity monitor table */
+.wk-monitor-ok {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wk-success);
+}
+.wk-monitor-flag {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wk-danger);
+}
+table.wk-monitor {
+  border-collapse: collapse;
+  border: 1px solid var(--wk-border);
+  border-radius: var(--wk-radius-sm);
+  overflow: hidden;
+  font-size: 12.5px;
+}
+table.wk-monitor th,
+table.wk-monitor td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--wk-border);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+table.wk-monitor tr:last-child td,
+table.wk-monitor tr:last-child th {
+  border-bottom: none;
+}
+table.wk-monitor th {
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-weight: 600;
+}
+
+/* Answer sheet */
+.wk-answer-sheet {
+  margin-top: 8px;
+  border-radius: var(--wk-radius-md);
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  overflow: hidden;
+}
+.wk-answer-sheet > summary {
+  padding: 10px 14px;
+  background: var(--wk-surface-alt);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wk-ink-loud);
+}
+.wk-as-stale {
+  margin: 10px 14px;
+  padding: 8px 12px;
+  border-radius: var(--wk-radius-sm);
+  border: 1px solid var(--wk-warn-bd);
+  background: var(--wk-warn-bg);
+  color: var(--wk-warn);
+  font-size: 12.5px;
+}
+table.wk-as-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+table.wk-as-table th,
+table.wk-as-table td {
+  padding: 7px 12px;
+  border-top: 1px solid var(--wk-border);
+  text-align: left;
+}
+table.wk-as-table th {
+  background: var(--wk-surface-alt);
+  color: var(--wk-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.wk-as-correct .wk-as-mark { color: var(--wk-success); font-weight: 700; }
+.wk-as-wrong .wk-as-mark { color: var(--wk-danger); font-weight: 700; }
+.wk-as-partial .wk-as-mark { color: var(--wk-warn); font-weight: 700; }
+.wk-as-blank { color: var(--wk-muted); font-style: italic; }
+
+/* Empty state (e.g. exam sessions folder view) */
+.wk-empty {
+  padding: 36px 24px;
+  border-radius: var(--wk-radius-lg);
+  border: 1px dashed var(--wk-border-strong);
+  background: var(--wk-surface);
+  text-align: center;
+  color: var(--wk-muted);
+}
+.wk-empty-ico {
+  margin: 0 auto 10px;
+  color: var(--wk-muted);
+}
+.wk-empty h3 {
+  margin: 0 0 6px;
+  color: var(--wk-ink-loud);
+  font-size: 15px;
+}
+.wk-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* ----------------------------------------------------------------------------
+   14. LOGIN SCREEN (templates/admin/login.html)
+   ---------------------------------------------------------------------------- */
+body.login {
+  background: var(--wk-canvas);
+}
+body.login #container {
+  max-width: 390px;
+  margin: 10vh auto 0;
+  padding: 28px 28px 24px;
+  border-radius: 12px;
+  border: 1px solid var(--wk-border);
+  background: var(--wk-surface);
+  box-shadow: var(--wk-shadow-sm);
+}
+body.login #header {
+  display: none;
+}
+body.login #content {
+  padding: 0;
+}
+.wk-login-brand {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--wk-ink-loud);
+}
+.wk-login-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--wk-muted);
+}
+body.login .form-row {
+  padding: 0 0 14px;
+  border: none;
+}
+body.login .form-row label {
+  display: block;
+  margin-bottom: 5px;
+}
+body.login .form-row input {
+  width: 100%;
+  height: 36px;
+}
+body.login .submit-row {
+  margin: 8px 0 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+body.login .submit-row input {
+  width: 100%;
+  height: 38px;
+  background: var(--wk-btn-primary-bg);
+  border-color: var(--wk-btn-primary-bg);
+  color: var(--wk-btn-primary-fg);
+}
+body.login .submit-row input:hover {
+  background: var(--wk-btn-primary-hover);
+}
+
+/* ----------------------------------------------------------------------------
+   15. RESPONSIVE BREAKPOINTS
+   ---------------------------------------------------------------------------- */
+@media (max-width: 1080px) {
+  .wk-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wk-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 820px) {
+  #content {
+    padding: 18px 16px 40px;
+  }
+  .object-tools {
+    float: none;
+    margin: 0 0 14px;
+  }
+  .wk-cmdk-trigger span {
+    display: none;
+  }
+  #user-tools {
+    gap: 6px;
+  }
 }

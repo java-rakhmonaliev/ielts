@@ -7,7 +7,7 @@ from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
 from .models import ReadingMapImage, ReadingTest
@@ -20,12 +20,12 @@ from .services.validation import (
     validate_extracted_data,
 )
 
-STATUS_COLORS = {
-    ReadingTest.Status.DRAFT: "#8a8a8a",
-    ReadingTest.Status.EXTRACTING: "#c78a1e",
-    ReadingTest.Status.EXTRACTED: "#2b6fd6",
-    ReadingTest.Status.EXTRACTION_FAILED: "#d2122e",
-    ReadingTest.Status.GENERATED: "#1a8a3d",
+STATUS_TONES = {
+    ReadingTest.Status.DRAFT: "neutral",
+    ReadingTest.Status.EXTRACTING: "warn",
+    ReadingTest.Status.EXTRACTED: "info",
+    ReadingTest.Status.EXTRACTION_FAILED: "danger",
+    ReadingTest.Status.GENERATED: "success",
 }
 
 
@@ -74,10 +74,14 @@ class ReadingTestAdmin(admin.ModelAdmin):
         "question_progress",
         "duration_minutes",
         "published",
-        "created_at",
     )
-    list_filter = ("exam_type", "status", "published")
+    list_filter = ()
     list_editable = ("published",)
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("exam_type", "exam_type__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
     search_fields = ("title", "slug")
     readonly_fields = (
         "slug",
@@ -129,14 +133,13 @@ class ReadingTestAdmin(admin.ModelAdmin):
     def status_badge(self, obj):
         if obj.extraction_stalled:
             return format_html(
-                '<span class="status-badge" style="background:{}">{}</span>',
-                "#d2122e",
+                '<span class="wk-pill wk-pill--danger"><span class="wk-pill-dot"></span>{}</span>',
                 "Extraction stopped — try again",
             )
-        color = STATUS_COLORS.get(obj.status, "#8a8a8a")
+        tone = STATUS_TONES.get(obj.status, "neutral")
         return format_html(
-            '<span class="status-badge" style="background:{}">{}</span>',
-            color,
+            '<span class="wk-pill wk-pill--{}"><span class="wk-pill-dot"></span>{}</span>',
+            tone,
             obj.get_status_display(),
         )
 
@@ -166,7 +169,7 @@ class ReadingTestAdmin(admin.ModelAdmin):
                 '<span class="ok-text">✔ All {} questions accounted for.</span>',
                 self._total_questions(obj),
             )
-        items = "".join(f"<li>{e}</li>" for e in obj.validation_errors)
+        items = "".join(f"<li>{escape(e)}</li>" for e in obj.validation_errors)
         return format_html('<ul class="validation-errors">{}</ul>', mark_safe(items))
 
     @admin.display(description="Generated file")

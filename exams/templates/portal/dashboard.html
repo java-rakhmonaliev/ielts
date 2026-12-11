@@ -1,6 +1,6 @@
 {% extends "portal/platform_base.html" %}
 
-{% block title %}Your tests — Wunderkind IELTS{% endblock %}
+{% block title %}Your tests — Wunderkind {% if is_cefr_mode %}CEFR Multi-level{% else %}IELTS{% endif %}{% endblock %}
 
 {% block content %}
 <div class="pf-page">
@@ -28,15 +28,6 @@
     <button class="pf-btn pf-btn--gold" type="submit">Redeem</button>
   </form>
   {% endif %}
-
-  <a class="pf-tile" href="{% url 'exams:offline' %}" style="margin-bottom:8px;text-decoration:none;color:inherit;">
-    <span class="pf-tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 9h10M7 12h6"/></svg></span>
-    <div class="pf-tile-body">
-      <div class="pf-tile-title">Prefer to sit at our centre? — CD Offline</div>
-      <div class="pf-tile-meta">A supervised, invigilated exam on our machines · all four skills, Speaking included</div>
-    </div>
-    <span class="pf-btn pf-btn--ghost">Book →</span>
-  </a>
 
   {% if in_progress %}
   <section class="pf-block2">

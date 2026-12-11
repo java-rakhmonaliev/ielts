@@ -1,71 +1,110 @@
-{% load static %}<!DOCTYPE html>
+{% load static %}
+<!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>
-// Apply the saved theme before first paint so there's no dark→light flash.
-(function () { try { var t = localStorage.getItem("wk-theme");
-  if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
-</script>
-<title>{% block title %}Wunderkind — IELTS Platform{% endblock %}</title>
-<meta name="description" content="{% block meta_desc %}Sit a full IELTS mock — Listening, Reading and Writing, scored by AI. Your first mock is free.{% endblock %}">
-<link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=16">
-<link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
-{% block extra_head %}{% endblock %}
-</head>
-<body class="pf">
-<div class="pf-bg" aria-hidden="true"></div>
 
-<nav class="pf-nav">
-  <div class="pf-nav-left">
-    <a class="pf-brand" href="{% url 'exams:landing' %}">
-      <img class="pf-brand-mark" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">
-      <span class="pf-brand-text">WUNDERKIND<span>{% if is_cefr_mode %}CEFR MULTI-LEVEL{% else %}IELTS PLATFORM{% endif %}</span></span>
-    </a>
-    <div class="pf-exam-switcher" role="group" aria-label="Select exam type">
-      <a href="?exam=ielts" class="pf-switcher-pill{% if not is_cefr_mode %} is-active{% endif %}" title="Switch to IELTS platform">
-        <span>IELTS</span>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Apply the saved theme before first paint so there's no dark→light flash.
+    (function () {
+      try {
+        var t = localStorage.getItem("wk-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) { }
+    })();
+  </script>
+  <title>{% block title %}Wunderkind — {% if is_cefr_mode %}CEFR Multi-level Platform{% else %}IELTS Platform{% endif %}{% endblock %}</title>
+  <meta name="description"
+    content="{% block meta_desc %}Sit full IELTS Academic and CEFR Multi-level mocks — Listening, Reading and Writing in a realistic exam interface, scored fast.{% endblock %}">
+  <link rel="stylesheet" href="{% static 'exam/platform.css' %}?v=18">
+  <link rel="icon" href="{% static 'wk/favicon.png' %}" type="image/png">
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body class="pf">
+  <div class="pf-bg" aria-hidden="true"></div>
+
+  <nav class="pf-nav">
+    <div class="pf-nav-left">
+      <a class="pf-brand" href="{% url 'exams:landing' %}">
+        <img class="pf-brand-mark" src="{% static 'wk/logo-mark.png' %}" alt="Wunderkind" width="36" height="32">
+        <span class="pf-brand-text">WUNDERKIND<span>{% if is_cefr_mode %}CEFR MULTI-LEVEL{% else %}IELTS PLATFORM{% endif %}</span></span>
       </a>
-      <a href="?exam=cefr" class="pf-switcher-pill{% if is_cefr_mode %} is-active{% endif %}" title="Switch to CEFR Multi-level platform">
-        <span>CEFR</span>
-      </a>
+      <div class="pf-exam-switcher" role="group" aria-label="Select exam type">
+        <a href="?exam=ielts" class="pf-switcher-pill{% if not is_cefr_mode %} is-active{% endif %}"
+          title="Switch to IELTS platform">
+          <span>IELTS</span>
+        </a>
+        <a href="?exam=cefr" class="pf-switcher-pill{% if is_cefr_mode %} is-active{% endif %}"
+          title="Switch to CEFR Multi-level platform">
+          <span>CEFR</span>
+        </a>
+      </div>
     </div>
-  </div>
-  <div class="pf-nav-right">
-    <button class="pf-theme" id="pf-theme" type="button" aria-label="Toggle light / dark" title="Toggle light / dark">
-      <svg class="pf-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>
-      <svg class="pf-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-    </button>
-    {% if request.user.is_authenticated %}
+    <div class="pf-nav-right">
+      <button class="pf-theme" id="pf-theme" type="button" aria-label="Toggle light / dark" title="Toggle light / dark">
+        <svg class="pf-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round">
+          <circle cx="12" cy="12" r="4.2" />
+          <path
+            d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7" />
+        </svg>
+        <svg class="pf-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+      </button>
+      {% if request.user.is_authenticated %}
       {% with v=request.resolver_match.view_name %}
-      <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>My tests</a>
-      <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}" href="{% url 'exams:practice_catalog' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/></svg>Practice</a>
-      <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>Speaking</a>
-      <a class="pf-navlink{% if v == 'exams:offline' %} active{% endif %}" href="{% url 'exams:offline' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>CD Offline</a>
-      <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>Profile</a>
+      <div class="pf-nav-dock" data-nav-dock>
+        <span class="pf-nav-slider" aria-hidden="true"></span>
+        <a class="pf-navlink{% if v == 'exams:dashboard' %} active{% endif %}" href="{% url 'exams:dashboard' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" />
+            <rect x="13" y="4" width="7" height="7" rx="1.5" />
+            <rect x="4" y="13" width="7" height="7" rx="1.5" />
+            <rect x="13" y="13" width="7" height="7" rx="1.5" />
+          </svg>My tests</a>
+        <a class="pf-navlink{% if v == 'exams:practice_catalog' %} active{% endif %}"
+          href="{% url 'exams:practice_catalog' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3.4" />
+          </svg>Practice</a>
+        <a class="pf-navlink{% if v == 'exams:speaking' %} active{% endif %}" href="{% url 'exams:speaking' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+          </svg>Speaking</a>
+        <a class="pf-navlink{% if v == 'exams:profile' %} active{% endif %}" href="{% url 'exams:profile' %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <circle cx="12" cy="8" r="3.4" />
+            <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+          </svg>Profile</a>
+      </div>
       {% endwith %}
       <form method="post" action="{% url 'exams:logout' %}" style="display:inline;">{% csrf_token %}
         <button class="pf-btn pf-btn--ghost" type="submit">Log out</button>
       </form>
-    {% else %}
+      {% else %}
       <a class="pf-navlink" href="{% url 'exams:login' %}">Log in</a>
       <a class="pf-btn pf-btn--gold" href="{% url 'exams:register' %}">Get started</a>
-    {% endif %}
-  </div>
-</nav>
+      {% endif %}
+    </div>
+  </nav>
 
-{% block content %}{% endblock %}
+  {% block content %}{% endblock %}
 
-<footer class="pf-footer">
-  <span>© Wunderkind LC · IELTS Platform</span>
-  <span>Fergana, Uzbekistan</span>
-</footer>
-<script src="{% static 'exam/platform.js' %}?v=13" defer></script>
+  <footer class="pf-footer">
+    <span>© Wunderkind LC · {% if is_cefr_mode %}CEFR Multi-level Platform{% else %}IELTS Platform{% endif %}</span>
+    <span>Fergana, Uzbekistan</span>
+  </footer>
+  <script src="{% static 'exam/platform.js' %}?v=14" defer></script>
 </body>
+
 </html>

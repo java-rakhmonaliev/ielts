@@ -8,6 +8,7 @@ from django.core.management import call_command
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from listening.models import ListeningTest
 from reading.models import ReadingTest
@@ -67,7 +68,9 @@ def _make_exam():
         title="Full Mock", published=True, listening_test=lt, reading_test=rt, writing_prompt=wp
     )
     # The supervised entry code lives on a Sitting now, not the mock.
-    Sitting.objects.create(mock_exam=exam, name="Test sitting", code="EXAM2026")
+    # Mark fixture sitting as already started so flow tests exercise the papers directly;
+    # teacher-lobby waiting behavior has dedicated tests in SittingLobbyTests.
+    Sitting.objects.create(mock_exam=exam, name="Test sitting", code="EXAM2026", started_at=timezone.now())
     return exam
 
 
@@ -734,13 +737,13 @@ class AdminUiTests(TestCase):
                        "/admin/exams/readingresult/", "/admin/exams/practiceattempt/",
                        "/admin/auth/group/"):
             self.assertNotIn(hidden, body)
-        # The things you actually act on are still there — including Students
-        # (now the registrations/approval queue) and Enrollments.
+        # The core studio tools are present on the dashboard.
         self.assertIn("/admin/exams/mockexam/", body)
         self.assertIn("/admin/exams/examsession/", body)
-        self.assertIn("/admin/exams/student/", body)
-        # Enrollment has no admin page anymore (Pro is the access model).
+        self.assertIn("/admin/exams/sitting/", body)
+        # Hidden / removed models stay off the dashboard.
         self.assertNotIn("/admin/exams/enrollment/", body)
+        self.assertNotIn("/admin/exams/offlineexam/", body)
 
     def test_hidden_records_are_still_reachable_directly(self):
         """Hidden from the index, not removed — links and inlines still work."""
@@ -1059,9 +1062,19 @@ class PortalAccountTests(TestCase):
     def test_landing_is_public_and_points_to_signup(self):
         r = self.client.get(reverse("exams:landing"), HTTP_HOST="localhost")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "free mock")
+        self.assertContains(r, "Sit a full IELTS mock.")
         self.assertContains(r, reverse("exams:register"))
         self.assertContains(r, reverse("exams:login"))
+        self.assertNotContains(r, "Pricing")
+        self.assertNotContains(r, "Get Pro")
+        self.assertNotContains(r, "CD Offline")
+
+        r_cefr = self.client.get(reverse("exams:landing") + "?exam=cefr", HTTP_HOST="localhost")
+        self.assertEqual(r_cefr.status_code, 200)
+        self.assertContains(r_cefr, "Sit a full CEFR mock.")
+        self.assertContains(r_cefr, "6 parts")
+        self.assertContains(r_cefr, "0–75")
+        self.assertNotContains(r_cefr, "CD Offline")
 
     def test_landing_sends_logged_in_students_to_their_hub(self):
         self._approved_student(email="z@example.com", name="Z")
@@ -1657,7 +1670,8 @@ class PortalPracticeTests(TestCase):
         r = self.client.get(reverse("exams:practice_catalog"), HTTP_HOST="localhost")
         for t in ("L1", "R1", "WP1"):
             self.assertContains(r, t)
-        self.assertContains(r, "first Listening, Reading and Writing are free")
+        self.assertContains(r, "One skill, sat on its own, scored the moment you finish.")
+        self.assertNotContains(r, "Unlock every test with Pro")
         self.assertNotContains(r, "🔒 Pro")
         # The catalogue must never be served stale from cache (it holds per-student
         # state and CSRF forms) — otherwise old pages 404 on start.
@@ -1669,53 +1683,6 @@ class PortalPracticeTests(TestCase):
         self.assertContains(r, reverse("exams:practice_start", args=["listening", self.l1.id]))
         self.assertContains(r, reverse("exams:practice_start", args=["reading", self.r1.id]))
         self.assertContains(r, reverse("exams:practice_writing_start", args=[self.wp.id]))
-
-    def test_offline_page_requires_login(self):
-        r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
-        self.assertEqual(r.status_code, 302)   # login_required bounces anon users
-        self.assertIn(reverse("exams:login"), r.headers["Location"])
-
-    def test_offline_list_shows_available_exams(self):
-        from datetime import date, time, timedelta
-        from exams.models import OfflineExam
-        self._student()
-        OfflineExam.objects.create(
-            venue="Amir Temur Branch — Morning shift", date=date.today() + timedelta(days=3),
-            start_time=time(10, 0), price="UZS 150,000", capacity=20)
-        r = self.client.get(reverse("exams:offline"), HTTP_HOST="localhost")
-        self.assertContains(r, "Available exams")
-        self.assertContains(r, "Amir Temur Branch — Morning shift")
-        self.assertContains(r, "UZS 150,000")
-        self.assertContains(r, "Book now")
-
-    def test_offline_booking_creates_a_reservation(self):
-        from datetime import date, datetime, time, timedelta
-        from django.utils import timezone as tz
-        from exams.models import OfflineExam, OfflineSpeakingSlot, OfflineBooking
-        student = self._student()
-        exam = OfflineExam.objects.create(
-            venue="Chilonzor Branch", date=date.today() + timedelta(days=5),
-            start_time=time(9, 0), price="UZS 150,000", capacity=2)
-        slot = OfflineSpeakingSlot.objects.create(
-            exam=exam, starts_at=tz.make_aware(datetime.combine(exam.date, time(16, 0))))
-
-        # Must agree to terms.
-        r = self.client.post(reverse("exams:offline_book", args=[exam.id]),
-                             {"speaking_slot": slot.id}, HTTP_HOST="localhost")
-        self.assertContains(r, "agree to the terms")
-        self.assertFalse(OfflineBooking.objects.filter(exam=exam, student=student).exists())
-
-        # Agree + pick a speaking slot -> a reservation held, pending payment.
-        r = self.client.post(reverse("exams:offline_book", args=[exam.id]),
-                             {"agree": "1", "speaking_slot": slot.id}, HTTP_HOST="localhost")
-        booking = OfflineBooking.objects.get(exam=exam, student=student)
-        self.assertEqual(booking.speaking_slot_id, slot.id)
-        self.assertFalse(booking.confirmed)   # only confirmed once payment is approved
-        self.assertRedirects(r, reverse("exams:offline_booked", args=[booking.id]),
-                             fetch_redirect_response=False)
-        page = self.client.get(reverse("exams:offline_booked", args=[booking.id]), HTTP_HOST="localhost")
-        self.assertContains(page, "pay to confirm")
-        self.assertContains(page, "Chilonzor Branch")
 
     def test_listening_take_scores_and_shows_result(self):
         student = self._student()

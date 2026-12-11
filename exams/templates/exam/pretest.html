@@ -5,7 +5,7 @@
 {% block body %}
 <div class="stack">
   <div>
-    <div class="eyebrow">Wunderkind LC · IELTS Mock Test</div>
+    <div class="eyebrow">Wunderkind LC · {% if exam.is_cefr %}CEFR Multi-level{% else %}IELTS Academic{% endif %} Mock</div>
     <h1 style="font-size:32px;margin-top:10px;">Before you begin</h1>
   </div>
 
@@ -36,7 +36,7 @@
 
       {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
 
-      <button class="btn btn--accent btn--block" type="submit" id="start-btn" disabled>Start test</button>
+      <button class="btn btn--accent btn--block" type="submit" id="start-btn" disabled>{% if sitting and sitting.is_waiting %}Join waiting room{% else %}Start test{% endif %}</button>
     </form>
   </div>
 </div>

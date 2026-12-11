@@ -26,10 +26,6 @@ urlpatterns = [
     # Bot-confirmed payments (manual card payment, no gateway).
     path("my/pro/pay/", portal.start_pro_payment, name="start_pro_payment"),
     path("my/mock/<int:mock_id>/pay/", portal.start_mock_payment, name="start_mock_payment"),
-    # CD Offline — supervised exam at the centre: choose a venue + time, book.
-    path("offline/", portal.offline_list, name="offline"),
-    path("offline/<int:exam_id>/book/", portal.offline_book, name="offline_book"),
-    path("offline/booked/<int:booking_id>/", portal.offline_booked, name="offline_booked"),
     # Single-skill practice catalogue (instant results, first of each free).
     # Specific routes first — the generic <skill>/<id>/start/ must come last so
     # it doesn't swallow /writing/<id>/start/ etc.
@@ -46,6 +42,8 @@ urlpatterns = [
     path("my/result/<int:session_id>/", portal.result, name="result"),
     path("my/result/<int:session_id>/rewrite/", portal.mock_rewrite, name="mock_rewrite"),
     path("exam/start/", views.start, name="start"),
+    path("exam/wait/<int:session_id>/", views.waiting, name="waiting"),
+    path("exam/wait/<int:session_id>/status/", views.waiting_status, name="waiting_status"),
     path("exam/listening/<int:session_id>/", views.listening, name="listening"),
     path("exam/reading/<int:session_id>/", views.reading, name="reading"),
     path("exam/writing/<int:session_id>/", views.writing, name="writing"),

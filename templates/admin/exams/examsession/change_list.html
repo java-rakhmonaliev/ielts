@@ -10,15 +10,15 @@ table and a band-distribution diagram, then the normal filtered changelist
 {% block content %}
   {% if session_folders %}
     <style>
-      .wk-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:18px 0;}
-      .wk-folder{display:flex;align-items:center;gap:14px;padding:18px 20px;border:1px solid var(--hairline,#e0ddd4);border-radius:14px;background:var(--body-bg,#fff);text-decoration:none;color:inherit;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease;}
-      .wk-folder:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08);border-color:var(--wk-accent,#c0392b);}
-      .wk-folder-ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--wk-accent-sub,#f0e8e4);color:var(--wk-accent,#c8360a);}
-      .wk-folder-ico svg{width:24px;height:24px;}
-      .wk-folder-body{display:flex;flex-direction:column;gap:3px;}
-      .wk-folder-name{font-size:15px;font-weight:650;}
-      .wk-folder-count{font-size:13px;opacity:.7;}
-      .wk-folder-empty{opacity:.6;font-style:italic;margin:18px 0;}
+      .wk-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin:16px 0;}
+      .wk-folder{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--wk-border);border-radius:10px;background:var(--wk-surface);text-decoration:none !important;color:var(--wk-ink) !important;transition:border-color .14s ease,background .14s ease;}
+      .wk-folder:hover{border-color:var(--wk-sub);background:var(--wk-raised);}
+      .wk-folder-ico{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:9px;background:var(--wk-accent-sub);color:var(--wk-accent);}
+      .wk-folder-ico svg{width:20px;height:20px;}
+      .wk-folder-body{display:flex;flex-direction:column;gap:2px;min-width:0;}
+      .wk-folder-name{font-size:14.5px;font-weight:600;color:var(--wk-ink-loud);text-decoration:none !important;}
+      .wk-folder-count{font-size:12.5px;color:var(--wk-sub);text-decoration:none !important;font-variant-numeric:tabular-nums;}
+      .wk-folder-empty{color:var(--wk-sub);margin:18px 0;}
     </style>
     <div class="wk-folders">
       {% for f in session_folders %}
@@ -48,66 +48,48 @@ table and a band-distribution diagram, then the normal filtered changelist
 
     {% if folder_stats %}
     <style>
-      .wk-report{--ink:#f2f2f2;--muted:#9b9ba0;--line:rgba(255,255,255,.12);--l:#0a84ff;--r:#30b0c7;--w:#ff9f0a;--s:#bf5af2;
+      .wk-report{--ink:var(--wk-ink-loud,#111318);--muted:var(--wk-sub,#606776);--line:var(--wk-border,#DFE3EA);--l:#0284c7;--r:#0d9488;--w:#d97706;--s:#7c3aed;
         margin:8px 0 26px;color:var(--ink);}
-      .wk-report h2{font-size:15px;font-weight:680;letter-spacing:.2px;margin:0;color:var(--ink);display:inline;}
+      .wk-report h2{font-size:15px;font-weight:650;letter-spacing:-.01em;margin:0;color:var(--ink);display:inline;}
       .wk-report .sub{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px;}
       /* Collapsible sections */
-      .wk-section{margin:22px 0 0;}
+      .wk-section{margin:20px 0 0;}
       .wk-section>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:9px;
         margin-bottom:12px;padding:4px 2px;border-radius:8px;user-select:none;}
       .wk-section>summary::-webkit-details-marker{display:none;}
-      .wk-section>summary:hover{background:rgba(127,127,127,.07);}
-      .wk-section>summary .wk-chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
-        transform:rotate(-45deg);transition:transform .18s var(--ease,ease);margin-left:2px;}
+      .wk-section>summary:hover{background:var(--wk-raised);}
+      .wk-section>summary .wk-chev{width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+        transform:rotate(-45deg);transition:transform .16s ease;margin-left:2px;}
       .wk-section[open]>summary .wk-chev{transform:rotate(45deg);}
       /* distribution diagram */
-      .wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
-      .wk-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;
-        box-shadow:0 1px 2px rgba(0,0,0,.04);}
+      .wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
+      .wk-card{background:var(--wk-surface);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;}
       .wk-card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
-      .wk-card-title{font-size:14px;font-weight:660;}
-      .wk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
-      .wk-card-meta{font-size:12px;color:var(--muted);}
-      .wk-chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:14px;}
+      .wk-card-title{font-size:13.5px;font-weight:600;color:var(--ink);}
+      .wk-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle;}
+      .wk-card-meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+      .wk-chart{display:flex;align-items:flex-end;gap:6px;height:112px;padding-top:14px;}
       .wk-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;}
       .wk-track{width:100%;flex:1;display:flex;align-items:flex-end;}
-      .wk-bar{width:100%;border-radius:6px 6px 3px 3px;min-height:2px;position:relative;
-        transition:height .5s cubic-bezier(.2,.7,.2,1);opacity:.92;}
-      .wk-bar .v{position:absolute;top:-15px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted);font-weight:600;}
+      .wk-bar{width:100%;border-radius:4px 4px 2px 2px;min-height:2px;position:relative;opacity:.92;}
+      .wk-bar .v{position:absolute;top:-15px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;}
       .wk-xlab{font-size:10.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums;}
-      .c-L .wk-bar{background:var(--l);} .c-R .wk-bar{background:var(--r);}
-      .c-W .wk-bar{background:var(--w);} .c-S .wk-bar{background:var(--s);}
-      .c-L .wk-dot{background:var(--l);} .c-R .wk-dot{background:var(--r);}
-      .c-W .wk-dot{background:var(--w);} .c-S .wk-dot{background:var(--s);}
+      .c-L .wk-bar,.c-L .wk-dot{background:var(--l);} .c-R .wk-bar,.c-R .wk-dot{background:var(--r);}
+      .c-W .wk-bar,.c-W .wk-dot{background:var(--w);} .c-S .wk-bar,.c-S .wk-dot{background:var(--s);}
       /* ranking */
-      .wk-rank{width:100%;border-collapse:separate;border-spacing:0;background:rgba(255,255,255,.045);border:1px solid var(--line);
-        border-radius:16px;overflow:hidden;font-variant-numeric:tabular-nums;}
-      .wk-rank th,.wk-rank td{padding:10px 14px;text-align:center;font-size:13px;border-bottom:1px solid var(--line);}
-      .wk-rank th{background:rgba(255,255,255,.06);font-weight:640;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;}
+      .wk-rank{width:100%;border-collapse:separate;border-spacing:0;background:var(--wk-surface);border:1px solid var(--line);
+        border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums;}
+      .wk-rank th,.wk-rank td{padding:10px 14px;text-align:center;font-size:13px;border-bottom:1px solid var(--wk-hairline);color:var(--ink);}
+      .wk-rank th{background:var(--wk-raised);font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;}
       .wk-rank td:nth-child(2){text-align:left;font-weight:560;}
       .wk-rank tr:last-child td{border-bottom:none;}
       .wk-rank .num{color:var(--muted);width:40px;}
-      .wk-rank .avg{font-weight:720;}
+      .wk-rank .avg{font-weight:700;}
       .wk-rank tbody tr{cursor:pointer;}
-      .wk-rank tbody tr:hover td{background:rgba(255,255,255,.05);}
-      .wk-rank-name{color:inherit;text-decoration:none;font-weight:560;}
-      .wk-rank tbody tr:hover .wk-rank-name{text-decoration:underline;}
+      .wk-rank tbody tr:hover td{background:var(--wk-hover);}
+      .wk-rank-name{color:var(--ink) !important;text-decoration:none !important;font-weight:600;}
+      .wk-rank tbody tr:hover .wk-rank-name{color:var(--wk-accent) !important;}
       .wk-rank .top td .medal{margin-right:5px;}
-      /* Dark values apply for explicit dark theme, or auto (OS dark) — but NOT
-         when the admin is explicitly toggled to light (else text goes light on
-         a light background and the numbers vanish). */
-      @media (prefers-color-scheme:dark){
-        :root:not([data-theme="light"]) .wk-report{--ink:#f2f2f2;--muted:#9b9ba0;--line:#333335;}
-        :root:not([data-theme="light"]) .wk-card,:root:not([data-theme="light"]) .wk-rank{background:#262628;}
-        :root:not([data-theme="light"]) .wk-rank th{background:#2e2e30;}
-        :root:not([data-theme="light"]) .wk-rank tbody tr:hover td{background:#2b2b2d;}
-        :root:not([data-theme="light"]) .wk-section>summary:hover{background:rgba(255,255,255,.05);}
-      }
-      :root[data-theme="dark"] .wk-report{--ink:#f2f2f2;--muted:#9b9ba0;--line:#333335;}
-      :root[data-theme="dark"] .wk-card,:root[data-theme="dark"] .wk-rank{background:#262628;}
-      :root[data-theme="dark"] .wk-rank th{background:#2e2e30;}
-      :root[data-theme="dark"] .wk-rank tbody tr:hover td{background:#2b2b2d;}
     </style>
 
     <div class="wk-report">

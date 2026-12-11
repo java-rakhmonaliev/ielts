@@ -16,10 +16,10 @@
     --bg-panel:#EFEDE7;
     --focus-blue:#1A1917;         /* interactive outline = ink, accent stays rare */
     --highlight:#F5E4C0;
-    --hl-yellow:#FCE96A;
-    --hl-green:#A7E8A0;
-    --hl-blue:#9FD4F5;
-    --hl-pink:#F7A8C4;
+    --hl-yellow:#FEF08A;
+    --hl-green:#BBF7D0;
+    --hl-blue:#BAE6FD;
+    --hl-pink:#FBCFE8;
     --timer-warn:#92400E;
     --paper:#F7F6F2;
     /* Semantic surface / text / border tokens. The dark theme redefines only
@@ -46,8 +46,8 @@
     --font-mono:'IBM Plex Mono', ui-monospace, monospace;
   }
   /* Dark theme: only the semantic tokens change. A warm near-black keeps the
-     paper feel; highlight marks force dark ink so text stays readable on the
-     bright highlighter colours. */
+     paper feel; highlight marks use calm translucent tints with crisp light ink
+     so highlighted text stays effortlessly legible. */
   body.theme-dark{
     --accent:#F0703F;
     --ielts-red:#F0703F;
@@ -57,6 +57,10 @@
     --muted:#A8A49B;
     --bg-panel:#2C2B26;
     --focus-blue:#CFE6FF;
+    --hl-yellow:rgba(250, 204, 21, 0.28);
+    --hl-green:rgba(74, 222, 128, 0.24);
+    --hl-blue:rgba(56, 189, 248, 0.26);
+    --hl-pink:rgba(244, 114, 182, 0.26);
     --paper:#1B1A16;
     --surface:#242320;
     --surface-2:#2C2B26;
@@ -74,7 +78,7 @@
     --ok:#6DD48A;
     --timer-warn:#F6B26B;
   }
-  body.theme-dark mark.hl{color:#1B1A16;}
+  body.theme-dark mark.hl{color:#F8FAFC;}
   body.theme-dark{color-scheme:dark;}
   *{box-sizing:border-box;}
   html,body{
@@ -84,6 +88,7 @@
     background:var(--paper);
     color-scheme:light;
   }
+  ::selection{background:rgba(234, 179, 8, 0.28);color:inherit;}
   /* Text fields must carry their own colours so typed answers stay legible in
      the dark theme (a bare input would default to black-on-dark). */
   input, textarea, select{color:var(--text);}
@@ -436,33 +441,61 @@
     border:1px solid var(--border);
     box-shadow:0 2px 8px rgba(0,0,0,0.2);
     display:flex;
+    align-items:stretch;
     z-index:50;
-    border-radius:2px;
+    border-radius:8px;
   }
   .selection-menu button{
-    border:none;background:none;padding:8px 12px;font-size:11px;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;gap:2px;
+    border:none;background:none;color:var(--text);font-family:var(--font-body);
+    padding:7px 11px;font-size:11px;font-weight:500;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    transition:background-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
   }
-  .selection-menu button:hover{background:var(--surface-3);}
-  .selection-menu button + button{border-left:1px solid var(--border);}
+  .selection-menu > button{border-left:1px solid var(--border);}
+  .selection-menu > button:hover{background:var(--surface-hover);color:var(--text-strong);}
   /* IELTS on-computer offers four highlighter colours plus a clear option. */
-  mark.hl{background:var(--hl-yellow);border-radius:2px;}
+  mark.hl{
+    background:var(--hl-yellow);
+    color:inherit;
+    padding:1px 2px;
+    border-radius:3px;
+    box-decoration-break:clone;
+    -webkit-box-decoration-break:clone;
+    box-shadow:inset 0 -1.5px 0 rgba(0,0,0,0.12);
+  }
   mark.hl[data-c="yellow"]{background:var(--hl-yellow);}
   mark.hl[data-c="green"]{background:var(--hl-green);}
   mark.hl[data-c="blue"]{background:var(--hl-blue);}
   mark.hl[data-c="pink"]{background:var(--hl-pink);}
+  body.theme-dark mark.hl,
+  body.theme-dark mark.hl[data-c="yellow"]{box-shadow:inset 0 -1.5px 0 rgba(250, 204, 21, 0.65);}
+  body.theme-dark mark.hl[data-c="green"]{box-shadow:inset 0 -1.5px 0 rgba(74, 222, 128, 0.6);}
+  body.theme-dark mark.hl[data-c="blue"]{box-shadow:inset 0 -1.5px 0 rgba(56, 189, 248, 0.6);}
+  body.theme-dark mark.hl[data-c="pink"]{box-shadow:inset 0 -1.5px 0 rgba(244, 114, 182, 0.6);}
+  .selection-menu .swatches{display:flex;align-items:center;gap:6px;padding:7px 10px;}
   .selection-menu .swatch{
-    width:22px;height:22px;padding:0;border-radius:50%;
-    border:1px solid rgba(0,0,0,0.22);
-    margin:0 2px;cursor:pointer;
+    width:20px;height:20px;padding:0;border-radius:50%;
+    border:1.5px solid rgba(0,0,0,0.18);
+    flex-shrink:0;cursor:pointer;
   }
   .selection-menu .swatch[data-c="yellow"]{background:var(--hl-yellow);}
   .selection-menu .swatch[data-c="green"]{background:var(--hl-green);}
   .selection-menu .swatch[data-c="blue"]{background:var(--hl-blue);}
   .selection-menu .swatch[data-c="pink"]{background:var(--hl-pink);}
-  .selection-menu .swatch:hover{transform:scale(1.14);}
-  .selection-menu .swatch + .swatch{border-left:1px solid rgba(0,0,0,0.22);}
-  .selection-menu .swatches{display:flex;align-items:center;padding:0 6px;}
+  body.theme-dark .selection-menu .swatch{border-color:rgba(255,255,255,0.28);}
+  body.theme-dark .selection-menu .swatch[data-c="yellow"]{background:#FACC15;}
+  body.theme-dark .selection-menu .swatch[data-c="green"]{background:#4ADE80;}
+  body.theme-dark .selection-menu .swatch[data-c="blue"]{background:#38BDF8;}
+  body.theme-dark .selection-menu .swatch[data-c="pink"]{background:#F472B6;}
+  .selection-menu .swatch:hover{
+    transform:scale(1.14);
+    box-shadow:0 0 0 2px var(--surface), 0 0 0 3.5px var(--text-strong);
+  }
+  .selection-menu .swatch.active,
+  .selection-menu .swatch:focus-visible{
+    outline:none;
+    box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  }
 
   /* Notes side panel */
   .notes-panel{
@@ -2287,19 +2320,33 @@ editor or linter can actually parse it and surface real mistakes.
     if (!(to > from)) return;
     const selectedText = flat.slice(from, to);
 
+    const existingHl = state.highlights.find(
+      (h) => h.partIndex === currentPartIndex && h.start <= from && h.end >= to
+    );
+    const activeColour = existingHl ? (existingHl.colour || "yellow") : null;
+
     const rect = range.getBoundingClientRect();
     const menu = document.createElement("div");
     menu.className = "selection-menu";
-    menu.style.left = (rect.left + window.scrollX) + "px";
-    menu.style.top = (rect.bottom + window.scrollY + 4) + "px";
     menu.innerHTML =
       `<span class="swatches">` +
-      HL_COLOURS.map((c) => `<button class="swatch" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+      HL_COLOURS.map((c) => `<button class="swatch${activeColour === c ? " active" : ""}" data-c="${c}" title="Highlight ${c}" aria-label="Highlight ${c}"></button>`).join("") +
       `</span>` +
       `<button data-action="unhighlight"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Clear</span></button>` +
       `<button data-action="note"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5M4 20l1.2-4.2L15.5 5.5a1.5 1.5 0 0 1 2 0l1 1a1.5 1.5 0 0 1 0 2L8.2 18.8 4 20z"/></svg><span>Note</span></button>`;
     document.body.appendChild(menu);
     activeSelectionMenu = menu;
+
+    const menuWidth = menu.offsetWidth;
+    const menuHeight = menu.offsetHeight;
+    const clampedLeft = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+    let clampedTop = rect.bottom + 6;
+    if (clampedTop + menuHeight > window.innerHeight - 8) {
+      clampedTop = rect.top - menuHeight - 6;
+    }
+    clampedTop = Math.max(8, Math.min(clampedTop, window.innerHeight - menuHeight - 8));
+    menu.style.left = (clampedLeft + window.scrollX) + "px";
+    menu.style.top = (clampedTop + window.scrollY) + "px";
 
     // Dropping every overlapping highlight before adding the new one keeps
     // colours from stacking: re-highlighting a span simply recolours it.

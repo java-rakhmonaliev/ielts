@@ -1,11 +1,14 @@
 from django import forms
 from django.conf import settings
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db.models import Count
 from django.utils import timezone
-from django.contrib.auth.models import Group
-from django.http import HttpResponse
-from django.urls import reverse
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import Group, User
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
@@ -56,11 +59,15 @@ class MockExamAdmin(admin.ModelAdmin):
         "<b>For self-serve platform students:</b> tick <b>Published</b> and they can take it from their "
         "dashboard (first mock free, rest Pro). Students never see a score until you Publish results."
     )
-    list_display = ("title", "exam_type", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active", "created_at")
-    list_filter = ("exam_type", "published", "is_active")
+    list_display = ("title", "exam_type", "format_label", "listening_test", "reading_test", "writing_prompt", "published", "is_active")
     list_editable = ("published",)
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("exam_type", "exam_type__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     @admin.display(description="Format")
     def format_label(self, obj):
@@ -70,14 +77,169 @@ class MockExamAdmin(admin.ModelAdmin):
 @admin.register(Sitting)
 class SittingAdmin(admin.ModelAdmin):
     help_intro = (
-        "<b>Sittings</b> are one supervised administration of a mock to a class. Create one per "
-        "class: pick the mock, name it (e.g. 'March morning class'), and set the <b>code</b> the "
-        "students type on the /exam page. Each sitting is its own results/ranking bucket, so you can "
-        "run the same mock for many classes without their results mixing."
+        "<b>Class Sittings</b> are supervised classroom mocks. Create a sitting, give students the <b>code</b> "
+        "to type on /exam, watch them check in inside the <b>Control Room</b>, and press <b>Start Mock</b> when "
+        "everyone is ready."
     )
-    list_display = ("name", "mock_exam", "code", "is_active", "created_at")
+    list_display = ("name", "mock_exam", "code", "lobby_status", "start_control")
     search_fields = ("name", "code", "mock_exam__title")
     autocomplete_fields = ("mock_exam",)
+    readonly_fields = ("started_at",)
+    fields = ("mock_exam", "name", "code", "wait_for_teacher", "started_at", "is_active")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("mock_exam").annotate(
+            checked_in_count=Count("sessions")
+        )
+
+    def get_urls(self):
+        custom = [
+            path(
+                "<int:sitting_id>/control/",
+                self.admin_site.admin_view(self.control_view),
+                name="exams_sitting_control",
+            ),
+            path(
+                "<int:sitting_id>/status/",
+                self.admin_site.admin_view(self.status_json_view),
+                name="exams_sitting_status",
+            ),
+            path(
+                "<int:sitting_id>/start-now/",
+                self.admin_site.admin_view(self.start_now_view),
+                name="exams_sitting_start_now",
+            ),
+            path(
+                "<int:sitting_id>/reset-lobby/",
+                self.admin_site.admin_view(self.reset_lobby_view),
+                name="exams_sitting_reset_lobby",
+            ),
+        ]
+        return custom + super().get_urls()
+
+    @admin.display(description="Lobby status")
+    def lobby_status(self, obj):
+        count = getattr(obj, "checked_in_count", None)
+        if count is None:
+            count = obj.sessions.count()
+        if not obj.is_active:
+            return format_html(
+                '<span class="wk-pill"><span class="wk-pill-dot"></span>{}</span>',
+                "Inactive",
+            )
+        if obj.is_waiting:
+            label = f"Waiting · {count} ready"
+            return format_html(
+                '<span class="wk-pill wk-pill--warn"><span class="wk-pill-dot"></span>{}</span>',
+                label,
+            )
+        label = f"Live · {count} joined"
+        return format_html(
+            '<span class="wk-pill wk-pill--success"><span class="wk-pill-dot"></span>{}</span>',
+            label,
+        )
+
+    @admin.display(description="Control")
+    def start_control(self, obj):
+        ctrl_url = reverse("admin:exams_sitting_control", args=[obj.pk])
+        if obj.is_waiting:
+            return format_html(
+                '<a class="wk-mini-btn wk-mini-btn--start" href="{}">▶ Start Mock</a>',
+                ctrl_url,
+            )
+        return format_html(
+            '<a class="wk-mini-btn" href="{}">Control Room →</a>',
+            ctrl_url,
+        )
+
+    def _roster_payload(self, sitting):
+        sessions = (
+            sitting.sessions
+            .select_related("student", "listening_result", "reading_result", "writing_result")
+            .order_by("started_at")
+        )
+        rows = []
+        for s in sessions:
+            if s.status == ExamSession.Status.COMPLETED:
+                stage = "Completed"
+                tone = "success"
+            elif hasattr(s, "reading_result"):
+                stage = "Writing"
+                tone = "info"
+            elif hasattr(s, "listening_result"):
+                stage = "Reading"
+                tone = "info"
+            elif sitting.is_waiting:
+                stage = "Waiting in lobby"
+                tone = "warn"
+            else:
+                stage = "Listening"
+                tone = "info"
+            rows.append({
+                "id": s.pk,
+                "name": s.student.full_name,
+                "joined_at": timezone.localtime(s.started_at).strftime("%H:%M:%S"),
+                "stage": stage,
+                "tone": tone,
+                "url": reverse("admin:exams_examsession_change", args=[s.pk]),
+            })
+        return rows
+
+    def control_view(self, request, sitting_id):
+        sitting = get_object_or_404(Sitting.objects.select_related("mock_exam"), pk=sitting_id)
+        roster = self._roster_payload(sitting)
+        exam_entry_url = request.build_absolute_uri(reverse("exams:home"))
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"{sitting.name} — Live Control",
+            "sitting": sitting,
+            "roster": roster,
+            "exam_entry_url": exam_entry_url,
+            "status_url": reverse("admin:exams_sitting_status", args=[sitting.pk]),
+            "start_url": reverse("admin:exams_sitting_start_now", args=[sitting.pk]),
+            "reset_url": reverse("admin:exams_sitting_reset_lobby", args=[sitting.pk]),
+            "results_url": reverse("admin:exams_examsession_changelist") + f"?sitting__id__exact={sitting.pk}",
+            "opts": self.model._meta,
+        }
+        return TemplateResponse(request, "admin/exams/sitting/control.html", context)
+
+    def status_json_view(self, request, sitting_id):
+        sitting = get_object_or_404(Sitting, pk=sitting_id)
+        roster = self._roster_payload(sitting)
+        return JsonResponse({
+            "is_waiting": sitting.is_waiting,
+            "started_at": timezone.localtime(sitting.started_at).strftime("%H:%M") if sitting.started_at else None,
+            "count": len(roster),
+            "roster": roster,
+        })
+
+    def start_now_view(self, request, sitting_id):
+        sitting = get_object_or_404(Sitting, pk=sitting_id)
+        if request.method == "POST":
+            if sitting.started_at is None:
+                sitting.started_at = timezone.now()
+                sitting.save(update_fields=["started_at"])
+            n = sitting.sessions.count()
+            self.message_user(
+                request,
+                f"Mock started for '{sitting.name}' — {n} checked-in student(s) launched into Listening.",
+                level=messages.SUCCESS,
+            )
+        next_url = request.POST.get("next") or reverse("admin:exams_sitting_control", args=[sitting.pk])
+        return redirect(next_url)
+
+    def reset_lobby_view(self, request, sitting_id):
+        sitting = get_object_or_404(Sitting, pk=sitting_id)
+        if request.method == "POST":
+            sitting.started_at = None
+            sitting.wait_for_teacher = True
+            sitting.save(update_fields=["started_at", "wait_for_teacher"])
+            self.message_user(
+                request,
+                f"'{sitting.name}' reset to waiting room — new arrivals will wait until you press Start Mock.",
+                level=messages.INFO,
+            )
+        return redirect(reverse("admin:exams_sitting_control", args=[sitting.pk]))
 
 
 @admin.register(WritingPrompt)
@@ -88,9 +250,13 @@ class WritingPromptAdmin(admin.ModelAdmin):
         "task needs one) and the Task 2 essay question. Tick <b>Published</b> to offer it in the "
         "student Writing practice catalogue, or attach it to a <b>Mock exam</b>."
     )
-    list_display = ("title", "exam_type", "published", "created_at")
-    list_filter = ("exam_type", "published")
+    list_display = ("title", "exam_type", "published")
     list_editable = ("published",)
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("exam_type", "exam_type__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
 
 
 class PracticeDrillForm(forms.ModelForm):
@@ -140,8 +306,12 @@ class PracticeDrillAdmin(admin.ModelAdmin):
         "link</b> at the top and share it — that's the page they open to sit the drill."
     )
     list_display = ("title", "exam_type", "skill", "is_active", "copy_link", "created_at")
-    list_filter = ("exam_type", "skill", "is_active")
     prepopulated_fields = {"slug": ("title",)}
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("exam_type", "exam_type__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
     readonly_fields = ("student_link",)
     fields = (
         "student_link",
@@ -272,6 +442,9 @@ class ExamSessionAdmin(admin.ModelAdmin):
     list_editable = ("speaking_band",)
     ordering = ("mock_exam", "student__full_name")
     change_list_template = "admin/exams/examsession/change_list.html"
+
+    def has_add_permission(self, request):
+        return False
 
     def lookup_allowed(self, lookup, value, *args, **kwargs):
         if lookup in ("sitting__id__exact", "sitting__isnull", "mock_exam__id__exact", "mock_exam__exam_type__exact", "mock_exam__exam_type"):
@@ -745,10 +918,19 @@ class StudentAdmin(admin.ModelAdmin):
     @admin.display(description="Account")
     def account_status(self, obj):
         if not obj.user_id:
-            return format_html('<span style="opacity:.55">no account</span>')
+            return format_html(
+                '<span class="wk-pill"><span class="wk-pill-dot"></span>{}</span>',
+                "No account",
+            )
         if obj.user.is_active:
-            return format_html('<b style="color:#1D6A3A">Approved</b>')
-        return format_html('<b style="color:#B45309">Pending</b>')
+            return format_html(
+                '<span class="wk-pill wk-pill--success"><span class="wk-pill-dot"></span>{}</span>',
+                "Approved",
+            )
+        return format_html(
+            '<span class="wk-pill wk-pill--warn"><span class="wk-pill-dot"></span>{}</span>',
+            "Pending",
+        )
 
     @admin.action(description="Approve selected accounts (let them log in)")
     def approve_accounts(self, request, queryset):
@@ -812,51 +994,26 @@ class SpeakingBookingAdmin(admin.ModelAdmin):
                 tg.notify_async([(tg_id, f"🎤 Your Speaking result is ready — Band {obj.band}.{link}")])
 
 
-class OfflineSpeakingSlotInline(admin.TabularInline):
-    model = OfflineSpeakingSlot
-    extra = 2
-
-
-@admin.register(OfflineExam)
-class OfflineExamAdmin(admin.ModelAdmin):
-    help_intro = (
-        "<b>CD Offline sittings</b> — the in-centre exams students book from the CD Offline page. "
-        "Set the venue, date, main test time, price and seats; add the <b>Speaking slots</b> below. "
-        "See who booked on <b>Offline bookings</b>."
-    )
-    list_display = ("venue", "date", "start_time", "price", "seats_left", "capacity", "is_active")
-    list_editable = ("is_active",)
-    list_filter = ("is_active", "date")
-    search_fields = ("venue",)
-    inlines = (OfflineSpeakingSlotInline,)
-
-    @admin.display(description="Seats left")
-    def seats_left(self, obj):
-        return obj.seats_left
-
-
-@admin.register(OfflineBooking)
-class OfflineBookingAdmin(admin.ModelAdmin):
-    help_intro = "<b>Offline bookings</b> — who reserved which CD Offline sitting (and their Speaking time)."
-    list_display = ("student", "exam", "speaking_slot", "created_at")
-    autocomplete_fields = ("student",)
-    raw_id_fields = ("exam", "speaking_slot")
-    list_filter = ("exam__date",)
-
-
 @admin.register(PaymentRequest)
 class PaymentRequestAdmin(admin.ModelAdmin):
     help_intro = (
-        "<b>Payments</b> — manual, bot-confirmed Pro upgrades. Students pay card-to-card and send a "
-        "receipt to the bot; approve it here (or with the buttons in the Telegram chat). Approving a "
-        "Pro payment grants the student Pro and notifies them."
+        "<b>Payments</b> — manual, bot-confirmed upgrades and bookings. Students pay card-to-card and send a "
+        "receipt to the bot; approve it here (or with the buttons in the Telegram chat)."
     )
     list_display = ("student", "purpose", "amount", "status", "created_at", "decided_at")
-    list_filter = ("status", "purpose")
+    list_filter = ()
     search_fields = ("student__full_name", "student__contact")
     autocomplete_fields = ("student",)
     raw_id_fields = ("mock_exam", "offline_booking", "speaking_booking")
     actions = ("approve_payments", "reject_payments")
+
+    def has_add_permission(self, request):
+        return False
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("status", "status__exact", "purpose", "purpose__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     @admin.action(description="Approve — grant & notify")
     def approve_payments(self, request, queryset):
@@ -969,9 +1126,16 @@ class PracticeAttemptAdmin(AutoRecordAdmin):
 class SkillAttemptAdmin(admin.ModelAdmin):
     help_intro = "Auto-saved record of a student's <b>catalog skill practice attempt</b>."
     list_display = ("student", "exam_type", "skill", "score_display", "completed", "created_at")
-    list_filter = ("exam_type", "skill", "completed")
     search_fields = ("student__full_name",)
     readonly_fields = ("created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def lookup_allowed(self, lookup, value, *args, **kwargs):
+        if lookup in ("exam_type", "exam_type__exact"):
+            return True
+        return super().lookup_allowed(lookup, value, *args, **kwargs)
 
     @admin.display(description="Result")
     def score_display(self, obj):
@@ -987,4 +1151,105 @@ class SkillAttemptAdmin(admin.ModelAdmin):
         return f"Band {band}{raw}"
 
 
+class CleanUserAdmin(BaseUserAdmin):
+    """Keep Django's User admin consistent with the rest of the studio (no clunky filter rail)."""
+    list_filter = ()
+
+
 admin.site.unregister(Group)
+admin.site.unregister(User)
+admin.site.register(User, CleanUserAdmin)
+
+
+# ---------------------------------------------------------------------------
+# Curated Sidebar Navigation (ordered exam papers + classroom ops + staff).
+# Hides secondary/unused models from the sidebar while keeping direct admin
+# URLs intact for deep links and backwards compatibility.
+# ---------------------------------------------------------------------------
+_SIDEBAR_HIDDEN_MODELS = {
+    ("exams", "offlineexam"),
+    ("exams", "offlinebooking"),
+    ("exams", "paymentrequest"),
+    ("exams", "speakingbooking"),
+    ("exams", "speakingslot"),
+    ("exams", "student"),
+}
+
+_SIDEBAR_SECTIONS = (
+    (
+        "tests",
+        "Tests",
+        [
+            ("listening", "listeningtest"),
+            ("reading", "readingtest"),
+            ("exams", "writingprompt"),
+            ("exams", "mockexam"),
+            ("exams", "practicedrill"),
+        ],
+    ),
+    (
+        "classroom",
+        "Classroom & Results",
+        [
+            ("exams", "sitting"),
+            ("exams", "examsession"),
+            ("exams", "skillattempt"),
+            ("exams", "voucher"),
+        ],
+    ),
+    (
+        "staff",
+        "Staff",
+        [
+            ("auth", "user"),
+        ],
+    ),
+)
+
+_orig_get_app_list = admin.site.get_app_list
+
+
+def _studio_get_app_list(request, app_label=None):
+    raw_apps = _orig_get_app_list(request, app_label=app_label)
+    if app_label is not None:
+        return raw_apps
+
+    by_key = {}
+    for app in raw_apps:
+        al = app["app_label"]
+        for m in app.get("models", []):
+            key = (al, (m.get("object_name") or "").lower())
+            if key not in _SIDEBAR_HIDDEN_MODELS:
+                by_key[key] = m
+
+    curated = []
+    used = set()
+    for sec_label, sec_name, keys in _SIDEBAR_SECTIONS:
+        models = []
+        for key in keys:
+            if key in by_key:
+                models.append(by_key[key])
+                used.add(key)
+        if models:
+            curated.append({
+                "name": sec_name,
+                "app_label": sec_label,
+                "app_url": models[0].get("admin_url", ""),
+                "has_module_perms": True,
+                "models": models,
+            })
+
+    # Include any newly added model not explicitly hidden or placed above.
+    leftover = [m for k, m in by_key.items() if k not in used]
+    if leftover:
+        curated.append({
+            "name": "Other",
+            "app_label": "other",
+            "app_url": leftover[0].get("admin_url", ""),
+            "has_module_perms": True,
+            "models": leftover,
+        })
+    return curated
+
+
+admin.site.get_app_list = _studio_get_app_list

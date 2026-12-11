@@ -5,12 +5,6 @@
 
   /* ---------------------------------------------------------------------
      One-click actions.
-
-     templates/admin/actions.html keeps Django's own <select name="action">
-     and "Run" button in the DOM (visually hidden) because admin/js/actions.js
-     depends on both. The visible buttons just set that select and click Run,
-     so every behaviour Django attaches to it — the unsaved-list_editable
-     warning in particular — still fires.
      --------------------------------------------------------------------- */
   function initActions() {
     var bar = document.querySelector("[data-wk-actions]");
@@ -29,8 +23,6 @@
       });
     });
 
-    // An action without a selected row only produces "Items must be selected",
-    // so say so up front rather than letting the click fail.
     function sync() {
       var count = form.querySelectorAll(".action-select:checked").length;
       bar.classList.toggle("is-armed", count > 0);
@@ -40,8 +32,6 @@
       });
     }
 
-    // Django's own handlers run on the same change event (and the select-all
-    // toggle updates checkboxes inside one), so recount after they finish.
     form.addEventListener("change", function () { setTimeout(sync, 0); });
     form.addEventListener("click", function (event) {
       if (event.target.id === "action-toggle") setTimeout(sync, 0);
@@ -51,36 +41,16 @@
   }
 
   /* ---------------------------------------------------------------------
-     Reveal cards on first paint. Skipped entirely when the visitor prefers
-     reduced motion, and never applied to a page fragment that is already
-     scrolled into view.
-     --------------------------------------------------------------------- */
-  function initReveal() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var targets = document.querySelectorAll(".wk-card, .wk-help, .wk-dash-intro, .wk-workflow");
-    Array.prototype.forEach.call(targets, function (el, i) {
-      el.style.animationDelay = Math.min(i * 45, 180) + "ms";
-      el.classList.add("wk-reveal");
-    });
-  }
-
-  /* ---------------------------------------------------------------------
-     Sidebar toggle. Django ships a full-height sliver control that reads as a
-     distracting bar; we hide it (CSS) and drive the sidebar from a single icon
-     button in the header instead — one button up top, the way a Mac app does
-     it. Clicking our button just clicks Django's native toggle so its
-     localStorage persistence keeps working; we mirror the open/closed state
-     onto <body> so the button icon and the "no sidebar here" case can style.
+     Sidebar toggle (header button drives Django's native toggle).
      --------------------------------------------------------------------- */
   function initSidebarToggle() {
     var button = document.getElementById("wk-sidebar-toggle");
     var native = document.getElementById("toggle-nav-sidebar");
     var sidebar = document.getElementById("nav-sidebar");
-    if (!sidebar) return;                 // pages without a sidebar (e.g. login)
+    if (!sidebar) return;
     document.body.classList.add("wk-has-sidebar");
 
     function reflect() {
-      // Django sets aria-expanded on the sidebar as it toggles.
       var open = sidebar.getAttribute("aria-expanded") !== "false";
       document.body.classList.toggle("wk-nav-collapsed", !open);
     }
@@ -88,10 +58,136 @@
     if (button && native) {
       button.addEventListener("click", function () {
         native.click();
-        // aria-expanded flips synchronously inside Django's handler.
         setTimeout(reflect, 0);
       });
     }
+  }
+
+  /* ---------------------------------------------------------------------
+     Command palette (Cmd+K / Ctrl+K): instant keyboard jump to any admin
+     list or creation form without hunting through nested menus.
+     --------------------------------------------------------------------- */
+  function initCommandPalette() {
+    var modal = document.getElementById("wk-cmdk");
+    var trigger = document.getElementById("wk-cmdk-trigger");
+    var input = document.getElementById("wk-cmdk-input");
+    var list = document.getElementById("wk-cmdk-list");
+    var routesEl = document.getElementById("wk-cmdk-routes");
+    if (!modal || !input || !list || !routesEl) return;
+
+    var routes = [];
+    try {
+      routes = JSON.parse(routesEl.textContent || "[]");
+    } catch (e) {
+      return;
+    }
+
+    var filtered = routes.slice();
+    var activeIndex = 0;
+
+    function render() {
+      list.innerHTML = "";
+      if (!filtered.length) {
+        var empty = document.createElement("li");
+        empty.className = "wk-cmdk-empty";
+        empty.textContent = "No matching pages.";
+        list.appendChild(empty);
+        return;
+      }
+      var lastGroup = null;
+      filtered.forEach(function (item, idx) {
+        if (item.group !== lastGroup) {
+          lastGroup = item.group;
+          var grp = document.createElement("li");
+          grp.className = "wk-cmdk-group";
+          grp.textContent = item.group;
+          list.appendChild(grp);
+        }
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = item.url;
+        a.className = "wk-cmdk-item" + (idx === activeIndex ? " is-active" : "");
+        a.setAttribute("role", "option");
+        a.dataset.index = String(idx);
+        a.textContent = item.label;
+        a.addEventListener("mouseenter", function () {
+          setActive(idx);
+        });
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    }
+
+    function setActive(idx) {
+      if (!filtered.length) return;
+      activeIndex = (idx + filtered.length) % filtered.length;
+      var items = list.querySelectorAll(".wk-cmdk-item");
+      Array.prototype.forEach.call(items, function (el) {
+        var on = parseInt(el.dataset.index, 10) === activeIndex;
+        el.classList.toggle("is-active", on);
+        if (on && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    function filter(query) {
+      var q = (query || "").trim().toLowerCase();
+      if (!q) {
+        filtered = routes.slice();
+      } else {
+        var terms = q.split(/\s+/);
+        filtered = routes.filter(function (item) {
+          var hay = (item.group + " " + item.label + " " + (item.keywords || "")).toLowerCase();
+          return terms.every(function (t) { return hay.indexOf(t) !== -1; });
+        });
+      }
+      activeIndex = 0;
+      render();
+    }
+
+    function open() {
+      modal.hidden = false;
+      input.value = "";
+      filter("");
+      setTimeout(function () { input.focus(); }, 0);
+    }
+
+    function close() {
+      modal.hidden = true;
+    }
+
+    if (trigger) trigger.addEventListener("click", open);
+    Array.prototype.forEach.call(modal.querySelectorAll("[data-cmdk-close]"), function (el) {
+      el.addEventListener("click", close);
+    });
+
+    input.addEventListener("input", function () { filter(input.value); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActive(activeIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActive(activeIndex - 1);
+      } else if (e.key === "Enter") {
+        if (filtered[activeIndex]) {
+          e.preventDefault();
+          window.location.href = filtered[activeIndex].url;
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (modal.hidden) open();
+        else close();
+      } else if (e.key === "Escape" && !modal.hidden) {
+        close();
+      }
+    });
   }
 
   function ready(fn) {
@@ -101,7 +197,7 @@
 
   ready(function () {
     initActions();
-    initReveal();
     initSidebarToggle();
+    initCommandPalette();
   });
 })();

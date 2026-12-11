@@ -14,6 +14,7 @@ from exams.models import (
     ListeningResult,
     MockExam,
     ReadingResult,
+    Sitting,
     Student,
     WritingPrompt,
     WritingResult,
@@ -284,3 +285,181 @@ class IELTSVsCEFRSeparationTests(TestCase):
         self.assertIn('preload="metadata"', html)
         self.assertIn("Audio load timed out", html)
         self.assertIn("No audio file is attached", html)
+
+
+class AdminCleanlinessTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(
+            username="studio_admin", email="admin@example.com", password="pw-secret-123"
+        )
+        self.client.force_login(self.admin_user)
+
+    def test_studio_hub_renders_cleanly_without_empty_raw_tables(self):
+        resp = self.client.get(reverse("admin:index"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertNotIn("Show Standard Database Tables", body)
+        self.assertIn("Content Library", body)
+        self.assertIn("wk-matrix", body)
+        self.assertIn("wk-cmdk", body)
+        self.assertIn("?exam_type=cefr", body)
+
+    def test_exam_type_changelists_hide_clunky_filter_sidebar_and_support_track_tabs(self):
+        urls = [
+            reverse("admin:listening_listeningtest_changelist"),
+            reverse("admin:reading_readingtest_changelist"),
+            reverse("admin:exams_mockexam_changelist"),
+            reverse("admin:exams_writingprompt_changelist"),
+            reverse("admin:exams_practicedrill_changelist"),
+            reverse("admin:exams_skillattempt_changelist"),
+        ]
+        for base_url in urls:
+            for query in ("", "?exam_type__exact=ielts", "?exam_type__exact=cefr"):
+                resp = self.client.get(base_url + query)
+                self.assertEqual(resp.status_code, 200, f"Failed for {base_url}{query}")
+                body = resp.content.decode()
+                self.assertNotIn('id="changelist-filter"', body)
+                self.assertIn("wk-track-tabs", body)
+
+    def test_student_changelist_renders_without_django6_format_html_crash(self):
+        Student.objects.create(full_name="Regular Candidate", contact="+998901112233")
+        Student.objects.create(full_name="Pro Candidate", contact="+998901112234", is_pro=True)
+        Student.objects.create(full_name="Full Access Candidate", contact="+998901112235", full_access=True)
+        resp = self.client.get(reverse("admin:exams_student_changelist"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Regular Candidate", body)
+        self.assertIn("Pro Candidate", body)
+        self.assertIn("Full Access Candidate", body)
+        self.assertNotIn('id="changelist-filter"', body)
+
+    def test_no_changelist_shows_legacy_right_filter_sidebar(self):
+        urls = [
+            reverse("admin:exams_sitting_changelist"),
+            reverse("admin:exams_examsession_changelist"),
+            reverse("admin:auth_user_changelist"),
+        ]
+        for url in urls:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"Failed for {url}")
+            self.assertNotIn('id="changelist-filter"', resp.content.decode(), f"Filter sidebar leaked on {url}")
+
+    def test_sidebar_hides_removed_models_and_orders_listening_then_reading(self):
+        resp = self.client.get(reverse("admin:listening_listeningtest_changelist"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        start = body.index('id="nav-sidebar"')
+        nav = body[start:body.index("</nav>", start)]
+        self.assertIn("Listening tests", nav)
+        self.assertIn("Reading tests", nav)
+        self.assertLess(nav.index("Listening tests"), nav.index("Reading tests"))
+        for removed in ("Offline exams", "Offline bookings", "Payment requests", "Speaking bookings", "Speaking slots", "Students"):
+            self.assertNotIn(removed, nav)
+
+    def test_admin_home_renders_single_exam_studio_heading(self):
+        resp = self.client.get(reverse("admin:index"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertEqual(body.count(">Exam Studio<"), 1)
+
+    def test_payment_request_uses_consistent_status_tabs(self):
+        base = reverse("admin:exams_paymentrequest_changelist")
+        for query in ("", "?status__exact=review", "?status__exact=approved"):
+            resp = self.client.get(base + query)
+            self.assertEqual(resp.status_code, 200, f"Failed for {base}{query}")
+            body = resp.content.decode()
+            self.assertIn("wk-track-tabs", body)
+            self.assertNotIn('id="changelist-filter"', body)
+
+    def test_auto_recorded_models_hide_manual_add_button(self):
+        urls = [
+            reverse("admin:exams_examsession_changelist"),
+            reverse("admin:exams_skillattempt_changelist"),
+            reverse("admin:exams_paymentrequest_changelist"),
+        ]
+        for url in urls:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"Failed for {url}")
+            self.assertNotIn(f'href="{url}add/"', resp.content.decode(), f"Unexpected Add link on {url}")
+
+
+class SittingLobbyTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(
+            username="goat_teacher", email="teacher@example.com", password="pw-secret-123"
+        )
+        l_test = ListeningTest.objects.create(
+            title="Lobby L",
+            password="",
+            extracted_data={
+                "parts": [{"part_number": 1, "blocks": [{"type": "mcq", "questions": [{"num": 1, "stem": "Q1", "options": ["a", "b"]}]}]}],
+                "answer_key": {"1": "a"},
+            },
+        )
+        r_test = ReadingTest.objects.create(
+            title="Lobby R",
+            password="",
+            extracted_data={
+                "passages": [{"passage_number": 1, "title": "P1", "paragraphs": ["Hello"], "blocks": []}],
+                "answer_key": {},
+            },
+        )
+        self.mock = MockExam.objects.create(
+            title="Saturday Mock",
+            listening_test=l_test,
+            reading_test=r_test,
+        )
+        self.sitting = Sitting.objects.create(
+            mock_exam=self.mock,
+            name="Group A",
+            code="GOAT2026",
+            wait_for_teacher=True,
+        )
+
+    def test_student_waits_for_goat_teacher_until_admin_starts_mock(self):
+        student_client = self.client_class()
+        admin_client = self.client_class()
+        admin_client.force_login(self.admin_user)
+
+        # 1. Student enters code and name -> lands in waiting room
+        r = student_client.post(reverse("exams:home"), {"exam_code": "GOAT2026"})
+        self.assertRedirects(r, reverse("exams:start"))
+        r = student_client.post(reverse("exams:start"), {"full_name": "Dilshod Karimov", "consent": "on"})
+        session = ExamSession.objects.get()
+        self.assertRedirects(r, reverse("exams:waiting", args=[session.id]))
+
+        wait_page = student_client.get(reverse("exams:waiting", args=[session.id]))
+        self.assertEqual(wait_page.status_code, 200)
+        self.assertContains(wait_page, "Wait for GOAT Teacher to start the mock")
+        self.assertContains(wait_page, "Dilshod Karimov")
+
+        # 2. Direct jump to Listening is blocked while teacher hasn't started
+        jump = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertRedirects(jump, reverse("exams:waiting", args=[session.id]), fetch_redirect_response=False)
+
+        # 3. Student polling reports started=False
+        status = student_client.get(reverse("exams:waiting_status", args=[session.id])).json()
+        self.assertFalse(status["started"])
+        self.assertEqual(status["joined_count"], 1)
+
+        # 4. Teacher sees student in Control Room and on Admin Home, then clicks Start Mock
+        ctrl = admin_client.get(reverse("admin:exams_sitting_control", args=[self.sitting.pk]))
+        self.assertEqual(ctrl.status_code, 200)
+        self.assertContains(ctrl, "Start Mock Now")
+        self.assertContains(ctrl, "Dilshod Karimov")
+
+        roster_json = admin_client.get(reverse("admin:exams_sitting_status", args=[self.sitting.pk])).json()
+        self.assertTrue(roster_json["is_waiting"])
+        self.assertEqual(roster_json["count"], 1)
+        self.assertEqual(roster_json["roster"][0]["name"], "Dilshod Karimov")
+
+        start_resp = admin_client.post(reverse("admin:exams_sitting_start_now", args=[self.sitting.pk]))
+        self.assertRedirects(start_resp, reverse("admin:exams_sitting_control", args=[self.sitting.pk]))
+
+        # 5. Student polling now returns started=True and Listening opens cleanly
+        status_after = student_client.get(reverse("exams:waiting_status", args=[session.id])).json()
+        self.assertTrue(status_after["started"])
+        self.assertEqual(status_after["next"], reverse("exams:listening", args=[session.id]))
+
+        listen = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertEqual(listen.status_code, 200)

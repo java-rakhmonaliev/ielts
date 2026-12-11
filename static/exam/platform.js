@@ -255,7 +255,46 @@
     });
   }
 
+  /* ── Magnetic sliding pill indicator for top nav dock ─── */
+  function initNavDock() {
+    var dock = document.querySelector("[data-nav-dock]");
+    if (!dock) return;
+    var slider = dock.querySelector(".pf-nav-slider");
+    var links = Array.prototype.slice.call(dock.querySelectorAll(".pf-navlink"));
+    if (!slider || !links.length) return;
+    var active = dock.querySelector(".pf-navlink.active");
+
+    function moveTo(el) {
+      if (!el) {
+        slider.style.opacity = "0";
+        return;
+      }
+      slider.style.width = el.offsetWidth + "px";
+      slider.style.transform = "translateX(" + el.offsetLeft + "px)";
+      slider.style.opacity = "1";
+    }
+
+    if (active) {
+      moveTo(active);
+      // Enable smooth transitions only after first paint so initial placement doesn't slide from 0.
+      requestAnimationFrame(function () { dock.classList.add("is-ready"); });
+    } else {
+      dock.classList.add("is-ready");
+    }
+
+    links.forEach(function (link) {
+      link.addEventListener("mouseenter", function () { moveTo(link); });
+      link.addEventListener("focus", function () { moveTo(link); });
+    });
+    dock.addEventListener("mouseleave", function () { moveTo(active); });
+    dock.addEventListener("focusout", function (e) {
+      if (!dock.contains(e.relatedTarget)) moveTo(active);
+    });
+    window.addEventListener("resize", function () { moveTo(active); });
+  }
+
   function ready() {
+    initNavDock();
     initExplode();
     initProgress();
     initTilt();

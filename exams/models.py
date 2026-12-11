@@ -183,11 +183,23 @@ class Sitting(models.Model):
         max_length=100, unique=True,
         help_text="The exam code this class types on the /exam page to begin.",
     )
+    wait_for_teacher = models.BooleanField(
+        default=True,
+        help_text="Hold students in a waiting room after they enter their name until you press Start Mock.",
+    )
+    started_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Set automatically when the teacher clicks Start Mock. Blank means students wait in the lobby.",
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
+
+    @property
+    def is_waiting(self):
+        return bool(self.wait_for_teacher and self.started_at is None)
 
     def __str__(self):
         return f"{self.name} — {self.mock_exam.title}"
