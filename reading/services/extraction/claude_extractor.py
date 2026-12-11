@@ -76,11 +76,12 @@ class ClaudeExtractor(BaseExtractor):
                 "AI_PROVIDER=gemini to use Gemini instead."
             )
 
-    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "") -> dict:
+    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "", exam_type: str = "ielts") -> dict:
         import anthropic
 
         client = anthropic.Anthropic(api_key=self.api_key, timeout=180.0, max_retries=1)
-        prompt = build_extraction_prompt(settings.READING_TOTAL_QUESTIONS)
+        total_q = 35 if exam_type == "cefr" else settings.READING_TOTAL_QUESTIONS
+        prompt = build_extraction_prompt(total_q, exam_type=exam_type)
         content = (
             _pdf_content_blocks(pdf_bytes)
             + _answer_key_blocks(answer_key_bytes, answer_key_name)

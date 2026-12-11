@@ -104,7 +104,7 @@ class PracticeDrillForm(forms.ModelForm):
 
     include_parts = forms.MultipleChoiceField(
         required=False,
-        choices=[(str(i), f"Part {i}") for i in range(1, 5)],
+        choices=[(str(i), f"Part {i}") for i in range(1, 7)],
         widget=forms.CheckboxSelectMultiple,
         label="Parts to include",
         help_text="Tick the parts to include. Leave all unticked for the whole test.",

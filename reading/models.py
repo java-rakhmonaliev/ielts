@@ -126,6 +126,8 @@ class ReadingTest(models.Model):
         return age > timedelta(minutes=self.STALE_EXTRACTION_MINUTES)
 
     def save(self, *args, **kwargs):
+        if not self.exam_type:
+            self.exam_type = self.ExamType.IELTS
         if not self.slug:
             self.slug = self._unique_slug()
         super().save(*args, **kwargs)

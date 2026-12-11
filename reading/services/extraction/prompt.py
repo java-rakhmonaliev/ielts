@@ -11,8 +11,16 @@ looks for, written literally.
 """
 
 
-def build_extraction_prompt(total_questions: int) -> str:
-    return _PROMPT.replace("{TOTAL}", str(total_questions))
+def build_extraction_prompt(total_questions: int, exam_type: str = "ielts") -> str:
+    prompt = _PROMPT.replace("{TOTAL}", str(total_questions))
+    if exam_type == "cefr":
+        prompt = prompt.replace(
+            "You are extracting a real IELTS Academic Reading test from a PDF into strict JSON.\n\n"
+            f"The PDF contains {total_questions} questions split across 3 reading passages (sections).",
+            "You are extracting a real Uzbekistan National CEFR Multi-level Reading test from a PDF into strict JSON.\n\n"
+            f"The PDF contains {total_questions} questions split across 5 parts (sections).",
+        )
+    return prompt
 
 
 _PROMPT = r"""You are extracting a real IELTS Academic Reading test from a PDF into strict JSON.

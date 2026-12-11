@@ -110,8 +110,9 @@ class ListeningTestAdmin(admin.ModelAdmin):
                     "audio_file_part6",
                 ),
                 "description": (
-                    "Real tests come either as one continuous recording or as separate part "
-                    "files (parts 1-4 for IELTS, 1-6 for CEFR). For CEFR, audio typically plays twice."
+                    "IELTS tests use either one continuous recording or four separate "
+                    "section files (Parts 1–4). CEFR Multi-level uses 1 continuous file or "
+                    "Parts 1–6."
                 ),
             },
         ),
@@ -164,9 +165,14 @@ class ListeningTestAdmin(admin.ModelAdmin):
             obj.get_status_display(),
         )
 
+    def _total_questions(self, obj):
+        if getattr(obj, "exam_type", ListeningTest.ExamType.IELTS) == ListeningTest.ExamType.CEFR:
+            return 35
+        return settings.LISTENING_TOTAL_QUESTIONS
+
     @admin.display(description="Questions")
     def question_progress(self, obj):
-        total = settings.LISTENING_TOTAL_QUESTIONS
+        total = self._total_questions(obj)
         return f"{obj.question_count} / {total}"
 
     @admin.display(description="Extracted data")
@@ -181,7 +187,7 @@ class ListeningTestAdmin(admin.ModelAdmin):
         if obj.validation_errors is None:
             return "— not yet checked —"
         if not obj.validation_errors:
-            return format_html('<span class="ok-text">✔ All {} questions accounted for.</span>', settings.LISTENING_TOTAL_QUESTIONS)
+            return format_html('<span class="ok-text">✔ All {} questions accounted for.</span>', self._total_questions(obj))
         items = "".join(f"<li>{e}</li>" for e in obj.validation_errors)
         return format_html('<ul class="validation-errors">{}</ul>', mark_safe(items))
 
@@ -196,12 +202,16 @@ class ListeningTestAdmin(admin.ModelAdmin):
     # Reset extraction state if a new PDF is uploaded
     # ------------------------------------------------------------------
     AUDIO_FIELDS = (
+        "exam_type",
         "audio_mode",
+        "audio_plays_twice",
         "audio_file",
         "audio_file_part1",
         "audio_file_part2",
         "audio_file_part3",
         "audio_file_part4",
+        "audio_file_part5",
+        "audio_file_part6",
     )
 
     def save_related(self, request, form, formsets, change):
@@ -370,7 +380,12 @@ class ListeningTestAdmin(admin.ModelAdmin):
             if test.answer_key_file:
                 key_bytes = test.answer_key_file.read()
                 key_name = test.answer_key_file.name
-            data = extract_with_fallback(pdf_bytes, answer_key_bytes=key_bytes, answer_key_name=key_name)
+            data = extract_with_fallback(
+                pdf_bytes,
+                answer_key_bytes=key_bytes,
+                answer_key_name=key_name,
+                exam_type=test.exam_type or ListeningTest.ExamType.IELTS,
+            )
         except ExtractionError as exc:
             test.status = ListeningTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)
@@ -381,9 +396,10 @@ class ListeningTestAdmin(admin.ModelAdmin):
         # Collapse a split "choose TWO/THREE" into one multi_mcq block, and
         # convert lettered matching answers to their option text — both before
         # validating, or those questions fail validation and would score wrong.
+        total_q = self._total_questions(test)
         data, _merged = canonicalize_multi_select(data)
         data, relettered = canonicalize_matching_answers(data)
-        errors = validate_extracted_data(data, settings.LISTENING_TOTAL_QUESTIONS)
+        errors = validate_extracted_data(data, total_q)
         test.extracted_data = data
         test.validation_errors = errors
         test.extraction_error = ""
@@ -397,7 +413,7 @@ class ListeningTestAdmin(admin.ModelAdmin):
                 level=messages.WARNING,
             )
         else:
-            self.message_user(request, f"{test}: extracted and validated — {settings.LISTENING_TOTAL_QUESTIONS} questions all accounted for.", level=messages.SUCCESS)
+            self.message_user(request, f"{test}: extracted and validated — {total_q} questions all accounted for.", level=messages.SUCCESS)
 
     def _generate(self, request, test):
         if not test.extracted_data:

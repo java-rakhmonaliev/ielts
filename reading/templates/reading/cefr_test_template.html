@@ -975,9 +975,9 @@
     <div class="gate-card">
       <div class="gate-brand-row">
         {% include "reading/_brand_badge.html" %}
-        <div class="gate-logo">IELTS</div>
+        <div class="gate-logo" style="color:#0284c7;">CEFR</div>
       </div>
-      <div class="gate-sub">Reading Test Access</div>
+      <div class="gate-sub">CEFR Multi-level Reading Test Access</div>
       <label for="pwd-input">Enter Password</label>
       <input type="password" id="pwd-input" placeholder="Password" autocomplete="off">
       <div class="gate-error" id="pwd-error"></div>
@@ -991,7 +991,7 @@
     <div class="gate-card">
       <div class="gate-brand-row">
         {% include "reading/_brand_badge.html" %}
-        <div class="gate-logo">IELTS</div>
+        <div class="gate-logo" style="color:#0284c7;">CEFR</div>
       </div>
       <div class="gate-sub">Enter your Test Taker ID</div>
       <label for="id-input">Test Taker ID</label>
@@ -1081,7 +1081,7 @@
     <div class="score-summary">
       <div class="score-box"><div class="num" id="score-correct">0</div><div class="lbl">Correct</div></div>
       <div class="score-box"><div class="num" id="score-total">{{ total_questions }}</div><div class="lbl">Total Questions</div></div>
-      <div class="score-box" id="band-box"><div class="num" id="score-band">0.0</div><div class="lbl">Estimated Band</div></div>
+      <div class="score-box" id="band-box"><div class="num" id="score-band">0 pts</div><div class="lbl">CEFR Score &amp; Level</div></div>
     </div>
     <div class="table-wrap">
       <table class="review-table">
@@ -1123,7 +1123,9 @@ listening template for the rationale.
   const SESSION = CFG.session;
 
   const answerKey = TEST_DATA.answer_key || {};
-  const testSections = (TEST_DATA.sections || []).slice().sort((a, b) => a.section_number - b.section_number);
+  const testSections = (TEST_DATA.sections || TEST_DATA.parts || []).slice().sort(
+    (a, b) => (a.section_number ?? a.part_number) - (b.section_number ?? b.part_number)
+  );
 
   const state = {
     answers: {},
@@ -2366,7 +2368,7 @@ listening template for the rationale.
     // A band estimate only means something for a complete 40-question paper.
     // Partial practice drills show raw correct/total only (band box hidden).
     if (isFullLength) {
-      $("score-band").textContent = estimateBand(correctCount);
+      $("score-band").textContent = estimateCEFR(correctCount);
     } else {
       hide($("band-box"));
     }
@@ -2459,17 +2461,10 @@ listening template for the rationale.
       .catch(() => { submitting = false; alert("Could not submit your answers. Check your connection and try again."); });
   }
 
-  // Approximate IELTS raw-score-to-band conversion (published tables for
-  // Academic and General Training Reading differ slightly from each other
-  // and from Listening's — this is a reasonable estimate, not the official
-  // scale for either).
-  function estimateBand(correct) {
-    const table = [
-      [39, 9.0], [37, 8.5], [35, 8.0], [32, 7.5], [30, 7.0], [26, 6.5],
-      [23, 6.0], [18, 5.5], [16, 5.0], [13, 4.5], [10, 4.0], [7, 3.5], [5, 3.0]
-    ];
-    for (const [minCorrect, band] of table) { if (correct >= minCorrect) return band.toFixed(1); }
-    return "2.5";
+  function estimateCEFR(correct) {
+    const score = Math.round((correct / (allQuestionNums.length || 35)) * 75);
+    const level = score >= 65 ? "C1" : score >= 51 ? "B2" : score >= 38 ? "B1" : "A2";
+    return `${score}/75 (${level})`;
   }
 
   $("restart-btn").addEventListener("click", () => {

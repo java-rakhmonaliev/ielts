@@ -13,6 +13,7 @@
     var skill = document.getElementById("id_skill");
     if (!skill) return;
 
+    var examType = document.getElementById("id_exam_type");
     var partsRow = document.querySelector(".field-include_parts");
     var lisRow = document.querySelector(".field-listening_test");
     var readRow = document.querySelector(".field-reading_test");
@@ -31,8 +32,9 @@
     function sync() {
       var isReading = skill.value === "reading";
       var isListening = skill.value === "listening";
-      var unit = isReading ? "Passage" : "Section";
-      var maxN = isReading ? 3 : 4;
+      var isCefr = examType && examType.value === "cefr";
+      var unit = isReading ? (isCefr ? "Part" : "Passage") : (isCefr ? "Part" : "Section");
+      var maxN = isCefr ? (isReading ? 5 : 6) : (isReading ? 3 : 4);
 
       checkboxes().forEach(function (input) {
         var n = parseInt(input.value, 10);
@@ -63,6 +65,7 @@
     }
 
     skill.addEventListener("change", sync);
+    if (examType) examType.addEventListener("change", sync);
     sync();
   });
 })();

@@ -1117,7 +1117,7 @@
 
 </div>
 
-<audio id="test-audio" preload="none"></audio>
+<audio id="test-audio" preload="metadata"></audio>
 
 <!-- Shown when the student returns after leaving the test screen. Never submits. -->
 <div class="tab-warning hidden" id="tab-warning">
@@ -1301,29 +1301,57 @@ editor or linter can actually parse it and surface real mistakes.
     audioTrackIndex = restoredAudio
       ? Math.min(restoredAudio.trackIndex, audioPlaylist.length - 1)
       : 0;
-    audioEl.src = audioPlaylist[audioTrackIndex] || "";
-    audioEl.load();
+    const trackUrl = audioPlaylist[audioTrackIndex] || "";
+    if (trackUrl) {
+      audioEl.src = trackUrl;
+      audioEl.load();
+    } else {
+      audioEl.removeAttribute("src");
+      audioEl.load();
+    }
     openAudioGate(index);
   }
 
   $("play-audio-btn").addEventListener("click", (e) => {
     const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "Loading…";
-
-    // Clear any previous error message
     const errEl = $("audio-gate-error");
     errEl.textContent = "";
     hide(errEl);
 
+    const trackUrl = audioPlaylist[audioTrackIndex] || "";
+    if (!trackUrl) {
+      errEl.textContent = "No audio file is attached to this test.";
+      show(errEl);
+      return;
+    }
+    if (!audioEl.getAttribute("src")) {
+      audioEl.src = trackUrl;
+      audioEl.load();
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Loading…";
+
     // Resume where a reloaded attempt left off; otherwise start from the top.
     // currentTime can only be set once metadata has loaded.
     const resumeAt = restoredAudio ? restoredAudio.time : 0;
-    const seek = () => { try { audioEl.currentTime = resumeAt; } catch (err) { /* not seekable */ } };
-    if (audioEl.readyState >= 1) seek();
-    else audioEl.addEventListener("loadedmetadata", seek, { once: true });
+    if (resumeAt > 0) {
+      const seek = () => { try { audioEl.currentTime = resumeAt; } catch (err) { /* not seekable */ } };
+      if (audioEl.readyState >= 1) seek();
+      else audioEl.addEventListener("loadedmetadata", seek, { once: true });
+    }
+
+    let settled = false;
+    let loadTimer = null;
+    const cleanup = () => {
+      if (loadTimer !== null) { clearTimeout(loadTimer); loadTimer = null; }
+      audioEl.removeEventListener("error", onAudioError);
+    };
 
     const proceed = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       restoredAudio = null;
       closeAudioGate();
       state.audioStarted = true;
@@ -1335,6 +1363,9 @@ editor or linter can actually parse it and surface real mistakes.
     };
 
     const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       // play() rejected — audio didn't actually start. Don't hide the gate
       // or show "Audio is Playing"; instead surface the error so the student
       // (or admin) knows something is wrong with the audio source.
@@ -1344,6 +1375,10 @@ editor or linter can actually parse it and surface real mistakes.
       show(errEl);
       console.error("Audio play() rejected:", err);
     };
+
+    const onAudioError = () => fail(audioEl.error || new Error("Audio element error"));
+    audioEl.addEventListener("error", onAudioError, { once: true });
+    loadTimer = setTimeout(() => fail(new Error("Audio load timed out")), 20000);
 
     const p = audioEl.play();
     if (p && p.then) {
@@ -1365,11 +1400,14 @@ editor or linter can actually parse it and surface real mistakes.
     // so the four parts play as one continuous recording.
     if (AUDIO.mode === "per_part" && audioTrackIndex < audioPlaylist.length - 1) {
       audioTrackIndex += 1;
-      audioEl.src = audioPlaylist[audioTrackIndex] || "";
-      audioEl.load();
-      const p = audioEl.play();
-      if (p && p.catch) p.catch((err) => console.error("Auto-advance to next part failed:", err));
-      return;
+      const nextUrl = audioPlaylist[audioTrackIndex] || "";
+      if (nextUrl) {
+        audioEl.src = nextUrl;
+        audioEl.load();
+        const p = audioEl.play();
+        if (p && p.catch) p.catch((err) => console.error("Auto-advance to next part failed:", err));
+        return;
+      }
     }
     $("audio-status-text").textContent = "Audio finished";
     startCheckCountdown();

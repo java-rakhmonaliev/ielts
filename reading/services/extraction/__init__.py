@@ -33,7 +33,7 @@ def _configured(provider):
     return bool(getattr(settings, _KEY_SETTING.get(provider, ""), ""))
 
 
-def extract_with_fallback(pdf_bytes, answer_key_bytes=None, answer_key_name=""):
+def extract_with_fallback(pdf_bytes, answer_key_bytes=None, answer_key_name="", exam_type="ielts"):
     """Extract with the configured provider, then fall back to the other one if
     it fails and its key is set. IELTS papers are copyrighted, and Claude's
     output filter refuses to reproduce a passage verbatim ("Output blocked by
@@ -45,8 +45,20 @@ def extract_with_fallback(pdf_bytes, answer_key_bytes=None, answer_key_name=""):
         if provider not in ("gemini", "claude") or not _configured(provider):
             continue
         try:
-            return get_extractor(provider).extract(
-                pdf_bytes, answer_key_bytes=answer_key_bytes, answer_key_name=answer_key_name)
+            extractor = get_extractor(provider)
+            try:
+                return extractor.extract(
+                    pdf_bytes,
+                    answer_key_bytes=answer_key_bytes,
+                    answer_key_name=answer_key_name,
+                    exam_type=exam_type,
+                )
+            except TypeError:
+                return extractor.extract(
+                    pdf_bytes,
+                    answer_key_bytes=answer_key_bytes,
+                    answer_key_name=answer_key_name,
+                )
         except ExtractionError as exc:
             errors.append(f"{provider} — {exc}")
             logger.warning("Reading extraction via %s failed: %s", provider, exc)

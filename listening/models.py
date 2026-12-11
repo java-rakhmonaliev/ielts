@@ -160,12 +160,20 @@ class ListeningTest(models.Model):
         return age > timedelta(minutes=self.STALE_EXTRACTION_MINUTES)
 
     def save(self, *args, **kwargs):
+        if not self.exam_type:
+            self.exam_type = self.ExamType.IELTS
+        if self.exam_type != self.ExamType.CEFR:
+            self.audio_plays_twice = False
         if not self.slug:
             self.slug = self._unique_slug()
         super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()
+        if not self.exam_type:
+            self.exam_type = self.ExamType.IELTS
+        if self.exam_type != self.ExamType.CEFR:
+            self.audio_plays_twice = False
         if self.audio_mode == self.AudioMode.SINGLE:
             if not self.audio_file:
                 raise ValidationError(

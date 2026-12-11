@@ -140,9 +140,14 @@ class ReadingTestAdmin(admin.ModelAdmin):
             obj.get_status_display(),
         )
 
+    def _total_questions(self, obj):
+        if getattr(obj, "exam_type", ReadingTest.ExamType.IELTS) == ReadingTest.ExamType.CEFR:
+            return 35
+        return settings.READING_TOTAL_QUESTIONS
+
     @admin.display(description="Questions")
     def question_progress(self, obj):
-        total = settings.READING_TOTAL_QUESTIONS
+        total = self._total_questions(obj)
         return f"{obj.question_count} / {total}"
 
     @admin.display(description="Extracted data")
@@ -159,7 +164,7 @@ class ReadingTestAdmin(admin.ModelAdmin):
         if not obj.validation_errors:
             return format_html(
                 '<span class="ok-text">✔ All {} questions accounted for.</span>',
-                settings.READING_TOTAL_QUESTIONS,
+                self._total_questions(obj),
             )
         items = "".join(f"<li>{e}</li>" for e in obj.validation_errors)
         return format_html('<ul class="validation-errors">{}</ul>', mark_safe(items))
@@ -202,10 +207,11 @@ class ReadingTestAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         new_source = "raw_pdf" in form.changed_data or "answer_key_file" in form.changed_data
+        total_q = self._total_questions(obj)
         if "extracted_data" in form.changed_data and obj.extracted_data:
             # Same conversions for data edited by hand in the admin.
             obj.extracted_data, _ = canonicalize_inline_blanks(
-                obj.extracted_data, settings.READING_TOTAL_QUESTIONS
+                obj.extracted_data, total_q
             )
             obj.extracted_data, _ = canonicalize_multi_select(obj.extracted_data)
             obj.extracted_data, _ = canonicalize_matching_answers(obj.extracted_data)
@@ -215,6 +221,10 @@ class ReadingTestAdmin(admin.ModelAdmin):
             obj.extraction_error = ""
             obj.validation_errors = None
             obj.generated_html = None
+        elif "exam_type" in form.changed_data and obj.generated_html:
+            obj.generated_html = None
+            if obj.status == ReadingTest.Status.GENERATED:
+                obj.status = ReadingTest.Status.EXTRACTED
         super().save_model(request, obj, form, change)
 
         # Automatic: a freshly uploaded paper extracts and (if it validates)
@@ -335,7 +345,12 @@ class ReadingTestAdmin(admin.ModelAdmin):
             if test.answer_key_file:
                 key_bytes = test.answer_key_file.read()
                 key_name = test.answer_key_file.name
-            data = extract_with_fallback(pdf_bytes, answer_key_bytes=key_bytes, answer_key_name=key_name)
+            data = extract_with_fallback(
+                pdf_bytes,
+                answer_key_bytes=key_bytes,
+                answer_key_name=key_name,
+                exam_type=test.exam_type or ReadingTest.ExamType.IELTS,
+            )
         except ExtractionError as exc:
             test.status = ReadingTest.Status.EXTRACTION_FAILED
             test.extraction_error = str(exc)
@@ -348,10 +363,11 @@ class ReadingTestAdmin(admin.ModelAdmin):
         # markers into real {{6}} tokens, collapse a split "choose TWO/THREE"
         # into one multi_mcq block, and convert lettered matching answers to
         # their option text.
-        data, _recovered = canonicalize_inline_blanks(data, settings.READING_TOTAL_QUESTIONS)
+        total_q = self._total_questions(test)
+        data, _recovered = canonicalize_inline_blanks(data, total_q)
         data, _merged = canonicalize_multi_select(data)
         data, relettered = canonicalize_matching_answers(data)
-        errors = validate_extracted_data(data, settings.READING_TOTAL_QUESTIONS)
+        errors = validate_extracted_data(data, total_q)
         test.extracted_data = data
         test.validation_errors = errors
         test.extraction_error = ""
@@ -367,7 +383,7 @@ class ReadingTestAdmin(admin.ModelAdmin):
         else:
             self.message_user(
                 request,
-                f"{test}: extracted and validated — {settings.READING_TOTAL_QUESTIONS} questions all accounted for.",
+                f"{test}: extracted and validated — {total_q} questions all accounted for.",
                 level=messages.SUCCESS,
             )
 

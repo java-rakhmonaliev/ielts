@@ -6,10 +6,18 @@ happen in one place. Keep this in sync with listening/services/schema.py.
 """
 
 
-def build_extraction_prompt(total_questions: int) -> str:
-    return f"""You are extracting a real IELTS Listening test from a PDF into strict JSON.
-
-The PDF contains {total_questions} questions split across 4 parts. Every part is made
+def build_extraction_prompt(total_questions: int, exam_type: str = "ielts") -> str:
+    if exam_type == "cefr":
+        intro = (
+            "You are extracting a real Uzbekistan National CEFR Multi-level Listening test from a PDF into strict JSON.\n\n"
+            f"The PDF contains {total_questions} questions split across 6 parts. Every part is made"
+        )
+    else:
+        intro = (
+            "You are extracting a real IELTS Listening test from a PDF into strict JSON.\n\n"
+            f"The PDF contains {total_questions} questions split across 4 parts. Every part is made"
+        )
+    return f"""{intro}
 of one or more "blocks", and every block is exactly one of these three types:
 
 1. "note" — note/summary completion (blanks inside a paragraph or list of lines).

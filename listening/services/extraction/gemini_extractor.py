@@ -14,14 +14,15 @@ class GeminiExtractor(BaseExtractor):
                 "AI_PROVIDER=claude to use Claude instead."
             )
 
-    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "") -> dict:
+    def extract(self, pdf_bytes: bytes, answer_key_bytes: bytes = None, answer_key_name: str = "", exam_type: str = "ielts") -> dict:
         # Imported lazily so the package only needs to be installed if this
         # provider is actually selected.
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=self.api_key)
-        prompt = build_extraction_prompt(settings.LISTENING_TOTAL_QUESTIONS)
+        total_q = 35 if exam_type == "cefr" else settings.LISTENING_TOTAL_QUESTIONS
+        prompt = build_extraction_prompt(total_q, exam_type=exam_type)
 
         try:
             response = client.models.generate_content(

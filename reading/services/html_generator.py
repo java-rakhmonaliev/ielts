@@ -55,7 +55,7 @@ def _inject_map_images(data, test, request):
     if not maps:
         return data
     data = copy.deepcopy(data)
-    for section in data.get("sections", []):
+    for section in data.get("sections", []) or data.get("parts", []):
         for block in section.get("blocks", []):
             nums = set(_block_question_numbers(block))
             if not nums:
