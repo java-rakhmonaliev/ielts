@@ -125,9 +125,15 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
 
     is_cefr = getattr(test, "exam_type", "ielts") == "cefr"
     total_q = 35 if is_cefr else getattr(settings, "LISTENING_TOTAL_QUESTIONS", 40)
+    sess = session or None
     context = {
         "test": test,
         "is_cefr": is_cefr,
+        "wait_for_teacher": bool(sess and sess.get("waitForTeacher")),
+        "teacher_controlled": bool(sess and sess.get("teacherControlled")),
+        "sitting_name": (sess or {}).get("sittingName", ""),
+        "student_name": (sess or {}).get("studentName", ""),
+        "joined_count": (sess or {}).get("joinedCount", 1),
         "config_json": _embeddable_json({
             "password": test.password,
             "slug": test.slug,
@@ -135,7 +141,7 @@ def generate_html(test, session=None, extracted_data=None, request=None) -> str:
             "examType": "cefr" if is_cefr else "ielts",
             "testData": data,
             "audio": _absolute_audio_payload(test, request),
-            "session": session or None,
+            "session": sess,
         }),
     }
     template = "listening/cefr_test_template.html" if is_cefr else "listening/test_template.html"

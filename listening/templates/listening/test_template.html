@@ -1181,7 +1181,7 @@
         <div id="notes-list"></div>
       </div>
 
-      <div class="audio-gate-overlay" id="audio-gate-overlay">
+      <div class="audio-gate-overlay{% if teacher_controlled %} hidden{% endif %}" id="audio-gate-overlay">
         <div class="headphone-icon"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg></div>
         <p id="audio-gate-desc">You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.</p>
         <p id="audio-gate-prompt"><b>To continue, click Play.</b></p>
@@ -1189,14 +1189,14 @@
         <div class="audio-gate-error hidden" id="audio-gate-error"></div>
       </div>
 
-      <div class="teacher-wait-overlay hidden" id="teacher-wait-overlay" role="dialog" aria-modal="true" aria-label="Waiting for teacher">
+      <div class="teacher-wait-overlay{% if not wait_for_teacher %} hidden{% endif %}" id="teacher-wait-overlay" role="dialog" aria-modal="true" aria-label="Waiting for teacher">
         <div class="teacher-wait-card">
-          <span class="teacher-wait-pill"><span class="teacher-wait-dot"></span><span id="teacher-wait-sitting">Live sitting</span></span>
+          <span class="teacher-wait-pill"><span class="teacher-wait-dot"></span><span id="teacher-wait-sitting">{% if sitting_name %}Live sitting · {{ sitting_name }}{% else %}Live sitting{% endif %}</span></span>
           <h2 class="teacher-wait-title" id="teacher-wait-title">Wait for GOAT teacher to start</h2>
           <p class="teacher-wait-sub" id="teacher-wait-sub">Stay on this screen — Listening will start automatically for everyone the moment your teacher starts the mock.</p>
           <div class="teacher-wait-meta">
-            <span id="teacher-wait-name"></span>
-            <span id="teacher-wait-count"></span>
+            <span id="teacher-wait-name">{% if student_name %}Candidate: {{ student_name }}{% endif %}</span>
+            <span id="teacher-wait-count">{{ joined_count }} student{{ joined_count|pluralize }} ready</span>
           </div>
           <button type="button" class="teacher-wait-prime" id="teacher-wait-prime">Tap once to ready headphones</button>
         </div>
