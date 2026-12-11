@@ -433,28 +433,30 @@ class SittingLobbyTests(TestCase):
         admin_client = self.client_class()
         admin_client.force_login(self.admin_user)
 
-        # 1. Student enters code and name -> lands in waiting room
+        # 1. Student enters code and name -> lands directly on Listening with full-screen teacher overlay
         r = student_client.post(reverse("exams:home"), {"exam_code": "GOAT2026"})
         self.assertRedirects(r, reverse("exams:start"))
         r = student_client.post(reverse("exams:start"), {"full_name": "Dilshod Karimov", "consent": "on"})
         session = ExamSession.objects.get()
-        self.assertRedirects(r, reverse("exams:waiting", args=[session.id]))
+        self.assertRedirects(r, reverse("exams:listening", args=[session.id]))
 
-        wait_page = student_client.get(reverse("exams:waiting", args=[session.id]))
-        self.assertEqual(wait_page.status_code, 200)
-        self.assertContains(wait_page, "Wait for GOAT Teacher to start the mock")
-        self.assertContains(wait_page, "Dilshod Karimov")
+        listen_wait = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertEqual(listen_wait.status_code, 200)
+        body = listen_wait.content.decode()
+        self.assertIn("Wait for GOAT teacher to start", body)
+        self.assertIn('"waitForTeacher": true', body)
+        self.assertIn('"teacherControlled": true', body)
 
-        # 2. Direct jump to Listening is blocked while teacher hasn't started
-        jump = student_client.get(reverse("exams:listening", args=[session.id]))
-        self.assertRedirects(jump, reverse("exams:waiting", args=[session.id]), fetch_redirect_response=False)
+        # 2. Skipping ahead to Reading while waiting redirects back to Listening overlay
+        skip = student_client.get(reverse("exams:reading", args=[session.id]))
+        self.assertRedirects(skip, reverse("exams:listening", args=[session.id]), fetch_redirect_response=False)
 
         # 3. Student polling reports started=False
         status = student_client.get(reverse("exams:waiting_status", args=[session.id])).json()
         self.assertFalse(status["started"])
         self.assertEqual(status["joined_count"], 1)
 
-        # 4. Teacher sees student in Control Room and on Admin Home, then clicks Start Mock
+        # 4. Teacher sees student in Control Room and clicks Start Mock
         ctrl = admin_client.get(reverse("admin:exams_sitting_control", args=[self.sitting.pk]))
         self.assertEqual(ctrl.status_code, 200)
         self.assertContains(ctrl, "Start Mock Now")
@@ -468,10 +470,10 @@ class SittingLobbyTests(TestCase):
         start_resp = admin_client.post(reverse("admin:exams_sitting_start_now", args=[self.sitting.pk]))
         self.assertRedirects(start_resp, reverse("admin:exams_sitting_control", args=[self.sitting.pk]))
 
-        # 5. Student polling now returns started=True and Listening opens cleanly
+        # 5. Student polling now returns started=True, and Listening loads with waitForTeacher=False (auto-starts!)
         status_after = student_client.get(reverse("exams:waiting_status", args=[session.id])).json()
         self.assertTrue(status_after["started"])
-        self.assertEqual(status_after["next"], reverse("exams:listening", args=[session.id]))
-
-        listen = student_client.get(reverse("exams:listening", args=[session.id]))
-        self.assertEqual(listen.status_code, 200)
+        listen_live = student_client.get(reverse("exams:listening", args=[session.id]))
+        self.assertEqual(listen_live.status_code, 200)
+        self.assertIn('"waitForTeacher": false', listen_live.content.decode())
+        self.assertIn('"teacherControlled": true', listen_live.content.decode())

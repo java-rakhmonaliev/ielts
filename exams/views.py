@@ -72,13 +72,22 @@ def _no_store(response):
 
 
 def _session_ctx(request, session, part):
-    return {
+    ctx = {
         "sessionId": session.id,
         "studentName": session.student.full_name,
         "submitUrl": reverse("exams:submit", args=[part]),
         "csrfToken": get_token(request),
         "showResults": False,
     }
+    if part == "listening" and session.sitting_id and session.sitting.wait_for_teacher:
+        ctx.update({
+            "teacherControlled": True,
+            "waitForTeacher": bool(session.sitting.is_waiting),
+            "sittingName": session.sitting.name,
+            "waitingStatusUrl": reverse("exams:waiting_status", args=[session.id]),
+            "joinedCount": session.sitting.sessions.count(),
+        })
+    return ctx
 
 
 @require_http_methods(["GET", "POST"])
@@ -140,8 +149,6 @@ def start(request):
             request.session[SESSION_KEY] = session.id
             request.session.pop(SITTING_KEY, None)
             request.session.pop(MOCK_KEY, None)
-            if sitting and sitting.is_waiting:
-                return redirect("exams:waiting", session_id=session.id)
             return redirect("exams:listening", session_id=session.id)
 
     return render(request, "exam/pretest.html", {"exam": exam, "sitting": sitting, "error": error})
@@ -149,16 +156,7 @@ def start(request):
 
 def waiting(request, session_id):
     session = _owned_session(request, session_id)
-    if not session.sitting or not session.sitting.is_waiting:
-        return redirect("exams:listening", session_id=session.id)
-    joined_count = session.sitting.sessions.count()
-    return _no_store(render(request, "exam/waiting.html", {
-        "session": session,
-        "sitting": session.sitting,
-        "exam": session.mock_exam,
-        "joined_count": joined_count,
-        "status_url": reverse("exams:waiting_status", args=[session.id]),
-    }))
+    return redirect("exams:listening", session_id=session.id)
 
 
 def waiting_status(request, session_id):
@@ -175,8 +173,6 @@ def waiting_status(request, session_id):
 
 def listening(request, session_id):
     session = _owned_session(request, session_id)
-    if session.sitting and session.sitting.is_waiting:
-        return redirect("exams:waiting", session_id=session.id)
     if hasattr(session, "listening_result"):
         return redirect("exams:reading", session_id=session.id)
     html = generate_listening(
@@ -190,7 +186,7 @@ def listening(request, session_id):
 def reading(request, session_id):
     session = _owned_session(request, session_id)
     if session.sitting and session.sitting.is_waiting:
-        return redirect("exams:waiting", session_id=session.id)
+        return redirect("exams:listening", session_id=session.id)
     if hasattr(session, "reading_result"):
         nxt = "exams:writing" if session.mock_exam.has_writing else "exams:done"
         return redirect(nxt, session_id=session.id)
@@ -205,7 +201,7 @@ def reading(request, session_id):
 def writing(request, session_id):
     session = _owned_session(request, session_id)
     if session.sitting and session.sitting.is_waiting:
-        return redirect("exams:waiting", session_id=session.id)
+        return redirect("exams:listening", session_id=session.id)
     if not session.mock_exam.has_writing or hasattr(session, "writing_result"):
         return redirect("exams:done", session_id=session.id)
     prompt = session.mock_exam.writing_prompt

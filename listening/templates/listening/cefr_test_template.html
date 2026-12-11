@@ -647,6 +647,106 @@
     max-width:400px;
   }
 
+  /* Full-screen Teacher Lobby overlay (covers entire Listening start screen
+     until the teacher starts the sitting from Admin) */
+  .teacher-wait-overlay{
+    position:fixed;
+    inset:0;
+    z-index:9999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    background:#0B0D12;
+    color:#F4F6FA;
+    font-family:var(--font-body, -apple-system, BlinkMacSystemFont, sans-serif);
+  }
+  .teacher-wait-card{
+    width:100%;
+    max-width:520px;
+    padding:34px 32px;
+    border-radius:16px;
+    border:1px solid #242A36;
+    background:#12151D;
+    box-shadow:0 24px 64px rgba(0,0,0,0.55);
+    text-align:center;
+  }
+  .teacher-wait-pill{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:5px 12px;
+    border-radius:999px;
+    border:1px solid rgba(245,196,0,0.34);
+    background:rgba(245,196,0,0.12);
+    color:#F5C400;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+  .teacher-wait-dot{
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:currentColor;
+    animation:twPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes twPulse{
+    0%,100%{opacity:1;transform:scale(1);}
+    50%{opacity:0.35;transform:scale(0.8);}
+  }
+  .teacher-wait-title{
+    margin:18px 0 10px;
+    font-size:28px;
+    font-weight:700;
+    line-height:1.2;
+    letter-spacing:-0.02em;
+    color:#FFFFFF;
+  }
+  .teacher-wait-sub{
+    margin:0 auto;
+    max-width:42ch;
+    font-size:14.5px;
+    line-height:1.55;
+    color:#9BA3B4;
+  }
+  .teacher-wait-meta{
+    margin-top:22px;
+    padding:12px 16px;
+    border-radius:10px;
+    border:1px solid #222836;
+    background:#171B25;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    font-size:13px;
+    color:#D6DCE8;
+  }
+  .teacher-wait-prime{
+    margin-top:18px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:9px 16px;
+    border-radius:999px;
+    border:1px solid #2E3546;
+    background:#191E2A;
+    color:#E4E8F1;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease, color .15s ease;
+  }
+  .teacher-wait-prime:hover{border-color:#F5C400;color:#FFFFFF;}
+  .teacher-wait-prime.is-ready{
+    border-color:rgba(52,211,153,0.45);
+    background:rgba(52,211,153,0.12);
+    color:#34D399;
+  }
+
   /* Options / hamburger menu overlay */
   .menu-overlay{
     position:absolute;inset:0;background:var(--surface);z-index:40;
@@ -1083,10 +1183,23 @@
 
       <div class="audio-gate-overlay" id="audio-gate-overlay">
         <div class="headphone-icon"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg></div>
-        <p>You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.</p>
-        <p><b>To continue, click Play.</b></p>
+        <p id="audio-gate-desc">You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.</p>
+        <p id="audio-gate-prompt"><b>To continue, click Play.</b></p>
         <button class="play-btn" id="play-audio-btn"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg> Play</button>
         <div class="audio-gate-error hidden" id="audio-gate-error"></div>
+      </div>
+
+      <div class="teacher-wait-overlay hidden" id="teacher-wait-overlay" role="dialog" aria-modal="true" aria-label="Waiting for teacher">
+        <div class="teacher-wait-card">
+          <span class="teacher-wait-pill"><span class="teacher-wait-dot"></span><span id="teacher-wait-sitting">Live sitting</span></span>
+          <h2 class="teacher-wait-title" id="teacher-wait-title">Wait for GOAT teacher to start</h2>
+          <p class="teacher-wait-sub" id="teacher-wait-sub">Stay on this screen — Listening will start automatically for everyone the moment your teacher starts the mock.</p>
+          <div class="teacher-wait-meta">
+            <span id="teacher-wait-name"></span>
+            <span id="teacher-wait-count"></span>
+          </div>
+          <button type="button" class="teacher-wait-prime" id="teacher-wait-prime">Tap once to ready headphones</button>
+        </div>
       </div>
 
       <div class="menu-overlay" id="menu-overlay">
@@ -1311,6 +1424,8 @@ editor or linter can actually parse it and surface real mistakes.
   let audioTrackIndex = 0;
   let audioStartedOnce = false;
   let audioGateForIndex = null;
+  let teacherWaitPollId = null;
+  let audioPrimed = false;
 
   function openAudioGate(index) {
     audioGateForIndex = index;
@@ -1323,36 +1438,53 @@ editor or linter can actually parse it and surface real mistakes.
     audioGateForIndex = null;
     document.body.classList.remove("audio-gate-open");
     hide($("audio-gate-overlay"));
+    hide($("teacher-wait-overlay"));
   }
 
-  function handleAudioForPart(index) {
-    // Once the recording is playing, moving between parts must never
-    // interrupt it or re-show the gate — so there's nothing to do.
-    if (audioStartedOnce) { closeAudioGate(); return; }
-    // First part shown: preload the track to gate on — the one the candidate
-    // was on if a reload restored their attempt, otherwise the first.
-    audioTrackIndex = restoredAudio
-      ? Math.min(restoredAudio.trackIndex, audioPlaylist.length - 1)
-      : 0;
+  function primeAudioElement() {
+    if (audioPrimed || audioStartedOnce) return;
     const trackUrl = audioPlaylist[audioTrackIndex] || "";
-    if (trackUrl) {
+    if (!trackUrl) return;
+    if (!audioEl.getAttribute("src")) {
       audioEl.src = trackUrl;
       audioEl.load();
-    } else {
-      audioEl.removeAttribute("src");
-      audioEl.load();
     }
-    openAudioGate(index);
+    const prevMuted = audioEl.muted;
+    audioEl.muted = true;
+    const p = audioEl.play();
+    const markReady = () => {
+      try { audioEl.pause(); audioEl.currentTime = 0; } catch (e) {}
+      audioEl.muted = prevMuted;
+      audioPrimed = true;
+      const primeBtn = $("teacher-wait-prime");
+      if (primeBtn) {
+        primeBtn.classList.add("is-ready");
+        primeBtn.textContent = "✓ Headphones ready for auto-start";
+      }
+    };
+    if (p && p.then) {
+      p.then(markReady).catch(() => { audioEl.muted = prevMuted; });
+    } else {
+      markReady();
+    }
   }
 
-  $("play-audio-btn").addEventListener("click", (e) => {
-    const btn = e.currentTarget;
+  function startListeningAudio(opts) {
+    const autoTriggered = !!(opts && opts.autoTriggered);
+    const btn = $("play-audio-btn");
     const errEl = $("audio-gate-error");
     errEl.textContent = "";
     hide(errEl);
 
     const trackUrl = audioPlaylist[audioTrackIndex] || "";
     if (!trackUrl) {
+      if (autoTriggered) {
+        closeAudioGate();
+        state.audioStarted = true;
+        audioStartedOnce = true;
+        saveProgress();
+        return;
+      }
       errEl.textContent = "No audio file is attached to this test.";
       show(errEl);
       return;
@@ -1361,6 +1493,7 @@ editor or linter can actually parse it and surface real mistakes.
       audioEl.src = trackUrl;
       audioEl.load();
     }
+    audioEl.muted = false;
 
     btn.disabled = true;
     btn.textContent = "Loading…";
@@ -1399,11 +1532,21 @@ editor or linter can actually parse it and surface real mistakes.
       if (settled) return;
       settled = true;
       cleanup();
-      // play() rejected — audio didn't actually start. Don't hide the gate
-      // or show "Audio is Playing"; instead surface the error so the student
-      // (or admin) knows something is wrong with the audio source.
       btn.disabled = false;
       btn.textContent = "▶ Play";
+      const blockedByAutoplay = autoTriggered && err && (err.name === "NotAllowedError" || String(err).indexOf("NotAllowedError") !== -1);
+      if (blockedByAutoplay) {
+        hide($("teacher-wait-overlay"));
+        $("audio-gate-desc").textContent = "Your teacher started the mock! Your browser requires one tap to turn on sound.";
+        $("audio-gate-prompt").innerHTML = "<b>Tap below to enable audio immediately.</b>";
+        btn.textContent = "Enable Sound & Start";
+        show($("audio-gate-overlay"));
+        return;
+      }
+      if (autoTriggered) {
+        hide($("teacher-wait-overlay"));
+        show($("audio-gate-overlay"));
+      }
       errEl.textContent = "Audio failed to load. Check that the audio file URL is correct and accessible.";
       show(errEl);
       console.error("Audio play() rejected:", err);
@@ -1420,7 +1563,79 @@ editor or linter can actually parse it and surface real mistakes.
       // Legacy browsers that return undefined from play() — just proceed.
       proceed();
     }
-  });
+  }
+
+  function openTeacherWaitOverlay(index) {
+    audioGateForIndex = index;
+    document.body.classList.add("audio-gate-open");
+    hide($("audio-gate-overlay"));
+    const overlay = $("teacher-wait-overlay");
+    show(overlay);
+    if ($("teacher-wait-sitting")) {
+      $("teacher-wait-sitting").textContent = SESSION.sittingName ? ("Live sitting · " + SESSION.sittingName) : "Live sitting";
+    }
+    if ($("teacher-wait-name")) {
+      $("teacher-wait-name").textContent = SESSION.studentName ? ("Candidate: " + SESSION.studentName) : "";
+    }
+    const updateCount = (n) => {
+      if ($("teacher-wait-count") && typeof n === "number") {
+        $("teacher-wait-count").textContent = n + (n === 1 ? " student ready" : " students ready");
+      }
+    };
+    updateCount(SESSION.joinedCount || 1);
+
+    overlay.addEventListener("click", primeAudioElement);
+
+    if (teacherWaitPollId !== null) clearInterval(teacherWaitPollId);
+    const pollTeacher = () => {
+      if (!SESSION || !SESSION.waitingStatusUrl) return;
+      fetch(SESSION.waitingStatusUrl, { credentials: "same-origin", cache: "no-store" })
+        .then((r) => r.ok ? r.json() : null)
+        .then((data) => {
+          if (!data) return;
+          if (typeof data.joined_count === "number") updateCount(data.joined_count);
+          if (data.started) {
+            if (teacherWaitPollId !== null) { clearInterval(teacherWaitPollId); teacherWaitPollId = null; }
+            SESSION.waitForTeacher = false;
+            if ($("teacher-wait-title")) $("teacher-wait-title").textContent = "Starting Listening…";
+            startListeningAudio({ autoTriggered: true });
+          }
+        })
+        .catch(() => {});
+    };
+    teacherWaitPollId = setInterval(pollTeacher, 1500);
+  }
+
+  function handleAudioForPart(index) {
+    // Once the recording is playing, moving between parts must never
+    // interrupt it or re-show the gate — so there's nothing to do.
+    if (audioStartedOnce) { closeAudioGate(); return; }
+    // First part shown: preload the track to gate on — the one the candidate
+    // was on if a reload restored their attempt, otherwise the first.
+    audioTrackIndex = restoredAudio
+      ? Math.min(restoredAudio.trackIndex, audioPlaylist.length - 1)
+      : 0;
+    const trackUrl = audioPlaylist[audioTrackIndex] || "";
+    if (trackUrl) {
+      audioEl.src = trackUrl;
+      audioEl.load();
+    } else {
+      audioEl.removeAttribute("src");
+      audioEl.load();
+    }
+    if (SESSION && SESSION.teacherControlled) {
+      if (SESSION.waitForTeacher) {
+        openTeacherWaitOverlay(index);
+      } else {
+        hide($("audio-gate-overlay"));
+        startListeningAudio({ autoTriggered: true });
+      }
+      return;
+    }
+    openAudioGate(index);
+  }
+
+  $("play-audio-btn").addEventListener("click", () => startListeningAudio({ autoTriggered: false }));
 
   // CEFR Multi-level: Audio plays TWICE for each recording/part!
   const CHECK_SECONDS = 120;
