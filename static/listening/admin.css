@@ -2204,6 +2204,48 @@ input[type="radio"] {
   border-color: var(--wk-danger);
 }
 
+/* Delete confirmation page (fixes Django's content-box height/padding overflow) */
+.delete-confirmation form > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.delete-confirmation form input[type="submit"],
+.delete-confirmation form a.cancel-link {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 36px !important;
+  line-height: 1 !important;
+  padding: 0 16px !important;
+  margin: 0 !important;
+  border-radius: var(--wk-radius-sm) !important;
+  font-family: var(--wk-font);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.delete-confirmation form input[type="submit"] {
+  background: #DC2626 !important;
+  border: 1px solid #DC2626 !important;
+  color: #FFFFFF !important;
+}
+.delete-confirmation form input[type="submit"]:hover {
+  background: #B91C1C !important;
+  border-color: #B91C1C !important;
+}
+.delete-confirmation form a.cancel-link {
+  background: var(--wk-surface) !important;
+  border: 1px solid var(--wk-border-strong) !important;
+  color: var(--wk-ink-loud) !important;
+}
+.delete-confirmation form a.cancel-link:hover {
+  background: var(--wk-surface-alt) !important;
+  border-color: var(--wk-ink-loud) !important;
+}
+
 /* Validation errors */
 p.errornote {
   padding: 10px 14px;
