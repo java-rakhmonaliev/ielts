@@ -185,16 +185,27 @@ SITE_URL = env(
 
 if USE_S3:
     INSTALLED_APPS.append("storages")
-    _s3_endpoint = env("AWS_S3_ENDPOINT_URL", default="") or None
+    _s3_bucket = env("AWS_STORAGE_BUCKET_NAME")
+    _s3_endpoint = (env("AWS_S3_ENDPOINT_URL", default="") or "").strip().rstrip("/")
+    # Guard against pasting the bucket path at the end of the R2 endpoint URL.
+    if _s3_endpoint and _s3_endpoint.endswith(f"/{_s3_bucket}"):
+        _s3_endpoint = _s3_endpoint[: -(len(_s3_bucket) + 1)]
+    _s3_endpoint = _s3_endpoint or None
+    # Guard against pasting https:// or trailing slashes into custom_domain.
+    _s3_custom_domain = (env("AWS_S3_CUSTOM_DOMAIN", default="") or "").strip()
+    for _prefix in ("https://", "http://"):
+        if _s3_custom_domain.lower().startswith(_prefix):
+            _s3_custom_domain = _s3_custom_domain[len(_prefix):]
+    _s3_custom_domain = _s3_custom_domain.strip("/") or None
     _s3_options = {
-        "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
+        "bucket_name": _s3_bucket,
         "region_name": env("AWS_S3_REGION_NAME", default="auto" if _s3_endpoint else "") or None,
         # Empty -> None so boto3 falls back to the EC2 instance role
         # (no static AWS keys needed on the box).
         "access_key": env("AWS_ACCESS_KEY_ID", default="") or None,
         "secret_key": env("AWS_SECRET_ACCESS_KEY", default="") or None,
         "endpoint_url": _s3_endpoint,
-        "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
+        "custom_domain": _s3_custom_domain,
         "default_acl": env("AWS_DEFAULT_ACL", default="") or None,
         "file_overwrite": False,
         "querystring_auth": False,
