@@ -1554,7 +1554,7 @@ editor or linter can actually parse it and surface real mistakes.
 
     const onAudioError = () => fail(audioEl.error || new Error("Audio element error"));
     audioEl.addEventListener("error", onAudioError, { once: true });
-    loadTimer = setTimeout(() => fail(new Error("Audio load timed out")), 20000);
+    loadTimer = setTimeout(() => fail(new Error("Audio load timed out")), 45000);
 
     const p = audioEl.play();
     if (p && p.then) {
@@ -1603,7 +1603,12 @@ editor or linter can actually parse it and surface real mistakes.
         })
         .catch(() => {});
     };
-    teacherWaitPollId = setInterval(pollTeacher, 1500);
+    setTimeout(() => {
+      pollTeacher();
+      if (SESSION && SESSION.waitForTeacher) {
+        teacherWaitPollId = setInterval(pollTeacher, 3000);
+      }
+    }, Math.floor(Math.random() * 800));
   }
 
   function handleAudioForPart(index) {
@@ -1617,6 +1622,9 @@ editor or linter can actually parse it and surface real mistakes.
       : 0;
     const trackUrl = audioPlaylist[audioTrackIndex] || "";
     if (trackUrl) {
+      if (SESSION && SESSION.teacherControlled) {
+        audioEl.preload = "auto";
+      }
       audioEl.src = trackUrl;
       audioEl.load();
     } else {

@@ -95,6 +95,8 @@ def serve_media(request, path):
 
     response["Accept-Ranges"] = "bytes"
     response["Access-Control-Allow-Origin"] = "*"
+    response["Cache-Control"] = "public, max-age=86400"
+    response["ETag"] = f'"{int(stat_obj.st_mtime)}-{size}"'
     response["Last-Modified"] = http_date(stat_obj.st_mtime)
     if encoding:
         response["Content-Encoding"] = encoding

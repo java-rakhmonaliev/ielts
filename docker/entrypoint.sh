@@ -15,7 +15,7 @@ python manage.py seed_admin || true
 # --timeout also covers the synchronous AI extraction (~180s).
 GUNICORN_TIMEOUT="${GUNICORN_TIMEOUT:-300}"
 GUNICORN_WORKERS="${GUNICORN_WORKERS:-2}"
-GUNICORN_THREADS="${GUNICORN_THREADS:-4}"
+GUNICORN_THREADS="${GUNICORN_THREADS:-16}"
 exec gunicorn config.wsgi:application \
     --bind "0.0.0.0:${PORT:-8080}" \
     --worker-class gthread \

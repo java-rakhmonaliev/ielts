@@ -88,6 +88,11 @@ DATABASES = {
         "DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
     )
 }
+# Reuse Postgres connections across requests so 30+ concurrent students polling
+# the lobby don't open/close dozens of fresh DB handshakes per second.
+if DATABASES["default"].get("ENGINE") != "django.db.backends.sqlite3":
+    DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=60)
+    DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 
 # Password validation
@@ -180,28 +185,39 @@ SITE_URL = env(
 
 if USE_S3:
     INSTALLED_APPS.append("storages")
+    _s3_endpoint = env("AWS_S3_ENDPOINT_URL", default="") or None
+    _s3_options = {
+        "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
+        "region_name": env("AWS_S3_REGION_NAME", default="auto" if _s3_endpoint else "") or None,
+        # Empty -> None so boto3 falls back to the EC2 instance role
+        # (no static AWS keys needed on the box).
+        "access_key": env("AWS_ACCESS_KEY_ID", default="") or None,
+        "secret_key": env("AWS_SECRET_ACCESS_KEY", default="") or None,
+        "endpoint_url": _s3_endpoint,
+        "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
+        "default_acl": env("AWS_DEFAULT_ACL", default="") or None,
+        "file_overwrite": False,
+        "querystring_auth": False,
+        "signature_version": "s3v4",
+        "object_parameters": {
+            "CacheControl": "public, max-age=86400",
+        },
+    }
+    if _s3_endpoint:
+        # Cloudflare R2 compatibility with boto3 >= 1.36: disable default
+        # CRC32 checksum headers that R2 rejects on PutObject.
+        from botocore.config import Config as BotoConfig
+
+        _s3_options["client_config"] = BotoConfig(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        )
     STORAGES = {
         "default": {
             "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
-                "region_name": env("AWS_S3_REGION_NAME", default="") or None,
-                # Empty -> None so boto3 falls back to the EC2 instance role
-                # (no static AWS keys needed on the box).
-                "access_key": env("AWS_ACCESS_KEY_ID", default="") or None,
-                "secret_key": env("AWS_SECRET_ACCESS_KEY", default="") or None,
-                "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default="") or None,
-                # No per-object ACL by default. The bucket already serves media
-                # publicly via a bucket policy (s3:GetObject for everyone), so a
-                # redundant "public-read" object ACL would buy nothing and only
-                # force an extra s3:PutObjectAcl permission on the instance role
-                # — its absence is exactly what made uploads 500 with
-                # AccessDenied. Set AWS_DEFAULT_ACL only for a bucket that has
-                # ACLs enabled and no public read policy.
-                "default_acl": env("AWS_DEFAULT_ACL", default="") or None,
-                "file_overwrite": False,
-                "querystring_auth": False,
-            },
+            "OPTIONS": _s3_options,
         },
         "staticfiles": {
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
